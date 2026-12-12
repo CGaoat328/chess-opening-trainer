@@ -4,7 +4,8 @@ import {validateLine,type Line} from '$lib/repertoire/model';
 import type {Game} from '$lib/personal-history/history';
 import {VERSION,reportId,validReport,signature,type SavedReport} from '$lib/bulk-analysis/model';
 import type {Progress} from '$lib/personal-puzzles/schedule';
-export type Backup={format:'personal-chess-backup';version:1;createdAt:string;games:Game[];repertoire:Line[];reports:SavedReport[];progress:Progress[];accounts:string};
+import {decode as decodeTrainingLog,type TrainingLog} from '$lib/training-dashboard/training-log';
+export type Backup={format:'personal-chess-backup';version:1;createdAt:string;games:Game[];repertoire:Line[];reports:SavedReport[];progress:Progress[];accounts:string;trainingLog?:TrainingLog};
 const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const text=(x:unknown):x is string=>typeof x==='string';
 const number=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
@@ -33,6 +34,7 @@ export function decode(raw:string):Backup{
  for(const [i,m] of item.report.moves.entries())require(object(m)&&m.ply===i&&text(m.san)&&['book','great','best','excellent','good','inaccuracy','miss','mistake','blunder'].includes(m.quality)&&number(m.accuracy)&&number(m.winPctAfter),'Invalid move report');
  }
  for(const p of b.progress){require(object(p)&&text(p.id)&&['due','interval','streak','reviews','solved','wrong','hints','lastReviewed'].every(k=>number(p[k])),'Invalid training progress');}
+ if(b.trainingLog!==undefined){require(object(b.trainingLog),'Invalid training log');b.trainingLog=decodeTrainingLog(JSON.stringify(b.trainingLog));}
  const backup=b as unknown as Backup;unique(backup.games,'game');unique(backup.repertoire,'repertoire');unique(backup.reports,'report');unique(backup.progress,'progress');return backup;
 }
 export function missing<T extends {id:string}>(incoming:T[],existing:T[]){const ids=new Set(existing.map(r=>r.id));return incoming.filter(r=>!ids.has(r.id));}
