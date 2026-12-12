@@ -1,0 +1,37 @@
+# Release acceptance — local-first candidate
+
+This is an evidence register, not a declaration of release readiness. Record the exact commit and result for each check. Historical successful runs do not certify a different build. Use synthetic data for testing; do not put private game histories, backups, credentials, room tokens or personal screenshots in Git.
+
+## Scope and release decision
+
+The local-first product includes imports, study, analysis, personalized training, offline play, backups, and trusted-network shared rooms. Optional hosted rooms and production account synchronization are independent service releases; keep them disabled until their own security, privacy, cost and operational checks pass. Do not advertise physical device compatibility from emulation. A failure affecting data loss, illegal moves, authorization, or core workflows blocks release. Explicitly document other known limitations, their workarounds and owner acceptance.
+
+| Gate | Required evidence | Current status |
+| --- | --- | --- |
+| Build and static checks | Node 24 clean npm ci, unit tests, Svelte/TypeScript checks, root and Pages builds; clean diff | Earlier candidate passes; integrated head needs CI |
+| Dependency security | Locked full and runtime audits, review findings, framework migration and license review | Earlier candidate passes; integrated head needs CI |
+| Browser | Chromium and mobile WebKit core tests, actual companion independent-profile tests, unchanged offline assertions | Pending final-head result |
+| History and scale | Benchmark and resumable import tests; real authorized Chess.com/Lichess imports, repeat without duplicates; compare exported counts, identities, dates and original moves | Synthetic benchmark passes on earlier candidate; live acceptance open |
+| Training | Exact evidence links, legal hints and retry, stable completion events, saved plan resume, representative opening/tactics/endgame and checkers scenarios | Automated coverage exists; user workflow acceptance open |
+| Interoperability | Annotated PGN/FEN, Lichess study handoff, official English PDN fixtures, round-trip variations and results | Live acceptance open |
+| Data integrity | Backup/restore, interruption, quota, multi-tab concurrency, upgrade from current deployed beta and same-origin rollback rehearsal | Synthetic coverage exists; physical upgrade/rollback open |
+| Mobile offline | Real Safari and installed Home Screen, cold launch, airplane mode, Stockfish, cache and storage recovery | Open; intermittent WebKit navigation remains a risk |
+| TV and controller | Trusted-LAN QR, independent phones, role enforcement, bot/analysis/checkers, reconnection, real HID/gamepad, secure-context speech | Physical acceptance open |
+| Isolated sync pilot | Synthetic owner isolation, quota, cancellation and rollback; separate hosted rehearsal before production enablement | Earlier simulated pilot passes; hosted acceptance open |
+| Release | Candidate commit, reviewed checks and limitations, private backups, previous main commit/artifact, owner approval, production smoke and rollback decision | Not authorized for production |
+
+## Evidence record format
+
+For each scenario record: gate ID, tested commit, environment and device, commands or steps, expected result, actual result, pass/fail/not-run, redacted evidence reference, and next action. Keep failures visible; repeated passes after a failure do not establish causality. Attach automated run links and preserve traces.
+
+Use [physical offline acceptance](offline-pwa.md), [LAN and controller scenarios](shared-tv-rooms.md#windows-quick-start-and-release-acceptance-candidate), [browser testing](browser-testing.md), [restore](restore.md), [sync](sync.md), and [release stabilization](release-stabilization.md).
+
+## Candidate integration and deployment safety
+
+Stacked draft pull requests may not trigger workflows filtered to the main branch. Integrate reviewed follow-ups into the draft main-targeted candidate, or use an equivalent main-targeted draft. Verify all six workflows against the resulting head; never count an absent run as success. Do not force-push or overwrite concurrent changes. Main remains the deployed release until explicit release approval.
+
+Before release, record the previous main SHA and successful deployment artifact; export private backups locally. Test upgrade and rollback on a disposable HTTPS origin with synthetic data, including backup format compatibility with older clients. Roll back through a reviewed revert or authorized previous deployment rather than deleting user storage. After release, check public build identity, core navigation, import and offline readiness from a clean profile. Stop or revert if a critical regression appears.
+
+## Focused startup follow-up evidence
+
+The LAN CLI parser blob `6402b27caaff70e1172582c1e03130909b3bd77d` was copied to an isolated local environment and verified by Git blob hash. TypeScript strict compilation and 27 independent Node 22 assertion checks passed (defaults, malformed flags, ports, hostname and TLS key bounds). This is not the repository's Node 24 Vitest or browser run. The full repository could not be cloned from that environment because GitHub DNS was unavailable. Integrated CI and physical acceptance are still required.
