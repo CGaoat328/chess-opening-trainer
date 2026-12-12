@@ -1,0 +1,2 @@
+import {defineConfig,devices} from '@playwright/test';
+export default defineConfig({testDir:'./live-smoke',timeout:90000,expect:{timeout:20000},workers:1,reporter:'list',use:{baseURL:'https://cgaoat328.github.io/chess-opening-trainer/',trace:'retain-on-failure'},projects:[{name:'desktop-chromium',use:{...devices['Desktop Chrome']}},{name:'mobile-webkit',use:{...devices['iPhone 13']}}]});

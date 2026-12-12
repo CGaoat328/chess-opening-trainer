@@ -53,15 +53,19 @@
 	let list: HTMLElement | undefined = $state();
 
 	$effect(() => {
-		history.length;
-		list?.scrollTo({ top: list.scrollHeight });
+		history.length; shownPly;
+		const active=list?.querySelector<HTMLElement>('[aria-current="step"]');
+		if(!active||!list){if(shownPly===0)list?.scrollTo({top:0});return;}
+		const a=active.getBoundingClientRect(),b=list.getBoundingClientRect();
+		if(a.top<b.top)list.scrollTop+=a.top-b.top;
+		else if(a.bottom>b.bottom)list.scrollTop+=a.bottom-b.bottom;
 	});
 </script>
 
 {#snippet cell(move: PlayedMove | undefined, ply: number)}
 	{#if move}
 		{@const fb = feedbackByPly.get(ply)}
-		<button class="san" class:current={shownPly === ply + 1} onclick={() => onSelect?.(ply + 1)}>
+		<button class="san" class:current={shownPly === ply + 1} aria-current={shownPly===ply+1?'step':undefined} onclick={() => onSelect?.(ply + 1)}>
 			{move.san}
 			{#if fb}
 				<span

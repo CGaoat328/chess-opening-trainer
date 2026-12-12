@@ -1,10 +1,11 @@
 <script lang="ts">
- import {onMount} from 'svelte';
+ import {onMount,onDestroy} from 'svelte';
  import {base} from '$app/paths';
  import {goto} from '$app/navigation';
  import {Chess} from 'chess.js';
  import type {Key} from 'chessground/types';
  import type {DrawShape} from 'chessground/draw';
+ import {legalDestinations} from '$lib/board/interaction';
  import Board from '$lib/board/Board.svelte';
  import EvalBar from '$lib/board/EvalBar.svelte';
  import {engine,type EvalResult} from '$lib/engine/engine';
@@ -17,7 +18,11 @@
  import {saveGames,readGame} from '$lib/personal-history/storage';
  import {createTree,addMove,selectNode,pathTo,playedMoves,fromPgn,pvSan,type Tree} from '$lib/analysis/tree';
  import {listWorkspaces,saveWorkspace,removeWorkspace} from '$lib/analysis/workspace-storage';
+ import {listDrafts,saveDraft,deleteDraft,MAX_DRAFTS} from '$lib/analysis/draft-storage';
  import {validateWorkspace,type Workspace} from '$lib/analysis/workspace';
+ import LineBrowser from '$lib/analysis/LineBrowser.svelte';
+ import {navigationTarget} from '$lib/analysis/navigation';
+ import {normalizeMarks,toggleMark,type Mark} from '$lib/analysis/annotations';
  import VariationNode from '$lib/analysis/VariationNode.svelte';
  import {listLines,saveLine} from '$lib/repertoire/storage';
  import {recommendations,type Line,type Color} from '$lib/repertoire/model';
@@ -30,7 +35,7 @@
  let promotion=$state<{from:Key;to:Key}|null>(null),boardRevision=$state(0),loaded=$state(false);
  let current=$derived(tree.nodes[tree.current]),fen=$derived(current.fen),path=$derived(pathTo(tree)),position=$derived(new Chess(fen));
  let turn=$derived<'white'|'black'>(position.turn()==='w'?'white':'black');
- let dests=$derived.by(()=>{const map=new Map<Key,Key[]>();for(const m of position.moves({verbose:true})){const from=m.from as Key,to=m.to as Key,list=map.get(from)||[];if(!list.includes(to))list.push(to);map.set(from,list);}return map;});
+ let dests=$derived(legalDestinations(position));
  let lastMove=$derived<[Key,Key]|undefined>(current.uci?[current.uci.slice(0,2) as Key,current.uci.slice(2,4) as Key]:undefined);
  let shapes=$derived<DrawShape[]>(arrows&&result?.bestUci?[{orig:result.bestUci.slice(0,2) as Key,dest:result.bestUci.slice(2,4) as Key,brush:'blue'}]:[]);
  let lines=$derived(result?.lines.map(l=>({...l,san:pvSan(fen,l.pv)}))||[]);
@@ -38,23 +43,40 @@
  let catalogue=$state.raw<Catalogue|null>(null),catalogueError=$state('');
  let named=$derived(catalogue?identify(catalogue,path.map(n=>n.fen)):[]);
  let continuations=$derived(catalogue?.continuations.get(positionKey(fen))||[]);
- function prepareOpenings(id:string|null=null){catalogueError='';loadCatalogue().then(c=>{catalogue=c;if(id){const e=c.entries.find(e=>e.id===id);if(!e){notice='Opening not found.';return;}const t=fromPgn(e.pgn);tree=selectNode(t,t.nodes.length-1);notice=e.name+' loaded. Use the move tree to follow the opening from the start.';}}).catch(e=>catalogueError=String(e));}
+ function prepareOpenings(id:string|null=null){const token=loadGeneration;catalogueError='';loadCatalogue().then(c=>{catalogue=c;if(id&&alive&&token===loadGeneration){const e=c.entries.find(e=>e.id===id);if(!e){notice='Opening not found.';return;}const t=fromPgn(e.pgn);tree=selectNode(t,t.nodes.length-1);notice=e.name+' loaded. Use the move tree to follow the opening from the start.';}}).catch(e=>catalogueError=String(e));}
  let repertoire=$state<Line[]>([]),repColor=$state<Color>('white'),repName=$state(''),repNotes=$state('');
  let prepared=$derived(recommendations(repertoire,repColor,fen));
  function refreshRepertoire(){try{repertoire=listLines();}catch(e){notice=String(e);}}
  function saveRepertoire(){try{const name=repName.trim()||named[0]?.name||'My opening line';const now=Date.now();saveLine({id:crypto.randomUUID(),name,color:repColor,pgn:pgn(),notes:repNotes.trim(),createdAt:now,updatedAt:now});refreshRepertoire();repName='';repNotes='';notice='Saved to your '+repColor+' repertoire.';}catch(e){notice=String(e);}}
+ let annotations=$state<Record<string,Mark[]>>({}),markFrom=$state(''),markTo=$state(''),markColor=$state<Mark['brush']>('green');
+ let userShapes=$derived<DrawShape[]>((annotations[String(tree.current)]??[]).map(m=>({orig:m.orig as Key,...(m.dest?{dest:m.dest as Key}:{}),brush:m.brush})));
+ function setMarks(id:number,marks:Mark[]){loadGeneration++;const next={...annotations};if(marks.length)next[String(id)]=marks;else delete next[String(id)];annotations=next;}
+ function editMark(){try{const m:Mark={orig:markFrom.trim().toLowerCase(),brush:markColor,...(markTo.trim()?{dest:markTo.trim().toLowerCase()}: {})};setMarks(tree.current,toggleMark(annotations[String(tree.current)]??[],m));markFrom='';markTo='';notice='Annotation updated.';}catch(e){notice=String(e);}}
  let workspaces=$state.raw<Workspace[]>([]),workspaceName=$state(''),workspaceNotes=$state(''),activeWorkspace=$state.raw<Workspace|null>(null),workspaceBusy=$state(false),workspaceMessage=$state('');
+ let draftEnabled=$state(true),drafts=$state.raw<Workspace[]>([]),draftMessage=$state(''),draftId=$state(''),draftReady=$state(false),draftBusy=$state(false);
+ let draftCreated=0,draftStamp=0,lastQueued='',draftQueue:Promise<void>=Promise.resolve(),alive=true,loadGeneration=0;
+ function newDraftSession(){draftId=crypto.randomUUID();draftCreated=Date.now();draftStamp=0;lastQueued='';}
+ function draftData(){return {name:workspaceName.trim()||'Untitled analysis',notes:workspaceNotes,orientation,tree:$state.snapshot(tree),annotations:$state.snapshot(annotations)};}
+ function meaningful(){return tree.nodes.length>1||tree.nodes[0].fen!==createTree().nodes[0].fen||Object.keys(annotations).length>0||!!workspaceName.trim()||!!workspaceNotes.trim()||orientation==='black';}
+ async function refreshDrafts(){try{const rows=await listDrafts();if(alive)drafts=rows;}catch(e){if(alive)draftMessage=String(e);}}
+ function queueDraft(data:ReturnType<typeof draftData>,id:string){if(!id)return;const signature=JSON.stringify(data);if(signature===lastQueued&&id===draftId)return;lastQueued=signature;const updatedAt=Math.max(Date.now(),draftCreated,draftStamp+1);draftStamp=updatedAt;const w:Workspace={...data,id,createdAt:draftCreated,updatedAt};if(alive)draftMessage='Saving recovery draft…';draftQueue=draftQueue.catch(()=>{}).then(async()=>{await saveDraft(w);if(alive&&id===draftId)draftMessage='Recovery draft saved.';if(alive)await refreshDrafts();}).catch(e=>{if(id===draftId)lastQueued='';if(alive)draftMessage='Recovery save failed: '+String(e)+' — check storage or remove an old draft (limit '+MAX_DRAFTS+').';});}
+ function checkpoint(){if(draftReady&&draftEnabled&&meaningful())queueDraft(draftData(),draftId);}
+ function beforeReplacement(){checkpoint();loadGeneration++;newDraftSession();}
+ function recoverDraft(w:Workspace){if(workspaceBusy||draftBusy)return;try{validateWorkspace(w);if(meaningful()&&!confirm('Replace current board with a copy of this recovery draft?'))return;beforeReplacement();tree=structuredClone(w.tree);annotations=structuredClone(w.annotations??{});orientation=w.orientation;workspaceName=w.name;workspaceNotes=w.notes;activeWorkspace=null;promotion=null;boardRevision++;draftMessage='Recovered draft as a new editing session; original draft retained.';}catch(e){draftMessage=String(e);}}
+ async function removeDraft(w:Workspace){if(draftBusy||w.id===draftId||!confirm('Delete this recovery draft? Named workspaces are unchanged.'))return;draftBusy=true;try{await deleteDraft(w.id,w.updatedAt);await refreshDrafts();draftMessage='Recovery draft deleted.';}catch(e){draftMessage=String(e);}finally{draftBusy=false;}}
+ $effect(()=>{if(!draftReady||!draftEnabled||!meaningful())return;const id=draftId,data=draftData();const timer=setTimeout(()=>queueDraft(data,id),400);return()=>clearTimeout(timer);});
+ onDestroy(()=>{checkpoint();alive=false;loadGeneration++;});
  async function refreshWorkspaces(){try{workspaces=await listWorkspaces();}catch(e){workspaceMessage=String(e);}}
  async function storeWorkspace(update:boolean){if(workspaceBusy)return;workspaceBusy=true;try{
   const old=update?activeWorkspace:null;if(update&&!old)throw Error('Open a saved workspace first.');
   const now=Math.max(Date.now(),(old?.updatedAt??0)+1);
-  const w:Workspace={id:old?.id||crypto.randomUUID(),name:workspaceName.trim(),notes:workspaceNotes,createdAt:old?.createdAt??now,updatedAt:now,orientation,tree:$state.snapshot(tree)};
+  const w:Workspace={id:old?.id||crypto.randomUUID(),name:workspaceName.trim(),notes:workspaceNotes,createdAt:old?.createdAt??now,updatedAt:now,orientation,tree:$state.snapshot(tree),annotations:$state.snapshot(annotations)};
   await saveWorkspace(w,old?.updatedAt??null);activeWorkspace=w;await refreshWorkspaces();workspaceMessage='Workspace saved.';
  }catch(e){workspaceMessage=String(e)+' — if another tab edited this workspace, reload it or save a new copy.';}finally{workspaceBusy=false;}}
- function openWorkspace(w:Workspace){if(workspaceBusy)return;try{validateWorkspace(w);if(tree.nodes.length>1&&!confirm('Replace the current analysis board with this saved workspace? Unsaved changes will be lost.'))return;tree=structuredClone(w.tree);orientation=w.orientation;activeWorkspace=w;workspaceName=w.name;workspaceNotes=w.notes;promotion=null;boardRevision++;workspaceMessage='Workspace loaded.';}catch(e){workspaceMessage=String(e);}}
+ function openWorkspace(w:Workspace){if(workspaceBusy)return;try{validateWorkspace(w);if(meaningful()&&!confirm('Replace the current analysis board with this saved workspace? Unsaved changes will be lost.'))return;beforeReplacement();tree=structuredClone(w.tree);annotations=structuredClone(w.annotations??{});orientation=w.orientation;activeWorkspace=w;workspaceName=w.name;workspaceNotes=w.notes;promotion=null;boardRevision++;workspaceMessage='Workspace loaded.';}catch(e){workspaceMessage=String(e);}}
  async function deleteWorkspace(w:Workspace){if(workspaceBusy||!confirm('Delete this saved workspace?'))return;workspaceBusy=true;try{await removeWorkspace(w.id,w.updatedAt);if(activeWorkspace?.id===w.id)activeWorkspace=null;await refreshWorkspaces();workspaceMessage='Workspace deleted. Current board remains open.';}catch(e){workspaceMessage=String(e);}finally{workspaceBusy=false;}}
  let generation=0;
- onMount(()=>{loaded=true;void refreshWorkspaces();refreshRepertoire();const params=new URLSearchParams(location.search);const id=params.get('game');prepareOpenings(id?null:params.get('opening'));if(id){readGame(id).then(g=>{if(!g||g.variant==='checkers'){notice='Saved chess game not found on this device.';return;}const t=fromPgn(g.pgn),key=params.get('position');const ply=params.get('ply');const match=key?t.nodes.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?t.nodes[Number(ply)]:undefined;tree=match?selectNode(t,match.id):t;notice=key&&!match?'Requested position not found in this game. Loaded from the start.':'Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
+ onMount(()=>{newDraftSession();draftReady=true;void refreshDrafts();loaded=true;void refreshWorkspaces();refreshRepertoire();const params=new URLSearchParams(location.search);const id=params.get('game');const prep=params.get('prep');prepareOpenings(id||prep?null:params.get('opening'));if(!id&&prep){try{const moves=prep.trim().split(/\s+/);if(moves.length>40||!moves.every(m=>/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)))throw Error('Invalid preparation path');let t=createTree();for(const m of moves)t=addMove(t,m);tree=t;orientation=params.get('side')==='black'?'black':'white';repColor=orientation;notice='Observed opponent reply loaded. Explore a response, then save a prepared repertoire line.';}catch(e){notice=String(e);}}if(id){const token=loadGeneration;readGame(id).then(g=>{if(!alive||token!==loadGeneration)return;if(!g||g.variant==='checkers'){notice='Saved chess game not found on this device.';return;}const t=fromPgn(g.pgn),key=params.get('position');const ply=params.get('ply');const match=key?t.nodes.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?t.nodes[Number(ply)]:undefined;tree=match?selectNode(t,match.id):t;notice=key&&!match?'Requested position not found in this game. Loaded from the start.':'Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
  $effect(()=>{
   const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
   result=null;evalError='';pending=false;
@@ -67,8 +89,8 @@
   },220);
   return ()=>{controller.abort();clearTimeout(timer);generation++;};
  });
- function select(id:number){promotion=null;tree=selectNode(tree,id);notice='';}
- function playUci(uci:string){try{tree=addMove(tree,uci);promotion=null;notice='';}catch(e){notice=String(e);promotion=null;boardRevision++;}}
+ function select(id:number){loadGeneration++;promotion=null;tree=selectNode(tree,id);notice='';}
+ function playUci(uci:string){loadGeneration++;try{tree=addMove(tree,uci);promotion=null;notice='';}catch(e){notice=String(e);promotion=null;boardRevision++;}}
  function onMove(from:Key,to:Key){
   const candidates=position.moves({verbose:true}).filter(m=>m.from===from&&m.to===to);
   if(!candidates.length){boardRevision++;return;}
@@ -78,9 +100,9 @@
  function back(){if(current.parent!==null)select(current.parent);}
  function next(){if(current.children.length)select(current.children[0]);}
  function end(){let n=current;while(n.children.length)n=tree.nodes[n.children[0]];select(n.id);}
- function keys(e:KeyboardEvent){if(e.target instanceof HTMLElement&&(['INPUT','TEXTAREA','SELECT','BUTTON'].includes(e.target.tagName)||e.target.isContentEditable))return;switch(e.key){case 'ArrowLeft':e.preventDefault();back();break;case 'ArrowRight':e.preventDefault();next();break;case 'Home':e.preventDefault();select(0);break;case 'End':e.preventDefault();end();break;}}
- function reset(){activeWorkspace=null;workspaceName='';workspaceNotes='';tree=createTree();promotion=null;notice='';boardRevision++;}
- function load(){try{const raw=input.trim();if(!raw)throw Error('Paste a PGN or FEN first.');if(!raw.includes('\n')&&/^[prnbqkPRNBQK1-8]+(?:\/[prnbqkPRNBQK1-8]+){7}\s/.test(raw))tree=createTree(raw);else tree=fromPgn(raw);activeWorkspace=null;workspaceName='';workspaceNotes='';promotion=null;notice='Position loaded. PGN imports retain the main line.';boardRevision++;}catch(e){notice='Could not load position or game: '+String(e);}}
+ function keys(e:KeyboardEvent){if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||promotion||e.target instanceof HTMLElement&&(['INPUT','TEXTAREA','SELECT','BUTTON'].includes(e.target.tagName)||e.target.isContentEditable))return;const id=navigationTarget(tree,e.key);if(id!==null){e.preventDefault();select(id);}}
+ function reset(){beforeReplacement();annotations={};activeWorkspace=null;workspaceName='';workspaceNotes='';tree=createTree();promotion=null;notice='';boardRevision++;}
+ function load(){try{const raw=input.trim();if(!raw)throw Error('Paste a PGN or FEN first.');const next=!raw.includes('\n')&&/^[prnbqkPRNBQK1-8]+(?:\/[prnbqkPRNBQK1-8]+){7}\s/.test(raw)?createTree(raw):fromPgn(raw);beforeReplacement();tree=next;annotations={};activeWorkspace=null;workspaceName='';workspaceNotes='';promotion=null;notice='Position loaded. PGN imports retain the main line.';boardRevision++;}catch(e){notice='Could not load position or game: '+String(e);}}
  function pgn(){return movesToPgn(playedMoves(tree),{Event:'Analysis line',Result:'*'});}
  function copy(text:string){navigator.clipboard.writeText(text).then(()=>notice='Copied to clipboard.').catch(e=>notice=String(e));}
  function download(){const url=URL.createObjectURL(new Blob([pgn()],{type:'application/x-chess-pgn'}));const a=document.createElement('a');a.href=url;a.download='analysis-line.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -88,7 +110,7 @@
  function train(){setPractice({fen,label:'Analysis position',moves:playedMoves(tree)});void goto(base+'/train');}
  function review(){const moves=playedMoves(tree);if(!moves.length)return;setReviewRequest({game:{white:{name:'White'},black:{name:'Black'},result:'*',speed:'analysis',pgn:pgn()},moves,orientation});void goto(base+'/review');}
 </script>
-<svelte:window onkeydown={keys}/>
+<svelte:window onkeydown={keys} onpagehide={checkpoint}/>
 <svelte:head><title>Analysis Board | Chess Opening Trainer</title></svelte:head>
 <section class="wrap">
  <header><h1>Analysis board</h1><p>Explore any legal move, compare variations, and study positions with local Stockfish.</p></header>
@@ -96,12 +118,12 @@
   <section class="board-panel">
    <div class="board-row">
     {#if enabled}<EvalBar {score} flipped={orientation==='black'}/>{/if}
-    {#key boardRevision}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} allowDrawing onUserMove={onMove}/></div>{/key}
+    {#key boardRevision+':'+tree.current}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} {userShapes} onShapesChange={marks=>setMarks(tree.current,normalizeMarks(marks))} allowDrawing onUserMove={onMove}/></div>{/key}
    </div>
    <div class="controls center"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
-   <p class="muted">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':turn+' to move'+(position.isCheck()?' · Check':'')} · Right-click to draw arrows or mark squares. Use arrow keys to navigate.</p>
+   <p class="muted">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':turn+' to move'+(position.isCheck()?' · Check':'')} · Right-click or right-drag to annotate. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p>
    {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)playUci(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
-   <div class="controls"><button onclick={reset}>Reset board</button><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div>
+   <details class="panel"><summary>Position annotations ({userShapes.length})</summary><p class="muted">Draw on the board or enter squares below. Leave destination empty for a circle. Repeat a mark to remove it.</p><div class="controls"><label>From <input aria-label="Annotation from" bind:value={markFrom} maxlength="2" size="3" placeholder="e2"/></label><label>To <input aria-label="Annotation to" bind:value={markTo} maxlength="2" size="3" placeholder="e4"/></label><label>Color <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label><button onclick={editMark}>Toggle annotation</button><button disabled={!userShapes.length} onclick={()=>setMarks(tree.current,[])}>Clear position annotations</button></div></details><div class="controls"><button onclick={reset}>Reset board</button><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div>
   </section>
   <section class="side">
    <div class="panel">
@@ -124,12 +146,12 @@
     {#if prepared.length}<p class="muted">Your prepared moves at this position</p>{#each prepared as move}<div class="pv"><button disabled={!!promotion} onclick={()=>playUci(move.uci)}>{move.san}</button><span>{move.lines.join(', ')}</span></div>{/each}{:else}<p class="muted">No prepared move for this side at the current position.</p>{/if}
     <div class="controls"><input bind:value={repName} placeholder="Line name (optional)" aria-label="Repertoire line name"/></div><textarea bind:value={repNotes} placeholder="Notes or plans (optional)" rows="2" aria-label="Repertoire notes"></textarea><button onclick={saveRepertoire} disabled={path.length<2}>Save current line to repertoire</button>
    </div>
-   <div class="panel"><h2>Saved analysis workspaces</h2><p class="muted">Save all branches, current position, board orientation and notes. PGN line export remains separate. Drawn arrows and live engine evaluations are not saved.</p>
+   <div class="panel"><h2>Analysis recovery</h2><label><input type="checkbox" bind:checked={draftEnabled}/> Automatically save recovery drafts</label><p class="muted">Drafts are separate from named workspaces. Recover a copy after reload, or delete old drafts. Up to {MAX_DRAFTS} drafts on this device.</p><div class="controls"><button onclick={checkpoint} disabled={!draftEnabled||!meaningful()}>Save recovery now</button></div><p aria-live="polite">{draftMessage}</p><div class="workspace-list">{#each drafts as d (d.id)}<div class="controls"><button class="workspace-pick" disabled={draftBusy||d.id===draftId} onclick={()=>recoverDraft(d)}>{d.name} · {d.tree.nodes.length-1} moves · {new Date(d.updatedAt).toLocaleString()}{d.id===draftId?' (current)':''}</button><button disabled={draftBusy||d.id===draftId} aria-label={'Delete recovery draft '+d.name} onclick={()=>removeDraft(d)}>Delete draft</button></div>{:else}<p>No recovery drafts yet.</p>{/each}</div></div><div class="panel"><h2>Saved analysis workspaces</h2><p class="muted">Save all branches, current position, board orientation and notes. PGN line export remains separate. Position arrows and square circles are saved with the workspace. Live engine evaluations are not saved.</p>
     <label>Workspace name <input aria-label="Workspace name" bind:value={workspaceName} maxlength="160" placeholder="e.g. Scotch preparation"/></label><label>Workspace notes <textarea aria-label="Workspace notes" bind:value={workspaceNotes} maxlength="20000" rows="3"></textarea></label>
     <div class="controls"><button disabled={workspaceBusy||!workspaceName.trim()} onclick={()=>storeWorkspace(false)}>Save new workspace</button>{#if activeWorkspace}<button disabled={workspaceBusy||!workspaceName.trim()} onclick={()=>storeWorkspace(true)}>Update workspace</button>{/if}</div>
     <div class="workspace-list">{#each workspaces as w (w.id)}<div class="controls"><button class="workspace-pick" disabled={workspaceBusy} onclick={()=>openWorkspace(w)}>{w.name} · {w.tree.nodes.length-1} moves</button><button disabled={workspaceBusy} aria-label={'Delete workspace '+w.name} onclick={()=>deleteWorkspace(w)}>Delete</button></div>{:else}<p>No saved workspaces yet.</p>{/each}</div><p aria-live="polite">{workspaceMessage}</p>
    </div>
-   <div class="panel"><h2>Move tree</h2><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div><div class="controls"><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={download} disabled={path.length<2}>Download line</button><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div>
+   <div class="panel"><h2>Move notation</h2><LineBrowser {tree} onselect={select}/><details open><summary>Full move tree</summary><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div></details><div class="controls"><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={download} disabled={path.length<2}>Download line</button><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div>
    <div class="panel"><h2>Load PGN or FEN</h2><textarea bind:value={input} placeholder="Paste a game or position…" rows="4" aria-label="PGN or FEN"></textarea><div class="controls"><button onclick={load}>Load position / game</button><a href={base+'/my-games'}>My games</a></div><p aria-live="polite">{notice}</p></div>
   </section>
  </div>

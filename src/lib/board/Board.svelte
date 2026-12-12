@@ -4,6 +4,7 @@
 	import 'chessground/assets/chessground.cburnett.css';
 	import './board-theme.css';
 	import { preferences, boardOptions } from './preferences';
+	import { drawingBrushes } from './interaction';
 	import { untrack } from 'svelte';
 	import { Chessground } from 'chessground';
 	import type { Api } from 'chessground/api';
@@ -21,9 +22,13 @@
 		/** Which color the user may move; undefined disables moving. */
 		movableColor?: 'white' | 'black';
 		lastMove?: [Key, Key];
+		/** Guided lessons may explicitly show legal destinations. */
+		showLegalMoves?: boolean;
 		check?: boolean;
 		shapes?: DrawShape[];
 		allowDrawing?: boolean;
+		userShapes?: DrawShape[];
+		onShapesChange?: (shapes:DrawShape[])=>void;
 		onUserMove?: (from: Key, to: Key) => void;
 	}
 
@@ -34,9 +39,12 @@
 		dests,
 		movableColor,
 		lastMove,
+		showLegalMoves,
 		check = false,
 		shapes = [],
 		allowDrawing = false,
+		userShapes,
+		onShapesChange,
 		onUserMove
 	}: Props = $props();
 
@@ -49,7 +57,7 @@
 			fen,
 			turnColor,
 			orientation,
-			lastMove,
+			lastMove: lastMove ?? [],
 			check,
 			...boardOptions($preferences),
 			// Accept synthetic (non-isTrusted) events so automated e2e tests can move pieces.
@@ -58,20 +66,16 @@
 				free: false,
 				color: movableColor,
 				dests: movableColor ? (dests ?? new Map()) : new Map(),
-				showDests: $preferences.legalMoves,
+				showDests: showLegalMoves ?? $preferences.legalMoves,
 				events: { after: (orig, dest) => onUserMove?.(orig as Key, dest as Key) }
 			},
 			premovable: { enabled: false },
 			drawable: {
 				enabled: allowDrawing && $preferences.drawing,
 				autoShapes: shapes,
+				...(userShapes!==undefined?{eraseOnClick:false,onChange:(marks:DrawShape[])=>onShapesChange?.(marks)}:{}),
 				// Brighter than chessground defaults — the stock green vanishes on green squares.
-				brushes: {
-					green: { key: 'g', color: '#a3e048', opacity: 1, lineWidth: 10 },
-					blue: { key: 'b', color: '#4da6ff', opacity: 0.95, lineWidth: 10 },
-					red: { key: 'r', color: '#882020', opacity: 1, lineWidth: 10 },
-					yellow: { key: 'y', color: '#e68f00', opacity: 1, lineWidth: 10 }
-				}
+				brushes: drawingBrushes
 			}
 		};
 	}
@@ -79,7 +83,18 @@
 	$effect(() => {
 		cg = Chessground(el, untrack(config));
 		previousFen = untrack(() => fen);
+		// Chessground 9.x resolves the drawing square in requestAnimationFrame.
+		// A right click released before that frame can otherwise lose a circle.
+		// Only complete same-square clicks; leave normal arrow snapping untouched.
+		const finishQuickCircle = (e: MouseEvent) => {
+			const drawing = cg?.state.drawable.current;
+			if (e.button !== 2 || !cg || !drawing || drawing.mouseSq !== undefined) return;
+			const square = cg.getKeyAtDomPos([e.clientX, e.clientY]);
+			if (square === drawing.orig) { drawing.mouseSq = square; drawing.dest = undefined; }
+		};
+		document.addEventListener('mouseup', finishQuickCircle, true);
 		return () => {
+			document.removeEventListener('mouseup', finishQuickCircle, true);
 			cg?.destroy();
 			cg = undefined;
 		};
@@ -90,6 +105,7 @@
 		if (previousFen === fen) delete next.fen;
 		else { cg?.cancelMove(); previousFen = fen; }
 		cg?.set(next);
+		if(userShapes!==undefined&&cg){const current=cg.state.drawable.shapes;const signature=(rows:DrawShape[])=>JSON.stringify(rows.map(m=>[m.orig,m.dest??null,m.brush]));if(signature(current)!==signature(userShapes))cg.setShapes(userShapes.map(m=>({...m})));}
 	});
 </script>
 
