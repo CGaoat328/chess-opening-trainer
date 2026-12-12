@@ -31,6 +31,12 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Type and Svelte checks
+        run: npm run check
+
+      - name: Runtime security gate
+        run: npm audit --package-lock-only --omit=dev --audit-level=high
+
       # Fork is served as a GitHub Pages project site, not the upstream domain.
       - name: Build
         env:
