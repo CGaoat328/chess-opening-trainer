@@ -8,6 +8,7 @@ import {owner} from '$lib/personal-explorer/index';
 import {listLines} from '$lib/repertoire/storage';
 import {readEvents,type DrillEvent} from '$lib/repertoire/mastery';
 import {analytics} from './analytics';
+import {performance} from './performance';
 import {curriculum} from './curriculum';
 import {personalStats,trainingPlan} from './model';
 export async function loadDashboard(now=Date.now()){
@@ -20,5 +21,5 @@ export async function loadDashboard(now=Date.now()){
  const recommendations=curriculum(puzzles,history,recallError?[]:lines,events,now);
  const puzzleIds=new Set(puzzles.map(p=>p.id));
  const plan=trainingPlan({accounts:accounts.length,games:stats.eligible.length,analyzed:best.size,lines:lines.length,puzzles,progress:history,now});
- return {accounts:accounts.length,audit:stats.audit,coverage:{pending,unverified},totals:stats.totals,recent:stats.recent,ratings:stats.ratings,analyzed:best.size,lines:lines.length,puzzles:puzzles.length,plan,recommendations,recallError,analytics:analytics(stats.eligible,accounts,reviewEvents,events,now),reviewTotals:progress.filter(p=>puzzleIds.has(p.id)).reduce((a,p)=>({reviews:a.reviews+p.reviews,solved:a.solved+p.solved,wrong:a.wrong+p.wrong,hints:a.hints+p.hints}),{reviews:0,solved:0,wrong:0,hints:0}),asOf:now};
+ return {accounts:accounts.length,audit:stats.audit,coverage:{pending,unverified},performance:performance(stats.eligible,accounts,best,storedIds,now),totals:stats.totals,recent:stats.recent,ratings:stats.ratings,analyzed:best.size,lines:lines.length,puzzles:puzzles.length,plan,recommendations,recallError,analytics:analytics(stats.eligible,accounts,reviewEvents,events,now),reviewTotals:progress.filter(p=>puzzleIds.has(p.id)).reduce((a,p)=>({reviews:a.reviews+p.reviews,solved:a.solved+p.solved,wrong:a.wrong+p.wrong,hints:a.hints+p.hints}),{reviews:0,solved:0,wrong:0,hints:0}),asOf:now};
 }
