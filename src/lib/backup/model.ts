@@ -6,7 +6,9 @@ import {VERSION,reportId,validReport,signature,type SavedReport} from '$lib/bulk
 import type {Progress} from '$lib/personal-puzzles/schedule';
 import {decode as decodeTrainingLog,type TrainingLog} from '$lib/training-dashboard/training-log';
 import {decodeEvents,type DrillEvent} from '$lib/repertoire/mastery';
-export type Backup={format:'personal-chess-backup';version:1;createdAt:string;games:Game[];repertoire:Line[];reports:SavedReport[];progress:Progress[];accounts:string;trainingLog?:TrainingLog;drillEvents?:DrillEvent[]};
+import {validPreferences,type Preferences} from '$lib/board/preferences';
+import {validReviewEvent,type ReviewEvent} from '$lib/personal-puzzles/events';
+export type Backup={format:'personal-chess-backup';version:1;createdAt:string;games:Game[];repertoire:Line[];reports:SavedReport[];progress:Progress[];accounts:string;trainingLog?:TrainingLog;drillEvents?:DrillEvent[];reviewEvents?:ReviewEvent[];boardPreferences?:Preferences};
 const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const text=(x:unknown):x is string=>typeof x==='string';
 const number=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
@@ -37,6 +39,8 @@ export function decode(raw:string):Backup{
  for(const p of b.progress){require(object(p)&&text(p.id)&&['due','interval','streak','reviews','solved','wrong','hints','lastReviewed'].every(k=>number(p[k])),'Invalid training progress');}
  if(b.trainingLog!==undefined){require(object(b.trainingLog),'Invalid training log');b.trainingLog=decodeTrainingLog(JSON.stringify(b.trainingLog));}
  if(b.drillEvents!==undefined)b.drillEvents=decodeEvents(JSON.stringify(b.drillEvents));
+ if(b.boardPreferences!==undefined)require(validPreferences(b.boardPreferences),'Invalid board preferences');
+ if(b.reviewEvents!==undefined){require(Array.isArray(b.reviewEvents)&&b.reviewEvents.every(validReviewEvent),'Invalid review events');unique(b.reviewEvents,'review event');}
  const backup=b as unknown as Backup;unique(backup.games,'game');unique(backup.repertoire,'repertoire');unique(backup.reports,'report');unique(backup.progress,'progress');return backup;
 }
 export function missing<T extends {id:string}>(incoming:T[],existing:T[]){const ids=new Set(existing.map(r=>r.id));return incoming.filter(r=>!ids.has(r.id));}
