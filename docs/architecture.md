@@ -31,3 +31,7 @@ Keep the static adapter and base path consistent across build and preview. The K
 - Separate browsing metadata from originals. Stream bounded batches from the existing game store and fetch full records on demand in My Games. Retain source-specific identity and checkpoint keys. See [measurements](library-benchmark.md).
 - Keep the quota and receipt maintenance experiment outside automatic migrations. Rehearse against a disposable copy. Hosted use requires approval and operational cost review. See [recovery plan](automatic-sync-design.md).
 - Extend the analysis tree with optional header, variation introduction and glyph data. Rebuild parent-first IDs after structural edits and remap position notes and marks. Use the legally replayed path for both repetition and engine evaluation. Keep line export separate from [annotated study transfer](analysis-workspaces.md).
+
+## Proposed shared-screen architecture
+
+[Shared TV rooms](shared-tv-rooms.md) define a separate ephemeral room boundary, not personal-history synchronization. Keep one authoritative game state and interchangeable input/display clients. Prototype the protocol locally before adding an approved hosted or LAN transport. The static offline application remains independently usable; no external room service has been enabled.
