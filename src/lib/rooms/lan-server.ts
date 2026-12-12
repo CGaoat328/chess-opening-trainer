@@ -6,8 +6,9 @@ import {stat,realpath} from 'node:fs/promises';
 import {resolve,extname,relative as relativePath,isAbsolute,sep} from 'node:path';
 import {Room,validAccess,type RoomMode,type RoomSettings} from './protocol';
 import {serveRequest} from './transport';
+import {GameAuthorityStore} from './game-authority-store';
 const MIME:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.wasm':'application/wasm','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
-type Options={directory:string;allowedHosts:readonly string[];maxRooms?:number;secure?:{key:string|Buffer;cert:string|Buffer;creationKey:string}};
+type Options={directory:string;allowedHosts:readonly string[];maxRooms?:number;stateDirectory?:string;secure?:{key:string|Buffer;cert:string|Buffer;creationKey:string}};
 const hash=(s:string)=>createHash('sha256').update(s).digest();
 function json(res:ServerResponse,status:number,data:unknown){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end(JSON.stringify(data));}
 async function body(req:IncomingMessage){
@@ -27,6 +28,19 @@ export function createLanServer(options:Options){
  const secure=options.secure;
  if(secure&&(typeof secure.creationKey!=='string'||secure.creationKey.length<32||secure.creationKey.length>512))throw Error('HTTPS hosting requires a creation key of 32–512 characters.');
  const expectedKey=secure?hash(secure.creationKey):null,scheme=secure?'https://':'http://';
+ const maxRooms=options.maxRooms??8;
+ if(options.stateDirectory&&secure)throw Error('Durable rooms are restricted to the trusted HTTP LAN companion.');
+ if(options.stateDirectory&&(!Number.isInteger(maxRooms)||maxRooms<1||maxRooms>8))throw Error('Durable companion supports one to eight rooms.');
+ const store=options.stateDirectory?new GameAuthorityStore(options.stateDirectory,root):undefined;
+ try{for(const room of store?.load(maxRooms)??[])rooms.set(room.id,room);}
+ catch(e){store?.close();throw e;}
+ let storageFailed=false,lastSaved=Date.now();
+ const persist=()=>{
+  if(!store)return true;
+  try{store.save([...rooms.values()].filter(room=>room.durableGame));lastSaved=Date.now();return true;}
+  catch{storageFailed=true;return false;}
+ };
+ const storageUnavailable=(res:ServerResponse)=>json(res,503,{ok:false,error:'Room storage unavailable. Stop the server and check its private state directory before restarting.'});
  let globalBucket={at:Date.now(),n:0};
  const handler=async(req:IncomingMessage,res:ServerResponse)=>{
   try{
@@ -39,6 +53,7 @@ export function createLanServer(options:Options){
    if(url.origin!==hostUrl.origin){json(res,403,{ok:false,error:'Invalid request origin.'});return;}
    if(url.pathname==='/room-api'){
     if(req.method!=='POST'||req.headers.origin!==url.origin||req.headers['content-type']?.split(';',1)[0].trim().toLowerCase()!=='application/json'){json(res,403,{ok:false,error:'Same-origin JSON POST required.'});return;}
+    if(storageFailed){storageUnavailable(res);return;}
     const now=Date.now(),key=req.socket.remoteAddress||'unknown';
     if(now-globalBucket.at>60000)globalBucket={at:now,n:0};
     if(++globalBucket.n>4000){json(res,429,{ok:false,error:'Room service request limit reached.'});return;}
@@ -48,19 +63,22 @@ export function createLanServer(options:Options){
     bucket.n++;rates.set(key,bucket);
     for(const [id,r] of rooms)if(r.expired)rooms.delete(id);
     const payload=await body(req);
+    if(storageFailed){storageUnavailable(res);return;}
     if(payload.op==='capabilities'){json(res,200,{ok:true,protocol:'oct-room-v1',transport:secure?'secure':'lan'});return;}
     if(payload.op==='create'){
      if(expectedKey&&(typeof payload.creationKey!=='string'||payload.creationKey.length>512||!timingSafeEqual(hash(payload.creationKey),expectedKey))){json(res,403,{ok:false,error:'Room creation key is invalid.'});return;}
-     const atCapacity=rooms.size>=(options.maxRooms??8),ended=atCapacity?[...rooms].find(([,room])=>room.closed):undefined;
+     const atCapacity=rooms.size>=maxRooms,ended=atCapacity?[...rooms].find(([,room])=>room.closed):undefined;
      if(atCapacity&&!ended){json(res,429,{ok:false,error:'Room limit reached. Save and close an existing room first.'});return;}
      if(payload.mode!=='play'&&payload.mode!=='study'&&payload.mode!=='bot'&&payload.mode!=='checkers'){json(res,400,{ok:false,error:'Invalid room mode.'});return;}
      if(payload.settings!==undefined&&(!payload.settings||typeof payload.settings!=='object'||Array.isArray(payload.settings)))throw Error('Invalid room settings.');
-     const room=new Room(payload.mode as RoomMode,now,(payload.settings??{}) as RoomSettings);if(ended)rooms.delete(ended[0]);rooms.set(room.id,room);json(res,201,{ok:true,transport:secure?'secure':'lan',access:{roomId:room.id,token:room.hostToken}});return;
+     const room=new Room(payload.mode as RoomMode,now,(payload.settings??{}) as RoomSettings);if(ended)rooms.delete(ended[0]);rooms.set(room.id,room);if(!persist()){storageUnavailable(res);return;}json(res,201,{ok:true,transport:secure?'secure':'lan',access:{roomId:room.id,token:room.hostToken}});return;
     }
     if(!validAccess(payload.access)){json(res,400,{ok:false,error:'Invalid room access.'});return;}
     const room=rooms.get(payload.access.roomId);
     if(!room){json(res,404,{ok:false,error:'Room not found or expired.'});return;}
-    const result=serveRequest(room,payload);json(res,result.ok?200:409,result);return;
+    const result=serveRequest(room,payload);
+    if(result.ok&&room.durableGame&&(payload.op==='command'||now-lastSaved>=60000)&&!persist()){storageUnavailable(res);return;}
+    json(res,result.ok?200:409,result);return;
    }
    if(req.method!=='GET'&&req.method!=='HEAD'){json(res,405,{ok:false,error:'Method not allowed.'});return;}
    const relative=decodeURIComponent(url.pathname).replace(/^\/+/,'');
@@ -76,6 +94,7 @@ export function createLanServer(options:Options){
   }catch(e){if(!res.headersSent)json(res,400,{ok:false,error:e instanceof Error?e.message:'Invalid request.'});else res.destroy();}
  };
  const server=secure?createTlsServer({key:secure.key,cert:secure.cert,minVersion:'TLSv1.2'},handler):createServer(handler);
+ if(store){server.once('close',()=>store.close());server.once('error',()=>{if(!server.listening)store.close();});}
  server.requestTimeout=15000;server.headersTimeout=10000;server.maxConnections=128;
  return server;
 }
