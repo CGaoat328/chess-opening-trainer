@@ -11,7 +11,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','train','review']){
+ for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','train','review']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2);
  }
 });
@@ -34,4 +34,15 @@ test('local chess is saved and resumes after reload',async({page})=>{
 });
 test('offline app reload after service worker activation',async({page,context})=>{
  await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await context.setOffline(true);try{await page.goto(page.url(),{waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();}finally{await context.setOffline(false);}
+});
+test('shared accounts persist across personal analysis pages',async({page})=>{
+ await go(page,'accounts');await page.getByLabel('Username or player name').fill('TestWhite');await page.getByRole('button',{name:'Add account'}).click();await expect(page.getByText('Account list saved on this device.')).toBeVisible();
+ await go(page,'personal-explorer');await expect(page.getByLabel('Accounts (one per line; optional platform prefix)')).toHaveValue('chess.com:TestWhite');
+ await go(page,'bulk-analysis');await expect(page.getByLabel('Accounts (one per line)')).toHaveValue('chess.com:TestWhite');
+ await go(page,'accounts');await page.getByRole('button',{name:'Remove chess.com TestWhite'}).click();await expect(page.getByText('No accounts saved. Add the usernames you use to play.')).toBeVisible();
+});
+test('personal explorer reuses unchanged parsed games',async({page})=>{
+ await go(page,'my-games');await page.locator('input[type=file]').setInputFiles({name:'fixture.pgn',mimeType:'text/plain',buffer:Buffer.from(fixture)});await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await go(page,'personal-explorer');await page.getByLabel('Accounts (one per line; optional platform prefix)').fill('pgn:TestWhite');await page.getByRole('button',{name:'Scan saved games'}).click();await expect(page.getByText(/0 cached games reused, 1 parsed/)).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:'Scan saved games'}).click();await expect(page.getByText(/1 cached games reused, 0 parsed/)).toBeVisible();
 });
