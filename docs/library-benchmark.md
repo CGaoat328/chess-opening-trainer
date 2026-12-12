@@ -38,3 +38,11 @@ Local pre-recovery baseline, Node 24.22.3, Linux, 12 December 2026. Each cell re
 The heap includes retained records, fixtures and the test runner. Garbage collection can run between samples. These observations do not measure peak resident memory, real API latency or device limits. The Playwright import scenario exercises IndexedDB separately with intercepted network responses and overlapping file records. No personal account is involved.
 
 Chromium and mobile WebKit each retained 1,500 unique games across reload. A combined PGN added 500 new games and skipped 1,000 already fetched through the simulated APIs. Repeating it skipped all 1,500. The fixture blocks service workers so browser request interception also works on WebKit. Offline behavior is tested in separate contexts.
+
+## Phase 96 profiles
+
+RUN_LIBRARY_BENCHMARK=1 now includes 25,000 records. On Node 24 in this workspace the 10k and 25k runs took 439 and 778 ms for import, 4.73 and 11.72 s for cold opening indexing, 49 and 208 ms for cached indexing and 239 and 815 ms for bulk report fingerprint verification. Sampled heap was 66 and 120 MiB. Four repeating openings underestimate position diversity. These times exclude Stockfish search and are observations, not thresholds.
+
+After the Pages build, run `RUN_STORAGE_BENCHMARK=1 npm --prefix browser-tests test -- scale.spec.js`. The browser profile seeds synthetic 200-ply records into isolated IndexedDB in batches of 500. It measures a page reload with an empty in-memory index, 100 primary-key reads and replay. Chromium at 10k, 25k and 50k took 502, 1016 and 1138 ms to reload and 4–6 ms for the point reads. Browser disk caches were warm. No physical device memory measurement was performed.
+
+My Games scans 256 records per request in a single read transaction, retaining metadata and search headers. Full records are fetched on selection. Filtered export assembles blob parts from 128 originals at a time. All metadata is still indexed in memory. Full backup, explorer and bulk analysis still read full records. Prioritize incremental indexing and bounded report processing for these paths.

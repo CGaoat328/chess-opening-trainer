@@ -1,5 +1,5 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
-import {importChessCom,importLichess,importPgn} from './importers';
+import {importChessCom,importLichess,importPgn,retryDelay} from './importers';
 import {checkpointKey,readCheckpoint,writeCheckpoint} from './checkpoints';
 import type {Game} from './history';
 
@@ -105,5 +105,29 @@ it('retains a retry boundary if the correspondence scan fails',async()=>{
  await expect(importLichess(user,async()=>{},signal,false)).rejects.toThrow('400');
  expect(readCheckpoint('lichess',user)).toMatchObject({lastCompleted:epoch,resumeSince:epoch+203});
  store.set(checkpointKey('lichess',user),JSON.stringify({lastCompleted:0,archives:[],resumeSince:Date.now()+60000}));
+ expect(readCheckpoint('lichess',user).resumeSince).toBeUndefined();
+});
+
+it('honors date and seconds retry headers and does not retry early',async()=>{
+ expect(retryDelay('120')).toBe(120000);
+ expect(retryDelay(new Date(epoch+120000).toUTCString(),epoch)).toBe(120000);
+ expect(retryDelay(null)).toBe(60000);
+ const fetcher=vi.fn(async()=>new Response(null,{status:429,headers:{'Retry-After':'3600'}}));
+ vi.stubGlobal('fetch',fetcher);
+ await expect(importChessCom(user,async()=>{},signal)).rejects.toThrow('429');
+ expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it('rejects an archive belonging to another account before checkpoint changes',async()=>{
+ const fetcher=vi.fn(async()=>Response.json({archives:['https://api.chess.com/pub/player/other/games/2025/01']}));
+ vi.stubGlobal('fetch',fetcher);
+ await expect(importChessCom(user,async()=>{},signal)).rejects.toThrow('archive');
+ expect(fetcher).toHaveBeenCalledTimes(1);
+ expect(store.size).toBe(0);
+});
+
+it('withdraws a previously committed cursor on late out-of-order data',async()=>{
+ vi.stubGlobal('fetch',async()=>stream([...games.slice(0,100),...games]));
+ let batches=0;
+ await expect(importLichess(user,async()=>{if(++batches===2)throw Error('offline');},signal)).rejects.toThrow('offline');
  expect(readCheckpoint('lichess',user).resumeSince).toBeUndefined();
 });

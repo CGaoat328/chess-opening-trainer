@@ -9,3 +9,52 @@ export const saveLocal=coordinated(saveLocalLocked);
 async function saveLocalLocked(game:Game):Promise<void>{if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');const db=await openDb();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('games','readwrite');tx.objectStore('games').put(game);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error('Save aborted'));tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
 export async function readGame(id:string):Promise<Game|undefined>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').get(id);req.onsuccess=()=>resolve(req.result as Game|undefined);req.onerror=()=>reject(req.error);});}finally{db.close();}}
 export async function readLocalGames():Promise<Game[]>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').index('source').getAll('local');req.onsuccess=()=>resolve((req.result as Game[]).sort((a,b)=>b.importedAt-a.importedAt));req.onerror=()=>reject(req.error);});}finally{db.close();}}
+
+// Browse a consistent snapshot in bounded chunks. Never persist these projections.
+// Keep only searchable headers. Replay and export read originals by primary key.
+export async function readLibraryIndex():Promise<Game[]>{
+ const db=await openDb();
+ try{
+  return await new Promise<Game[]>((resolve,reject)=>{
+   const tx=db.transaction('games'),store=tx.objectStore('games'),rows:Game[]=[];
+   tx.onabort=()=>reject(tx.error??Error('Library scan interrupted'));
+   tx.oncomplete=()=>resolve(rows);
+   function next(after?:string){
+    const request=store.getAll(after===undefined?undefined:IDBKeyRange.lowerBound(after,true),256);
+    request.onsuccess=()=>{
+     const batch:Game[]=request.result;
+     for(const game of batch){
+      const {pdn,paths,pgn,...metadata}=game;
+      const headers=pgn.match(/^\s*\[(?:Event|Site|TimeControl)\s+"[^\n]*\]\s*$/gm);
+      rows.push({...metadata,pgn:headers?.join('\n')??''});
+     }
+     if(batch.length===256)next(batch[255].id);
+    };
+   }
+   next();
+  });
+ }finally{db.close();}
+}
+
+export const exportRecords=coordinated(async(ids:string[],variant:'chess'|'checkers')=>{
+ const db=await openDb();
+ try{
+  const parts:BlobPart[]=[];
+  for(let i=0;i<ids.length;i+=128){
+   const store=db.transaction('games').objectStore('games');
+   const records=await Promise.all(ids.slice(i,i+128).map(id=>new Promise<string>((resolve,reject)=>{
+    const request=store.get(id);
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+     const game:Game|undefined=request.result;
+     const text=variant==='chess'?game?.pgn:game?.pdn;
+     if(text===undefined)reject(Error('Game unavailable. Reload and retry export.'));
+     else resolve(text);
+    };
+   })));
+   if(i)parts.push('\n\n');
+   parts.push(new Blob([records.join('\n\n')]));
+  }
+  return new Blob(parts,{type:'text/plain'});
+ }finally{db.close();}
+});

@@ -15,3 +15,11 @@ Select the same platform and username, then **Update history**. This is a one-wa
 - Reselect the same PGN file to resume. For files over 100 records the app stores the committed offset under a digest of the decoded text. A different digest starts fresh. Successful completion removes that marker. This still reads and splits the full file in memory. PDN remains atomic per file.
 
 Use Full rescan after restoring an incomplete library or if a platform later corrects its history. Avoid simultaneous updates of the same account across tabs. The device checkpoints have no cross-tab lock. If browser storage is exhausted, free space before retrying and keep a backup.
+
+## Phase 96 import audit
+
+The [Lichess export definition](https://github.com/lichess-org/api/blob/master/doc/specs/tags/games/api-games-user-username.yaml) describes an NDJSON stream with pgnInJson, ascending date sort and a millisecond since filter. No numbered pages are needed. Invalid UTF-8 fails the stream and late disorder withdraws a tentative resume boundary. The seven-day overlap and correspondence pass cannot guarantee coverage of every delayed result. Use Full rescan for reconciliation.
+
+Chess.com uses the monthly archive index. Validate every URL against the requested account before advancing checkpoints. The two latest months remain eligible for updates. Per-platform Web Locks serialize downloads across cooperating tabs. Retry HTTP 429 and server errors twice, honoring seconds or HTTP dates. Absent delays default to one minute. For delays above five minutes the current run stops without retrying early. Network interruption leaves committed batches available for Update history. Neither service was queried for player records. The Chess.com docs host was inaccessible.
+
+Choose a saved identity in My Games to scope the library, opening results and filtered exports to that player and platform. A deliberately unscoped identity still includes every source. The dashboard retains its existing combined summaries. Choosing an identity does not change stored ownership or game IDs.

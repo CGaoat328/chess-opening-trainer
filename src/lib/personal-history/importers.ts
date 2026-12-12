@@ -2,9 +2,38 @@
 import {makeGame,sha256,splitPgn,type Game,type Source} from './history';
 import {readCheckpoint,writeCheckpoint,archivePlan,earliestLichess,lichessSince} from './checkpoints';
 type Sink=(games:Game[],progress:string)=>Promise<void>;
-async function request(url:string,signal:AbortSignal,headers?:Record<string,string>):Promise<Response>{
- for(let i=0;i<3;i++){const response=await fetch(url,{signal,headers,credentials:'omit'});if(response.ok)return response;if((response.status===429||response.status>=500)&&i<2){const raw=response.headers.get('Retry-After');const seconds=raw===null?NaN:Number(raw);await new Promise<void>((resolve,reject)=>{const abort=()=>{clearTimeout(timer);reject(new DOMException('Cancelled','AbortError'));};const timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve();},Number.isFinite(seconds)?Math.max(1000,seconds*1000):60000);signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();});continue;}throw Error('Import request failed: HTTP '+response.status);}throw Error('Import request exhausted');
+export function retryDelay(header:string|null,now=Date.now()){
+ const value=header?.trim();
+ const duration=!value?NaN:/^\d+$/.test(value)?Number(value)*1000:Date.parse(value)-now;
+ return Number.isFinite(duration)?Math.max(1000,duration):60000;
 }
+async function request(url:string,signal:AbortSignal,headers?:Record<string,string>):Promise<Response>{
+ for(let i=0;;i++){
+  signal.throwIfAborted();
+  const response=await fetch(url,{signal,headers,credentials:'omit'});
+  if(response.ok)return response;
+  const wait=retryDelay(response.headers.get('Retry-After'));
+  await response.body?.cancel();
+  if(i>=2||(response.status!==429&&response.status<500)||wait>300000)
+   throw Error('HTTP '+response.status+'. Retry later. Saved batches are retained.');
+  await new Promise<void>((resolve,reject)=>{
+   const abort=()=>{clearTimeout(timer);reject(new DOMException('Cancelled','AbortError'));};
+   const timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve();},wait);
+   signal.addEventListener('abort',abort,{once:true});
+   if(signal.aborted)abort();
+  });
+ }
+}
+
+// Serialize whole streams per platform, separately from short library commits.
+function serial(platform:string,run:typeof chessCom){
+ return (user:string,sink:Sink,signal:AbortSignal,full=true)=>{
+  const start=()=>run(user,sink,signal,full);
+  return globalThis.navigator?.locks?navigator.locks.request('oct-history-'+platform,{signal},start):start();
+ };
+}
+export const importChessCom=serial('chess.com',chessCom);
+export const importLichess=serial('lichess',lichess);
 
 const batchSize=100;
 
@@ -35,10 +64,12 @@ export async function importPgn(text:string,source:Source,sink:Sink,signal:Abort
  }
 }
 
-export async function importChessCom(username:string,sink:Sink,signal:AbortSignal,full=true){
+async function chessCom(username:string,sink:Sink,signal:AbortSignal,full=true){
  const checkpoint=readCheckpoint('chess.com',username);
- const base='https://api.chess.com/pub/player/'+encodeURIComponent(username.toLowerCase())+'/games/archives';
+ const prefix='https://api.chess.com/pub/player/'+encodeURIComponent(username.toLowerCase())+'/games/';
+ const base=prefix+'archives';
  const data=await(await request(base,signal)).json() as {archives:string[]};
+ if(!Array.isArray(data.archives)||data.archives.some(url=>typeof url!=='string'||!url.toLowerCase().startsWith(prefix)||!/^https:\/\/api\.chess\.com\/pub\/player\/[a-z0-9_-]+\/games\/\d{4}\/(0[1-9]|1[0-2])$/i.test(url)))throw Error('Unexpected archive URL');
  const plan=archivePlan(data.archives,checkpoint.archives,full);
  // A new full scan invalidates old completion flags, including for a month now missing PGNs.
  checkpoint.archives=checkpoint.archives.filter(url=>!plan.includes(url));
@@ -47,7 +78,6 @@ export async function importChessCom(username:string,sink:Sink,signal:AbortSigna
  for(const [i,url] of plan.entries()){
   signal.throwIfAborted();
   const priorMissing=missing;
-  if(!/^https:\/\/api\.chess\.com\/pub\/player\/[^/]+\/games\/\d{4}\/\d{2}$/.test(url))throw Error('Unexpected archive URL');
   const month=await(await request(url,signal)).json() as {games:{pgn?:string;url?:string}[]};
   if(!Array.isArray(month.games))throw Error('Invalid Chess.com archive');
   for(let j=0;j<month.games.length;j+=batchSize){
@@ -71,11 +101,11 @@ export async function importChessCom(username:string,sink:Sink,signal:AbortSigna
  writeCheckpoint('chess.com',username,checkpoint);
 }
 
-async function streamLichess(username:string,sink:Sink,signal:AbortSignal,extra:string,commit?:(since:number)=>void){
+async function streamLichess(username:string,sink:Sink,signal:AbortSignal,extra:string,commit?:(since:number|null)=>void){
  const url='https://lichess.org/api/games/user/'+encodeURIComponent(username)+'?pgnInJson=true&opening=true&clocks=true&evals=true&ongoing=false&finished=true&sort=dateAsc'+extra;
  const response=await request(url,signal,{Accept:'application/x-ndjson'});
  if(!response.body)throw Error('Streaming unsupported');
- const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+ const reader=response.body.pipeThrough(new TextDecoderStream('utf-8',{fatal:true})).getReader();
  let buffer='',batch:Game[]=[],count=0,missing=0,last=0,ordered=true;
  async function flush(){
   if(!batch.length)return;
@@ -91,7 +121,10 @@ async function streamLichess(username:string,sink:Sink,signal:AbortSignal,extra:
   const g=JSON.parse(raw) as {id?:string;pgn?:string;createdAt?:number};
   if(!g.pgn?.trim()){missing++;return;}
   const timestamp=g.createdAt;
-  if(typeof timestamp!=='number'||!Number.isSafeInteger(timestamp)||timestamp<last||timestamp>Date.now())ordered=false;
+  if(typeof timestamp!=='number'||!Number.isSafeInteger(timestamp)||timestamp<last||timestamp>Date.now()){
+   if(ordered)commit?.(null);
+   ordered=false;
+  }
   else last=timestamp;
   batch.push(await makeGame(g.pgn,'lichess',g.id?'https://lichess.org/'+g.id:''));
   count++;
@@ -113,7 +146,7 @@ async function streamLichess(username:string,sink:Sink,signal:AbortSignal,extra:
  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
 }
 
-export async function importLichess(username:string,sink:Sink,signal:AbortSignal,full=true){
+async function lichess(username:string,sink:Sink,signal:AbortSignal,full=true){
  signal.throwIfAborted();
  const checkpoint=readCheckpoint('lichess',username),started=Date.now();
  if(full){
@@ -123,7 +156,8 @@ export async function importLichess(username:string,sink:Sink,signal:AbortSignal
  }
  const since=checkpoint.resumeSince??lichessSince(checkpoint.lastCompleted,full);
  await streamLichess(username,sink,signal,since===null?'':'&since='+since,cursor=>{
-  checkpoint.resumeSince=cursor;
+  if(cursor===null)delete checkpoint.resumeSince;
+  else checkpoint.resumeSince=cursor;
   writeCheckpoint('lichess',username,checkpoint);
  });
  signal.throwIfAborted();

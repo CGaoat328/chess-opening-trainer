@@ -19,20 +19,22 @@ export function parsePdn(record: string) {
   seen.add(key);
  }
  const header = tags(lines.slice(0,start).join('\n'));
- if (header.GameType !== '21') throw Error('Expected English checkers [GameType "21"]');
+ const extended=header.GameType==='21,B,8,8,N1,0';
+ if (!extended&&header.GameType !== '21') throw Error('Expected English checkers [GameType "21"]');
  if(header.SetUp!==undefined&&header.SetUp!==(header.FEN?'1':'0'))throw Error('Conflicting setup tags');
  const root=startPosition(header.FEN);
  const body=lines.slice(start).join('\n').replace(/;[^\n]*|\{[^{}]*\}/g,' ')
   .replace(/([()])/g,' $1 ').replace(/(\d+\.{1,3})(?=\d)/g,'$1 ').trim();
  const tokens=body.split(/\s+/);
- const result=tokens.pop();
- if(!result||!['*','1-0','0-1','1/2-1/2'].includes(result)||(seen.has('Result')&&header.Result!==result))
+ const normalize=(r?:string)=>r==='2-0'?'1-0':r==='0-2'?'0-1':r==='1-1'?'1/2-1/2':r;
+ const result=normalize(tokens.pop());
+ if(!result||!['*','1-0','0-1','1/2-1/2'].includes(result)||(seen.has('Result')&&normalize(header.Result)!==result))
   throw Error('Missing or conflicting PDN result');
  let state=root,paths:number[][]=[],numbered=false,turns=0;
  let states=[root];
  const variations:number[][][]=[];
  const stack:{paths:number[][];states:typeof states;offset:number}[]=[];
- let offset=0;
+ let offset=0,whiteNumbering=false;
  for(const token of tokens){
   if(token==='('){
    if(numbered||paths.length<=offset||stack.length>=8||variations.length+stack.length>=64)throw Error('Invalid PDN variation');
@@ -52,7 +54,8 @@ export function parsePdn(record: string) {
    continue;
   }
   if(/^\d+\.+$/.test(token)){
-   const ply=paths.length+(root.turn===-1?1:0);
+   if(extended&&turns===0)whiteNumbering=token===(root.turn===1?'1...':'1.');
+   const ply=paths.length+((root.turn===-1)!==whiteNumbering?1:0);
    if(numbered||token!==(Math.floor(ply/2)+1)+(ply%2?'...':'.'))throw Error('Unexpected move number');
    numbered=true;
    continue;

@@ -60,3 +60,12 @@ it('restores custom kings and White to move without treating them as a standard 
  expect(replay(g.paths,g.startFen)[0].turn).toBe(-1);
  expect(()=>parsePdn('[FEN "B:B1-12:W12"]\n'+header+'*')).toThrow();
 });
+
+it('reads long English GameType, alternate numbering and two-point scoring',async()=>{
+ const record='[GameType "21,B,8,8,N1,0"]\n[FEN "B:B1-12:W21-32"]\n[Result "1-1"]\n\n1... 9-13 2. 21-17 5-9 1-1';
+ const [game]=await importPdn(record,new AbortController().signal);
+ expect(game.pdn).toBe(record);
+ expect(game.result).toBe('1/2-1/2');
+ expect(game.paths).toHaveLength(3);
+ expect(()=>parsePdn(record.replace('N1','N2'))).toThrow();
+});

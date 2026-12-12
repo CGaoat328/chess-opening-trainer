@@ -21,10 +21,17 @@ test('public archive and stream fixtures deduplicate against local PGNs in Index
  await page.getByLabel('Username',{exact:true}).fill('Synthetic');
  for(const source of ['chess.com','lichess']){
   await page.getByLabel('Platform').selectOption(source);
+  await page.getByRole('button',{name:'Remember account'}).click();
   await page.getByRole('button',{name:'Full rescan'}).click();
   await expect(page.getByText(/Finished: 500 new games/)).toBeVisible();
   await expect(page.getByText(source==='chess.com'?'500 games saved':'1,000 games saved',{exact:true})).toBeVisible();
  }
+ for(const source of ['chess.com','lichess']){
+  await page.getByRole('combobox',{name:'Saved identity',exact:true}).selectOption(source+':Synthetic');
+  await expect(page.getByText('500 matching games',{exact:true})).toBeVisible();
+  await expect(page.locator('.game').first()).toContainText(source);
+ }
+ await page.getByRole('combobox',{name:'Saved identity',exact:true}).selectOption('');
  const games=[...chess,...lichess,...Array.from({length:count},(_,i)=>({pgn:pgn('?',i)}))];
  const file={name:'archive.pgn',mimeType:'text/plain',buffer:Buffer.from(games.map(g=>g.pgn).join('\n\n'))};
  await page.locator('input[type=file]').setInputFiles(file);

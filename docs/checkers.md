@@ -22,3 +22,7 @@ GameType 21 supports brace and semicolon comments, attached move numbers, unambi
 ```
 
 Custom starts accept B or W to move, two color sections in either order, K for kings and ascending numeric ranges. Each side needs 1–12 pieces. A start must permit a legal turn. Unknown tags, other game types, ambiguous captures and incomplete branches are rejected. Use an updated reader for custom-start backups. There is no interactive setup editor or variation engine review.
+
+## Phase 96 interchange
+
+Accept the extended English GameType 21,B,8,8,N1,0 and its alternative first-move numbering as emitted by the [pydraughts writer](https://github.com/AttackingOrDefending/pydraughts/blob/master/draughts/PDN.py). Recognize 2-0, 0-2 and 1-1 using first-player scoring. Keep the exact imported text for export and hashing. Synthetic examples cover this layout. Other board orientations, other numbering systems and ambiguous 0-0 remain unsupported. The official PDN site was inaccessible.
