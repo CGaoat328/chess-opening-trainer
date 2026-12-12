@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	// App provenance + attribution, shared by the About dialog, splash and footer.
-	export const REPO_URL = 'https://github.com/maximevince/OpenChessTrainer';
-	export const LICENSE_URL = 'https://github.com/maximevince/OpenChessTrainer/blob/main/LICENSE';
+	export const REPO_URL = 'https://github.com/CGaoat328/chess-opening-trainer';
+	export const LICENSE_URL = 'https://github.com/CGaoat328/chess-opening-trainer/blob/main/LICENSE';
 	export const AUTHOR = 'Maxime Vincent';
 	export const AUTHOR_URL = 'https://github.com/maximevince';
 	export const BMC_URL = 'https://www.buymeacoffee.com/maximevince';
@@ -27,6 +27,7 @@
 		{ name: 'Opening trainer', what: 'book bot, play or refute, per-move feedback' },
 		{ name: 'Hints & take back', what: 'book/engine arrows, retry your mistakes' },
 		{ name: 'Game review', what: 'Chess.com & Lichess import, local analysis' },
+		{ name: 'Personal library', what: 'local chess and checkers, saved games and full-history imports' },
 		{ name: 'Fully in-browser', what: 'no backend, your games never leave your machine' }
 	];
 
