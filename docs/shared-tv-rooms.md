@@ -15,6 +15,41 @@ Create a room on a TV browser or a laptop connected to a television. Display an 
 
 Phone UI: touch board or board-hidden compact controller, SAN/UCI/natural-language input, confirmation, directional and mode-specific controls, optional speech and haptics. TV UI: large board, clear turn and connection status, optional clocks and notation, engine output only in appropriate study modes. Do not expose private imports, credentials, review answers or engine recommendations during competitive play.
 
+## Controller surfaces and study workflows
+
+Treat the phone as a mode-specific command panel, not a duplicate of the TV. Reuse the existing board adapter, analysis tree, opening catalogue, personal explorer, repertoire, local engine, puzzle and review models. Allow a miniature board, board-hidden button panel, or combined view. Keep the TV readable at couch distance, with persistent turn, selected move, presenter, connection and mode indicators. Optional layout presets: board only; board and notation; board, evaluation and lines; presentation with annotations. The host controls what the TV reveals independently of phone controls. Keep buttons reachable in portrait, allow landscape, and distinguish local phone preferences from shared display settings.
+
+### Analysis and review
+
+- Navigate root, parent, selected child, end of selected line, siblings, exact ply or bookmarked position; show SAN and complete move path.
+- Play legal moves for either side, branch from any earlier position, compare sibling continuations, switch or promote the main line, undo edits, and delete branches only after explicit confirmation. Preserve the original imported game.
+- Control Stockfish locally on the host: start/stop, supported search budget, available MultiPV lines, evaluation/arrow visibility, and replay chosen engine line. Stop or discard stale searches on position or mode changes; never apply an engine move silently.
+- Select marks, arrow origin/destination and color on the phone; render on the shared board. Edit per-node notes, glyphs and bookmarks. Preserve separate transient cursor/laser-pointer state and persistent annotations. No speculative annotation writes to the original game.
+- Select from authorized shared game/workspace choices, load PGN/FEN or legal move prefix, copy current position or annotated PGN, save a named workspace or selected repertoire line through existing validation. Private library remains host-local and is not enumerated to guests by default.
+- Review a completed game with jump-to-mistake, next/previous significant decision, original versus recommended continuation, evaluation history and explicit transfer to personal puzzle practice. Reuse stored verified reports; do not invent grades.
+
+### Opening laboratory
+
+- Find an opening by name, ECO, move sequence or position. Select white/black orientation, and load a chosen starting position with its legal prefix.
+- Freely test moves for both sides, explore alternative branches and compare resulting positions. Show opening catalogue/theory separately from the user's observed reply counts and optional external opening data. Label sample counts, sources and unavailable data; never equate frequency with quality.
+- Let a local bot play one side from the chosen opening position, with adjustable difficulty and optional prepared/common/varied replies. Support reset to a checkpoint, change opponent response, replay same line, switch sides and return to free analysis without destroying the study.
+- Start exact-line drill, unscored branch rehearsal or a personal mistake exercise from the current position where supported. A speculative line or replayed prefix is not scored as completed recall. Hints, assisted attempts, backtracks and actual completed decisions use the existing event rules.
+- Compare two or more selected continuations using named branches; optionally show side-by-side boards on the TV. Save a selected legal line deliberately to repertoire, without silently overwriting existing lines. Support explicit export to existing PGN/Lichess study handoff where available.
+
+### Shared study and group play
+
+- Presenter mode: only host or designated editor changes the public board. Guests may request control or submit a suggested move/variation. Presenter can accept a legal proposal as a new branch or reject it without altering the tree.
+- Private sandbox: guests can explore a copy of the public position on their own phone, preserving the public board. Share a proposal deliberately with its parent revision and move path. Warn when its parent is stale; never silently rebase or overwrite a shared branch. Private notes stay on the phone unless shared.
+- Group puzzles and guess-the-move game review: hide solutions, engine output and other submissions until host reveals. Show who has submitted without showing answers. Allow discussion, compare legal candidates, optionally replay the solution, then move to next exercise. Do not mix group guesses into private training progress automatically.
+- Pass presenter control, read-only spectators, optional co-analysis, and explicit role revocation. In competitive play, restrict moves to active seat and disable engine, opening statistics, solution previews and study commands. Switching from play to study is deliberate; preserve the completed or paused game as a separate record.
+- Phones may select board-only TV presentation and private permitted analysis in study mode, but no private engine assistance during competitive play. Room snapshots sent to players must exclude hidden data, not merely hide it with CSS.
+
+### Input and acceptance
+
+Use semantic actions across touch, keyboard, controller, typed SAN/UCI, system dictation and optional microphone speech. Mode-aware actions include back/forward, go to move number, switch branch, engine on/off, show/hide evaluation, hint, repeat, next exercise, mark square, draw arrow, save variation and stop. Ambiguous or destructive actions require confirmation. Use device-local input settings and opt-in speech; no continuous microphone by default. Avoid duplicate actions from key repeat, touch, reconnect or simultaneous clients.
+
+Acceptance scenarios: navigate an imported game on TV using a phone; branch from an earlier opening move and compare two continuations; reset a bot game to the opening checkpoint; preserve a private proposed branch until presenter accepts; verify a read-only guest cannot mutate; verify hidden solutions are absent from guest snapshots; reconnect after phone lock without replaying a command; save a workspace and compare annotated PGN export; verify play mode rejects analysis commands. Test narrow phones, landscape TV, physical iPhone and Android, two independent devices and real LAN/hosted transports. These are proposed requirements, not implemented or validated features.
+
 ## Transport and authority
 
 Build the state machine, command schema and transport interface independently. Begin with two same-origin browser tabs using a test transport or BroadcastChannel; this is a UI/protocol prototype, not multi-device networking. For ordinary usage, prefer an optional HTTPS hosted room relay with expiring rooms and QR pairing, because a static website cannot itself listen for connections from other phones. A narrowly scoped relay should handle room membership and commands/snapshots, not sync entire private libraries. Review hosting costs, abuse controls, retention and authorization before deploying any external service. Hosted networking requires internet; solo offline app still works independently.

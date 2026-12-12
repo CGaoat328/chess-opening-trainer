@@ -109,3 +109,7 @@ User-requested use cases: mounted phone while eating, treadmill walking with You
 ## Phase 104D — shared TV rooms and phone controllers (proposed)
 
 See [shared TV rooms](shared-tv-rooms.md). User requirements include a television board with independent phone controllers, solo bot games, analysis and multiple local players. Recommended approach: transport-independent authoritative room state; QR pairing; hosted HTTPS room relay for easiest everyday use, with optional LAN companion for internet-free play. Same-device prototype first, no claim of cross-device functionality until tested. Preserve local data and disabled production sync; any external service deployment requires separate approval. No room code or service implemented in this documentation change.
+
+### Phase 104D — extended study controller requirements
+
+The [shared TV room design](shared-tv-rooms.md#controller-surfaces-and-study-workflows) now specifies separate phone/TV presentation, full analysis and review commands, an opening laboratory with branch comparison and bot testing from checkpoints, private guest sandboxes and proposed variations, presenter control and group guess-the-move sessions. Reuse existing workspaces, repertoire, engine, reports and event models. Hide solutions/engine assistance by role and mode at the snapshot boundary. No implementation or service deployment in this documentation-only change.
