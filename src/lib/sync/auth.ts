@@ -32,6 +32,11 @@ export class AuthSession{
   this.clear();const generation=this.generation;
   return this.accept(await this.post('/auth/v1/verify',{email,token:code,type:'email'}),generation);
  }
+ async signInPassword(email:string,password:string){
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||!password||password.length>1024)throw Error('Enter your email and password');
+  this.clear();const generation=this.generation;
+  return this.accept(await this.post('/auth/v1/token?grant_type=password',{email,password}),generation);
+ }
  async renew(token:string,userId:string){
   if(!token||token.length>8192||!userId)throw Error('Invalid remembered session');
   this.clear();const generation=this.generation;
