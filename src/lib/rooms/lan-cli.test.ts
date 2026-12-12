@@ -39,6 +39,12 @@ describe('room companion startup options', () => {
 		'rejects invalid public host %s',
 		(host) => expect(() => parseLanCli([...tls.slice(0, -1), host], 'x'.repeat(32))).toThrow()
 	);
+	it('requires an explicit state directory and does not combine persistence with HTTPS', () => {
+		expect(parseLanCli(['--state-dir', 'private games']).stateDirectory).toBe('private games');
+		expect(parseLanCli([]).stateDirectory).toBeUndefined();
+		expect(() => parseLanCli(['--state-dir'])).toThrow('Missing value');
+		expect(() => parseLanCli([...tls, '--state-dir', 'private'], 'x'.repeat(32))).toThrow('trusted HTTP LAN');
+	});
 	it('does not echo the creation key in errors or help', () => {
 		const secret = 'private-test-key';
 		expect(() => parseLanCli(tls, secret)).toThrow('OCT_ROOM_CREATION_KEY');
