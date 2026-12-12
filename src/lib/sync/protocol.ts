@@ -1,11 +1,11 @@
 // Provider-independent sync planning. No network, credentials or live database access.
-export type Kind='game'|'repertoire'|'report'|'review-event'|'training-session'|'goals'|'account';
+export type Kind='game'|'repertoire'|'report'|'review-event'|'training-session'|'goals'|'account'|'drill-event';
 export type Key={kind:Kind;id:string};
 export type Value={deleted:true}|{deleted:false;payload:string};
 export type Snapshot=Key&{revision:number;value:Value};
 export type Mutation=Key&{operationId:string;baseRevision:number;value:Value};
 export type Plan={status:'upload';mutation:Mutation}|{status:'unchanged';remote:Snapshot}|{status:'conflict';local:Mutation;remote:Snapshot};
-const kinds:Kind[]=['game','repertoire','report','review-event','training-session','goals','account'];
+const kinds:Kind[]=['game','repertoire','report','review-event','training-session','goals','account','drill-event'];
 function validKey(k:Key){return kinds.includes(k.kind)&&typeof k.id==='string'&&k.id.length>0&&k.id.length<=512;}
 function validRevision(n:number){return Number.isSafeInteger(n)&&n>=0;}
 function validValue(v:Value){return !!v&&(v.deleted===true||v.deleted===false&&typeof v.payload==='string');}
