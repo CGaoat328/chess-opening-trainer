@@ -2,8 +2,12 @@ import {test,expect} from '@playwright/test';
 const fixture='[Event "Browser smoke test"]\n[White "TestWhite"]\n[Black "TestBlack"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 *';
 async function go(page,path=''){await page.goto(path?'/chess-opening-trainer/'+path:'/chess-opening-trainer/');}
 async function move(page,from,to){
- const board=page.locator('cg-board').first();await expect(board).toBeVisible();await board.scrollIntoViewIfNeeded();const b=await board.boundingBox();if(!b)throw Error('Board has no layout box');
- for(const sq of [from,to]){const x=b.x+('abcdefgh'.indexOf(sq[0])+.5)*b.width/8,y=b.y+(8-Number(sq[1])+.5)*b.height/8;if(test.info().project.name==='mobile-webkit')await page.touchscreen.tap(x,y);else {await page.mouse.click(x,y,{delay:70});await page.waitForTimeout(100);}}
+ const board=page.locator('cg-board').first();await expect(board).toBeVisible();
+ for(const sq of [from,to]){
+  const size=await board.evaluate(e=>({width:e.clientWidth,height:e.clientHeight}));
+  const position={x:('abcdefgh'.indexOf(sq[0])+.5)*size.width/8,y:(8-Number(sq[1])+.5)*size.height/8};
+  if(test.info().project.name==='mobile-webkit')await board.tap({position});else await board.click({position,delay:30});
+ }
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
