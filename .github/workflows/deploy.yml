@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   build:
+    # Never publish an arbitrary branch from workflow_dispatch.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,12 +43,22 @@ jobs:
       - name: Build
         env:
           BASE_PATH: /chess-opening-trainer
+          VITE_CHESS_SYNC_PILOT: '0'
+          VITE_CHESS_CLOUD_URL: ''
+          VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
         run: npm run build
 
-      - name: Setup Pages
+      - name: Verify existing Pages configuration
+        id: pages
         uses: actions/configure-pages@v6
         with:
-          enablement: true
+          enablement: false
+
+      - name: Explain Pages setup failure
+        if: failure() && steps.pages.outcome == 'failure'
+        run: |
+          echo '::error::Enable GitHub Pages in repository Settings > Pages > Build and deployment > Source > GitHub Actions. The workflow cannot create the site with its token.'
+          echo 'https://github.com/CGaoat328/chess-opening-trainer/settings/pages' >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-pages-artifact@v5
         with:
