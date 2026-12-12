@@ -443,3 +443,25 @@ test('repertoire priorities separate repeated preparation gaps from ungraded dev
  await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
  await expect(page.getByText(/Observed opponent reply loaded/)).toBeVisible();
 });
+
+
+test('paused repertoire drill resumes the same attempt and records assistance once',async({page})=>{
+ await go(page,'repertoire');
+ await page.getByLabel('Name',{exact:true}).fill('Resume Scotch');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');
+ await saveLine(page);
+ await page.getByRole('button',{name:'Practise this line'}).click();
+ await move(page,'e2','e4');
+ await page.getByRole('button',{name:'Hint',exact:true}).click();
+ await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();
+ await page.reload();
+ await page.getByRole('button',{name:'Resume paused drill'}).click();
+ await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();
+ await expect(page.getByText(/Hints: 1 · Backtracks: 0/)).toBeVisible();
+ await move(page,'g1','f3');
+ await expect(page.getByText('0 clean / 1 completed drills · 0 consecutive clean')).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Resume paused drill'})).toHaveCount(0);
+ await page.getByRole('button',{name:/^Resume Scotch/}).click();
+ await expect(page.getByText('0 clean / 1 completed drills · 0 consecutive clean')).toBeVisible();
+});
