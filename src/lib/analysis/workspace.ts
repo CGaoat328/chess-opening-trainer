@@ -1,6 +1,7 @@
 import {Chess} from 'chess.js';
+import {validMarks,type Mark} from './annotations';
 import type {Tree} from './tree';
-export type Workspace={id:string;name:string;notes:string;createdAt:number;updatedAt:number;orientation:'white'|'black';tree:Tree};
+export type Workspace={id:string;name:string;notes:string;createdAt:number;updatedAt:number;orientation:'white'|'black';tree:Tree;annotations?:Record<string,Mark[]>};
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const time=(x:unknown):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0&&x<=8640000000000000;
 const integer=(x:unknown):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0;
@@ -21,6 +22,7 @@ export function validateWorkspace(x:unknown):Workspace{
   expected[n.parent].push(i);
  }
  for(let i=0;i<nodes.length;i++)if(JSON.stringify(nodes[i].children)!==JSON.stringify(expected[i]))throw Error('Invalid variation child links');
+ if(x.annotations!==undefined){if(!record(x.annotations)||Object.keys(x.annotations).length>nodes.length)throw Error('Invalid workspace annotations');let total=0;for(const [key,marks] of Object.entries(x.annotations)){if(!/^(0|[1-9]\d*)$/.test(key)||Number(key)>=nodes.length||!validMarks(marks))throw Error('Invalid position annotations');total+=marks.length;if(total>20000)throw Error('Too many workspace annotations');}}
  return x as unknown as Workspace;
 }
 export function decodeWorkspaces(raw:string):Workspace[]{
