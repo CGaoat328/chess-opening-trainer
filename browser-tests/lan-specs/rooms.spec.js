@@ -148,3 +148,23 @@ test('unfinished chess checkpoint resumes on a new LAN room with the original mo
   await expect(page.getByRole('button',{name:'2. e5 (from 1)',exact:true})).toBeVisible();
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+
+test('opt-in automatic game checkpoint survives leaving and reloading the host',async({page,browser})=>{
+ const contexts=[];try{
+  await create(page,'play');const white=await guest(browser,page,'white',contexts);
+  await expect(white.getByText(/Revision 0 · white/)).toBeVisible();
+  await page.getByRole('button',{name:'Enable automatic checkpoint',exact:true}).click();
+  await expect(page.getByText('Automatic checkpoint saved at revision 0. Last confirmed moves only.')).toBeVisible();
+  await white.getByRole('button',{name:'Hide phone board'}).click();await command(white,'e4');
+  await expect(page.getByText('Automatic checkpoint saved at revision 1. Last confirmed moves only.')).toBeVisible();
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Close room',exact:true}).click();
+  await expect(page.getByText(/Room closed · Revision/)).toBeVisible();
+  await page.getByRole('button',{name:'Leave room',exact:true}).click();await page.reload();
+  await page.getByRole('button',{name:'Prepare automatic checkpoint',exact:true}).click();
+  await expect(page.getByText(/Prepared chess checkpoint: 1 recorded turns/)).toBeVisible();
+  await page.getByRole('button',{name:'Create LAN room'}).click();
+  await expect(page.getByText(/black to move · Revision 0 · host/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'1. e4 (from 0)',exact:true})).toBeVisible();
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
