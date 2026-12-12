@@ -17,6 +17,7 @@
 		</p>
 
 		<div class="actions">
+			<a class="start" href="{base}/personal-puzzles">Personal puzzles</a>
 			<a class="start" href="{base}/bulk-analysis">Game insights</a>
 			<a class="start" href="{base}/personal-explorer">Personal explorer</a>
 			<a class="start" href="{base}/repertoire">My repertoire</a>
