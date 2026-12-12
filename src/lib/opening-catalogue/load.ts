@@ -1,5 +1,6 @@
 import {base} from '$app/paths';
 import {buildCatalogue,type Catalogue} from './catalogue';
+import {readIndex,writeIndex} from './cache';
 let pending:Promise<Catalogue>|undefined;
 function indexVolumes(volumes:string[]):Promise<Catalogue>{
  if(typeof Worker==='undefined')return Promise.resolve().then(()=>buildCatalogue(volumes));
@@ -14,6 +15,6 @@ function indexVolumes(volumes:string[]):Promise<Catalogue>{
  });
 }
 export function loadCatalogue():Promise<Catalogue>{
- if(!pending)pending=Promise.all(Array.from('abcde',async letter=>{const r=await fetch(base+'/opening-catalogue/'+letter+'.tsv');if(!r.ok)throw Error('Opening catalogue download failed: '+r.status);return r.text();})).then(indexVolumes).catch(e=>{pending=undefined;throw e;});
+ if(!pending)pending=(async()=>{const cached=await readIndex();if(cached)return cached;const volumes=await Promise.all(Array.from('abcde',async letter=>{const r=await fetch(base+'/opening-catalogue/'+letter+'.tsv');if(!r.ok)throw Error('Opening catalogue download failed: '+r.status);return r.text();}));const catalogue=await indexVolumes(volumes);void writeIndex(catalogue);return catalogue;})().catch(e=>{pending=undefined;throw e;});
  return pending;
 }
