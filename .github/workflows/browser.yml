@@ -1,7 +1,7 @@
 name: Browser acceptance
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/board-settings-tactics]
   workflow_dispatch:
 permissions:
   contents: read
