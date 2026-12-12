@@ -29,3 +29,5 @@ The comparison uses the requested Chess.com Analysis tasks as a reference. The p
 | Practice and alternatives | Keep existing hints, backtracking and scoring rules. Explore from here opens an independent tab at the displayed FEN and orientation from training, review, lessons, endgames, repertoire and personal puzzles. The URL fragment can appear in browser history. Earlier moves and repetition history do not travel with a single position. My Games opens the full saved game at the selected ply. |
 
 Free branching and permanent marks remain Analysis features. A speculative line does not count as a drill attempt or overwrite a saved game. Physical touch, alternate keyboard layouts and mobile tab suspension remain device checks.
+
+Move notation sits above evaluation, theory and recovery in the side panel. This keeps a late draft insertion from moving the selected line under a pointer or finger. The WebKit backup and move-selection scenario passed three consecutive runs after this adjustment.
