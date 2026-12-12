@@ -13,6 +13,7 @@ export function canonicalUrl(raw:string):string{
  try{const u=new URL(raw),host=u.hostname.toLowerCase().replace(/^www\./,'');if(host==='chess.com'){const m=u.pathname.match(/\/(?:analysis\/)?game\/(live|daily)\/(\d+)/);if(m)return 'https://www.chess.com/game/'+m[1]+'/'+m[2];}if(host==='lichess.org'){const m=u.pathname.match(/^\/(?:game\/)?([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:\/(?:white|black))?\/?$/);if(m)return 'https://lichess.org/'+m[1];}}catch{}return '';
 }
 export async function sha256(text:string){
+ if(!globalThis.crypto?.subtle)throw Error('SHA-256 requires a secure browser context. Use the same library on a trusted HTTPS origin or transfer its data with a plain backup.');
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
  return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
 }
