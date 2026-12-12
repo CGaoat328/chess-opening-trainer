@@ -1,7 +1,7 @@
 import type {Mutation,Snapshot} from './protocol';
 import type {Transport,ApplyResult} from './outbox';
 export type CloudConfig={url:string;publishableKey:string};
-function origin(config:CloudConfig){
+export function origin(config:CloudConfig){
  const u=new URL(config.url);
  if(u.protocol!=='https:'||!/^([a-z0-9]+)\.supabase\.co$/.test(u.hostname)||u.port||u.username||u.password||u.pathname!=='/'||u.search||u.hash)throw Error('Use a hosted Supabase project URL');
  if(!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey))throw Error('Use a publishable key, never a secret or service-role key');
