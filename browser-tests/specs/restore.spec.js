@@ -22,6 +22,12 @@ for(const interrupt of [false,true])test(interrupt?'interrupted restore rolls ba
  await page.locator('input[type=file]').setInputFiles(file);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(interrupt?/Recovery pending/:/Free device space/)).toBeVisible();
+ if(interrupt){
+  await expect(page.getByRole('alert')).toContainText('Recovery pending');
+  await expect(page.locator('input[type=file]')).toHaveCount(0);
+  await page.locator('a.logo').click();
+  await expect(page.getByRole('alert')).toContainText('Recovery pending');
+ }
  await page.goto('./my-games');
  await expect(page.getByText('0 games saved',{exact:true})).toBeVisible();
  await expect(page.getByText('No matching games.')).toBeVisible();

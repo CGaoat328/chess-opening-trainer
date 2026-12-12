@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // IndexedDB transactions cannot span databases or localStorage. Save a durable
 // undo record before publishing any additions, and gate startup on recovery.
+import {writable} from 'svelte/store';
+
+// Block same-tab navigation into partially restored data until a reload succeeds.
+export const recoveryBlocked=writable(false);
 const stores = {
  games:'personal-chess-history', reports:'personal-chess-reports',
  progress:'personal-chess-training', events:'personal-chess-training',
@@ -94,7 +98,7 @@ export async function publish(plan:Plan){
    await clear();
   }catch(error){
    try{await rollback();}
-   catch{throw Error('Recovery pending. Free device space without clearing site data, close other tabs and reload.');}
+   catch{recoveryBlocked.set(true);throw Error('Recovery pending. Free device space without clearing site data, close other tabs and reload.');}
    throw error;
   }
 }

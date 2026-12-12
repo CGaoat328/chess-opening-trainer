@@ -1,7 +1,11 @@
 <script lang="ts">
 	import '../app.css';
- import {needsRecovery,recoverRestore} from '$lib/backup/journal';
- let recovering=$state(needsRecovery()),recoveryFailed=$state(false);
+ import {beforeNavigate} from '$app/navigation';
+ import {needsRecovery,recoverRestore,recoveryBlocked} from '$lib/backup/journal';
+ let recovering=$state(needsRecovery());
+ beforeNavigate(({willUnload,cancel})=>{
+  if(!willUnload&&needsRecovery())cancel();
+ });
 	import '$lib/board/board-theme.css';
 	import {preferences,loadPreferences} from '$lib/board/preferences';
 	import {navigation} from '$lib/navigation';
@@ -19,7 +23,7 @@
 	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('nav'))closeMenus();}
 	function escapeMenu(event:KeyboardEvent){if(event.key==='Escape')closeMenus();}
 	onMount(() => {
-		if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryFailed=true);
+		if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryBlocked.set(true));
   else loadPreferences();
 		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
 		refresh();
@@ -65,7 +69,7 @@
 		>
 	</header>
 	<main>
-		{#if recoveryFailed}<p role="alert">Recovery pending. Close other tabs, free space without clearing site data and reload.</p>
+		{#if $recoveryBlocked}<p role="alert">Recovery pending. Close other tabs, free space without clearing site data and reload.</p>
   {:else if recovering}<p role="status">Recovering interrupted restore…</p>
   {:else}{@render children()}{/if}
 	</main>
