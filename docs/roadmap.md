@@ -61,3 +61,7 @@ Development resumed from `06cb78b`. These changes are review candidates. Product
 | 106 — Authorized release | Existing Pages configuration | Require explicit release approval, a verified candidate and rollback point before merging or deploying. Cloud enablement requires separate review. |
 
 Start with 99–101 so curriculum and weakness detection rely on reconciled account statistics. Continue physical-device and interoperability acceptance independently.
+
+## Phase 99 — initial analytics reconciliation (review candidate)
+
+The dashboard, personal puzzles, bulk analysis and opening explorer now share a standard-chess selection rule. Recognized duplicate provider URLs are counted once in analytical views (canonical stored ID preferred, then stable ID order); anonymous PGNs are not inferred duplicates from moves. Originals and report IDs remain untouched. Games between two selected identities are excluded from personal scores. Dashboard coverage separates verified reports, games without any saved report and games with only unverified reports. Failed attempts without a stored report are not distinguishable from pending analysis. Explorer still requires a valid standard-start opening. Tests and CI must be verified on the new commit; real histories and the remaining Phase 99 analytics, performance and curriculum work are open.

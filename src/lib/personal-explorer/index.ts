@@ -2,7 +2,7 @@
 import {Chess,DEFAULT_POSITION} from 'chess.js';
 import {positionKey} from '$lib/opening-catalogue/catalogue';
 import {parseLine,type Line,type Color} from '$lib/repertoire/model';
-import {tags,type Game,type Source} from '$lib/personal-history/history';
+import {canonicalUrl,tags,type Game,type Source} from '$lib/personal-history/history';
 export type Account={source:Source|'any';username:string};
 export type Outcome='win'|'draw'|'loss'|'unknown';
 export type Counts={games:number;wins:number;draws:number;losses:number;unknown:number};
@@ -17,6 +17,34 @@ export function score(c:Counts):number|null{const n=c.wins+c.draws+c.losses;retu
 export function owner(game:Game,accounts:Account[]):Color|'ambiguous'|null{
  const matches=(name:string)=>accounts.some(a=>a.username.trim()!==''&&(a.source==='any'||a.source===game.source)&&a.username.trim().toLowerCase()===name.toLowerCase());
  const w=matches(game.white),b=matches(game.black);return w&&b?'ambiguous':w?'white':b?'black':null;
+}
+// One analytical population across dashboard, explorer, bulk analysis and puzzles.
+// Never mutate stored records. Only deduplicate exact IDs or recognized provider URLs;
+// identical moves alone are not evidence of the same game.
+export function selectPersonalGames(games:Game[],accounts:Account[]){
+ const unique=new Map<string,Game>();
+ const audit={libraryRecords:games.length,duplicates:0,checkers:0,unsupported:0,unmatched:0,ambiguous:0};
+ for(const game of games){
+  const url=game.variant==='checkers'?'':canonicalUrl(game.url)||canonicalUrl(game.id);
+  const key=url?'url:'+url:(game.variant==='checkers'?'checkers:':'id:')+game.id;
+  const previous=unique.get(key);
+  if(previous){
+   audit.duplicates++;
+   // Prefer the canonical stored ID, then a stable ID order. Reports remain tied
+   // to their original IDs and are never reassigned to another record.
+   if((game.id===url&&previous.id!==url)||(previous.id!==url&&game.id<previous.id))unique.set(key,game);
+  }else unique.set(key,game);
+ }
+ const eligible:Game[]=[];
+ for(const game of unique.values()){
+  if(game.variant==='checkers'){audit.checkers++;continue;}
+  if(!['standard','chess','normal'].includes((tags(game.pgn).Variant||'Standard').toLowerCase())){audit.unsupported++;continue;}
+  const side=owner(game,accounts);
+  if(side==='ambiguous'){audit.ambiguous++;continue;}
+  if(!side){audit.unmatched++;continue;}
+  eligible.push(game);
+ }
+ return {eligible,audit};
 }
 export function outcome(game:Game,color:Color):Outcome{
  if(game.result==='1/2-1/2')return 'draw';
@@ -72,4 +100,4 @@ export function addGame(index:Index,g:Game,filters:Filters,prepared:Map<string,M
   }
  }catch{index.skipped++;}
 }
-export function buildIndex(games:Game[],filters:Filters,lines:Line[]):Index{const i=createIndex(),prepared=repertoireIndex(lines,filters.color);for(const g of games)addGame(i,g,filters,prepared);return i;}
+export function buildIndex(games:Game[],filters:Filters,lines:Line[]):Index{const i=createIndex(),prepared=repertoireIndex(lines,filters.color),selection=selectPersonalGames(games,filters.accounts);i.ambiguous=selection.audit.ambiguous;for(const g of selection.eligible)addGame(i,g,filters,prepared);return i;}

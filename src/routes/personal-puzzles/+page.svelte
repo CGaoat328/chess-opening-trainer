@@ -11,7 +11,7 @@
  import {reports} from '$lib/bulk-analysis/storage';
  import {verifiedReports,bestReports} from '$lib/bulk-analysis/verified';
  import {parseAccounts,readAccounts,saveAccounts} from '$lib/personal-history/accounts';
- import {owner} from '$lib/personal-explorer/index';
+ import {owner,selectPersonalGames} from '$lib/personal-explorer/index';
  import {generatePuzzles,themeCounts,THEMES,type Puzzle} from '$lib/personal-puzzles/model';
  import {dueOrder,type Progress,type Grade} from '$lib/personal-puzzles/schedule';
  import {readProgress,recordReview} from '$lib/personal-puzzles/storage';
@@ -41,7 +41,7 @@
  let shapes=$derived<DrawShape[]>(target&&hint&&!solved&&!revealed?[{orig:target.uci.slice(0,2) as Key,...(hint>1?{dest:target.uci.slice(2,4) as Key}:{}),brush:'green'}]:[]);
  onMount(()=>{clock=Date.now();const requested=new URLSearchParams(location.search).get('theme');if(requested&&Object.prototype.hasOwnProperty.call(THEMES,requested))theme=requested;accounts=readAccounts();if(accounts.trim())void load();const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
  onDestroy(()=>{alive=false;generation++;cancelCheck();});
- async function load(){if(loading||saving)return;cancelCheck();const token=++generation;loading=true;message='Loading analyzed games…';try{const ids=parseAccounts(accounts);if(!ids.length)throw Error('Enter at least one account.');const [games,stored,history]=await Promise.all([readGames(),reports(),readProgress()]);const map=new Map(games.map(g=>[g.id,g]));const eligible=games.filter(g=>{const c=owner(g,ids);return c==='white'||c==='black';});const best=bestReports(await verifiedReports(eligible,stored,()=>token!==generation));
+ async function load(){if(loading||saving)return;cancelCheck();const token=++generation;loading=true;message='Loading analyzed games…';try{const ids=parseAccounts(accounts);if(!ids.length)throw Error('Enter at least one account.');const [games,stored,history]=await Promise.all([readGames(),reports(),readProgress()]);const {eligible}=selectPersonalGames(games,ids);const map=new Map(eligible.map(g=>[g.id,g]));const best=bestReports(await verifiedReports(eligible,stored,()=>token!==generation));
   if(token!==generation)return;
   const items=[...best.values()].flatMap(saved=>{const c=owner(map.get(saved.gameId)!,ids);return c==='white'||c==='black'?[{saved,color:c}]:[];});
   histories=new Map(items.map(({saved})=>[saved.gameId,{root:saved.moves[0]?.fenBefore,moves:saved.moves.map(m=>m.uci)}]));

@@ -27,6 +27,8 @@
   <div class="metric"><span>Previously studied, due</span><strong>{data.plan.due}</strong><small>{data.plan.newCount} new exercises available</small></div>
   <div class="metric"><span>Repertoire lines</span><strong>{data.lines}</strong><small>White and Black</small></div>
  </div>
+ <p class="muted">Library: {data.audit.libraryRecords} records · {data.audit.duplicates} duplicates · {data.audit.checkers} checkers · {data.audit.unsupported} nonstandard chess · {data.audit.unmatched} unmatched · {data.audit.ambiguous} between selected accounts (excluded from personal scores).</p>
+ <p class="muted">Analysis coverage: {data.analyzed} verified · {data.coverage.pending} without a saved report · {data.coverage.unverified} with only stale or invalid reports. Failed attempts without a report are not distinguishable from pending games.</p>
  <TrainingLog due={data.plan.due} fresh={data.plan.newCount}/>
  <div class="layout">
   <section class="panel"><h2>Suggested training today</h2><p class="muted">Recommendations reflect your local data, not a claim about your skill level.</p>{#each data.plan.tasks as task}<a class="task" href={base+task.path}><strong>{task.label}</strong><span>{task.description}</span></a>{/each}</section>
