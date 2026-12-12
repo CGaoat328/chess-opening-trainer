@@ -25,7 +25,7 @@
  let origin=$derived(selected?histories.get(selected.gameId):undefined);
  let mode=$state<PracticeMode>('single'),steps=$state.raw<Step[]>([]),cursor=$state(0);
  let checkAlternatives=$state(false),checking=$state(false),acceptedAlternatives=$state(0),controller:AbortController|undefined;
- let generation=0,alive=true;
+ let generation=0,alive=true,requestedPuzzle:string|null=null;
  function cancelCheck(){controller?.abort();controller=undefined;checking=false;}
  let filtered=$derived(puzzles.filter(p=>(theme==='all'||p.theme===theme)&&(side==='both'||p.color===side)));
  let due=$derived(dueOrder(filtered,progress,clock));
@@ -39,14 +39,17 @@
  let turn=$derived(position.turn()==='w'?'white' as const:'black' as const);
  let dests=$derived(legalDestinations(position));
  let shapes=$derived<DrawShape[]>(target&&hint&&!solved&&!revealed?[{orig:target.uci.slice(0,2) as Key,...(hint>1?{dest:target.uci.slice(2,4) as Key}:{}),brush:'green'}]:[]);
- onMount(()=>{clock=Date.now();const requested=new URLSearchParams(location.search).get('theme');if(requested&&Object.prototype.hasOwnProperty.call(THEMES,requested))theme=requested;accounts=readAccounts();if(accounts.trim())void load();const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
+ onMount(()=>{clock=Date.now();const params=new URLSearchParams(location.search);requestedPuzzle=params.get('puzzle');const requested=params.get('theme');if(requested&&Object.prototype.hasOwnProperty.call(THEMES,requested))theme=requested;accounts=readAccounts();if(accounts.trim())void load();const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
  onDestroy(()=>{alive=false;generation++;cancelCheck();});
- async function load(){if(loading||saving)return;cancelCheck();const token=++generation;loading=true;message='Loading analyzed games…';try{const ids=parseAccounts(accounts);if(!ids.length)throw Error('Enter at least one account.');const [games,stored,history]=await Promise.all([readGames(),reports(),readProgress()]);const {eligible}=selectPersonalGames(games,ids);const map=new Map(eligible.map(g=>[g.id,g]));const best=bestReports(await verifiedReports(eligible,stored,()=>token!==generation));
+ async function load(){if(loading||saving)return;cancelCheck();const token=++generation;let openPuzzle:Puzzle|undefined;loading=true;message='Loading analyzed games…';try{const ids=parseAccounts(accounts);if(!ids.length)throw Error('Enter at least one account.');const [games,stored,history]=await Promise.all([readGames(),reports(),readProgress()]);const {eligible}=selectPersonalGames(games,ids);const map=new Map(eligible.map(g=>[g.id,g]));const best=bestReports(await verifiedReports(eligible,stored,()=>token!==generation));
   if(token!==generation)return;
   const items=[...best.values()].flatMap(saved=>{const c=owner(map.get(saved.gameId)!,ids);return c==='white'||c==='black'?[{saved,color:c}]:[];});
   histories=new Map(items.map(({saved})=>[saved.gameId,{root:saved.moves[0]?.fenBefore,moves:saved.moves.map(m=>m.uci)}]));
   puzzles=generatePuzzles(items);progress=new Map(history.map(p=>[p.id,p]));clock=Date.now();selected=null;steps=[];cursor=0;accounts=saveAccounts(accounts);message=puzzles.length+' unique exercises from '+items.length+' analyzed games. Select a position to begin.';
- }catch(e){if(token===generation)message=String(e);}finally{if(token===generation)loading=false;}}
+  if(requestedPuzzle!==null){openPuzzle=puzzles.find(p=>p.id===requestedPuzzle);requestedPuzzle=null;if(openPuzzle){theme='all';side='both';focus='all';dueOnly=false;}else message='The requested exercise is no longer available in the selected accounts or verified reports.';}
+ }catch(e){if(token===generation)message=String(e);}finally{if(token===generation)loading=false;}
+ if(token===generation&&openPuzzle)choose(openPuzzle);
+ }
  function choose(p:Puzzle){if(saving||loading)return;cancelCheck();try{steps=solution(p,mode);}catch(e){message=String(e);return;}selected=p;cursor=0;acceptedAlternatives=0;wrong=0;hints=0;hint=0;solved=false;revealed=false;graded=false;promotion=null;revision++;message=steps.length>1?'Find each of your moves in the stored engine line.':'Find the stored engine recommendation.';}
  function next(){cancelCheck();clock=Date.now();const p=queue.find(p=>p.id!==selected?.id);if(p)choose(p);else{selected=null;steps=[];cursor=0;message='No more exercises in this selection.';}}
  function applyCorrect(uci:string,prefix=''){const a=advance(steps,cursor,uci);if(a.correct){const reply=steps[cursor+1]?.san;cursor=a.cursor;solved=a.solved;hint=0;message=prefix+(solved?'Correct — you completed the solution.':'Correct. Opponent replied '+reply+'. Find your next move.');}else{wrong++;message='Not the recorded engine move. Other moves may also be reasonable; retry or reveal the solution.';}revision++;}
