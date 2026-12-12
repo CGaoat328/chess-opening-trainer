@@ -77,3 +77,17 @@ Migration checks cover the TypeScript parent config, browser flag, static route 
 The final Node 24 run passed all 428 tests across 68 files with both benchmark flags enabled. Type checking reported zero errors and warnings. The Kit alias deprecation still appears during setup. Both root and Pages-path builds succeeded. A fresh npm ci and Pages build were exercised in an isolated checkout.
 
 Browser results came from separate local runs. Core and checkers passed 57 cases with three intentional WebKit skips after migration. Import and PWA acceptance passed eight cases on a clean candidate build. The simulated sync pilot exposed an illegal fetch receiver during authentication. Binding the default fetch to the global object fixed it. Both pilot projects passed on rerun. See [import measurements](library-benchmark.md) and [mobile acceptance boundaries](offline-pwa.md). The deployed site, real accounts and production database were untouched.
+
+## Phase 105 extended candidate — acceptance boundaries
+
+The QR/LAN baseline at `850ba6f` passed all six workflows, including the separate LAN browser suite. Later work adds private proposals, shared annotations, remappable directional controls, two-stage voice sessions, presenter layouts, annotated study import/export, bot checkpoints and a configured HTTPS companion. The TLS candidate `b8edbc0` passed application validation, dependency audit, benchmark, major dependency checks and isolated sync. Browser acceptance was still running at review. A subsequent candidate adds synthetic speech/gamepad input tests, correct board orientation on distance panels and an HTTPS capability probe before sending the creation key. All final-head checks must pass; prior green builds are not a substitute.
+
+Release gates still open:
+
+- Repeat intermittent disconnected-origin WebKit navigation failures; preserve existing assertions and logs. Test actual iPhone Safari and installed Home Screen, with offline engine, cache/IndexedDB, storage and upgrade/restore scenarios.
+- Use physical phones and a shared display on trusted Wi-Fi. Scan QR codes, exercise each role, private proposals, annotations, comparison, game save/reset, disconnect/rejoin and stale commands. Record OS, browser, build and network isolation.
+- Test real microphone permission, recognition, TTS, ambient noise, PiP, focus loss and a paired controller. Synthetic input tests do not certify these APIs or hardware. Keyboard-style controls and typed commands remain fallbacks.
+- Verify actual Chess.com/Lichess imports and PGN/PDN exchange using authorized accounts and disposable data. Retain private backups and validate update/rollback against the existing beta.
+- HTTPS hosting is an opt-in pilot requiring trusted certificate, authorized host, network/security/cost review and cross-network acceptance. OpenSSL is needed for the ephemeral-certificate integration test. No public service, database or production sync changes. Keep the PR draft until release gates and owner approval are recorded.
+
+Deliberately deferred: durable room recovery/host migration, tournament clock/adjudication, automatic personal-puzzle history/scoring across rooms, physical checkers-specific gamepad/voice movement, and unrestricted public room creation. Manual group challenges do not write individual training records. This is a scoped local-first release candidate, not a claim that every optional enhancement or device is complete.

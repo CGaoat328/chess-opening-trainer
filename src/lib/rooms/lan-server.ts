@@ -45,6 +45,7 @@ export function createLanServer(options:Options){
     bucket.n++;rates.set(key,bucket);
     for(const [id,r] of rooms)if(r.expired)rooms.delete(id);
     const payload=await body(req);
+    if(payload.op==='capabilities'){json(res,200,{ok:true,protocol:'oct-room-v1',transport:secure?'secure':'lan'});return;}
     if(payload.op==='create'){
      if(expectedKey&&(typeof payload.creationKey!=='string'||payload.creationKey.length>512||!timingSafeEqual(hash(payload.creationKey),expectedKey))){json(res,403,{ok:false,error:'Room creation key is invalid.'});return;}
      if(rooms.size>=(options.maxRooms??8)){const ended=[...rooms].find(([,room])=>room.closed);if(ended)rooms.delete(ended[0]);}

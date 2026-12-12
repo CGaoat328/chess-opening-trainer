@@ -112,3 +112,9 @@ GPL-3.0 (see `LICENSE`) — required by chessground and Stockfish.
 - Opening statistics from the
   [Lichess Opening Explorer](https://lichess.org/analysis#explorer)
   (data CC0).
+
+## Distance practice and shared rooms
+
+Analysis, opening drills, endgames, lessons, personal puzzles and supported play/review screens offer a distance control panel. Type or dictate a legal move, choose it with keyboard arrows or a standard-mapped controller, or opt in to a bounded browser voice session with separate spoken confirmation. Speech recognition and controller support depend on the browser and device. These features do not run a background wake-word service.
+
+Rooms support same-browser tabs and an optional companion for phones and a shared display. On a trusted local network, build for the root path (`npm run build`, with no BASE_PATH override), then run `npm run room:lan -- --host 0.0.0.0 --port 4180`. Open the companion address on the display, create a LAN room, and use role-specific links or QR codes on the phones. Do not port-forward the HTTP companion or use it on an untrusted network. The optional HTTPS pilot requires an independently configured trusted certificate and host creation key; it is not deployed by GitHub Pages. See [shared rooms](docs/shared-tv-rooms.md) and [release gates](docs/release-stabilization.md).

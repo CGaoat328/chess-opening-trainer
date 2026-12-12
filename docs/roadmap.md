@@ -179,3 +179,7 @@ The prior collaborative build passed 112 Pages browser tests; its LAN suite pass
 ### Phase 104I — optional configured HTTPS pilot (candidate)
 
 The room companion supports explicit TLS configuration with a trusted certificate, hostname allowlist and a separate 32+ character creation key (environment variable). Secret comparison is constant-time, guest links contain no creation key, and the client distinguishes secure invitations from trusted HTTP LAN. Added global and per-client request bounds, connection cap, strict UUID access validation and an ephemeral-certificate HTTPS integration test. The static Pages app remains unchanged in hosting; no actual remote service has been deployed. Deployment security review, certificate management, abuse monitoring and physical cross-network acceptance are still gates. CI required.
+
+### Final candidate acceptance additions
+
+Synthetic browser coverage now exercises directional selection (including black orientation), remapped gamepad confirmation, held-button prevention, and staged voice confirmation with stale-position/focus-loss guards. HTTPS creation probes the companion protocol before transmitting a creation key and rejects redirects. Static hosting alone cannot create HTTPS rooms. Physical acceptance, final-head CI, live imports and explicitly authorized release remain open; see [release stabilization](release-stabilization.md).

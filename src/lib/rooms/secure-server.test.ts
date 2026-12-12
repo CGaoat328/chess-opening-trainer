@@ -19,6 +19,7 @@ describe('configured HTTPS room pilot',()=>{
    const origin='https://127.0.0.1:'+a.port;
    const post=(payload:unknown,requestOrigin=origin)=>new Promise<{status:number;data:any;hsts:string|undefined}>((resolve,reject)=>{const body=JSON.stringify(payload),req=request(origin+'/room-api',{method:'POST',ca:cert,headers:{Origin:requestOrigin,'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}},res=>{const chunks:Buffer[]=[];res.on('data',b=>chunks.push(b));res.on('end',()=>{try{resolve({status:res.statusCode||0,data:JSON.parse(Buffer.concat(chunks).toString()),hsts:res.headers['strict-transport-security']});}catch(e){reject(e);}});});req.on('error',reject);req.end(body);});
    try{
+    const caps=await post({op:'capabilities'});expect(caps.status).toBe(200);expect(caps.data).toEqual({ok:true,protocol:'oct-room-v1',transport:'secure'});
     expect((await post({op:'create',mode:'study'})).status).toBe(403);
     expect((await post({op:'create',mode:'study',creationKey:'wrong'})).status).toBe(403);
     expect((await post({op:'create',mode:'study',creationKey},'https://example.invalid')).status).toBe(403);
