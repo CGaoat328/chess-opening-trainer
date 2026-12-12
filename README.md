@@ -1,9 +1,10 @@
 # OpenChessTrainer
 
-Free, open-source chess opening trainer that runs 100% in your browser — no
-backend, no account, no tracking.
+Free, open-source, local-first chess study and training application. This fork extends OpenChessTrainer with a personal game library, analysis tools, checkers, training analytics and portable backups.
 
-**Live: https://openchesstrainer.com**
+**Expected GitHub Pages address:** https://cgaoat328.github.io/chess-opening-trainer/ (hosting setup and deployment must be verified; this is not a claim the current release is live).
+
+Original upstream: https://openchesstrainer.com. See credits below.
 
 Pick an opening and either **learn to play it** (you play it, the bot defends
 with realistic replies) or **learn to refute it** (the bot plays it — traps
@@ -34,20 +35,31 @@ included — and you counter). Every move you make gets instant feedback.
   Skill Level mapping below the engine's 1320 floor).
 - **Game review** — fetch your recent games from Chess.com or Lichess and
   analyze them locally: per-move quality badges, per-player accuracy
-  (Lichess formulas), and a clickable eval graph. Your games never leave
-  your browser.
+  (Lichess formulas), and a clickable eval graph. Analysis runs on your device; public game imports and opening statistics require online services.
 - **Fully static** — Stockfish 18 (lite single-threaded NNUE WASM) runs in a
   Web Worker; opening data is plain JSON. Works offline once loaded, deploys
   on any static host (no COOP/COEP headers needed).
 
+### Additional local-first features in the integrated release candidate
+
+- Full available public Chess.com and Lichess game history, incremental imports, PGN files, saved public identities, deduplication, replay and PGN/PDN export.
+- Local chess and checkers, including computer opponents, recording and saved games.
+- Analysis board with move tree, Stockfish, FEN/PGN, named theory, repertoire preparation, personal opening explorer and saved workspaces.
+- Bulk engine reports, mistake-derived single-move exercises, spaced repetition, opening recall tracking, personalized curriculum, rating and opening statistics, training goals and study sessions.
+- Board appearance and input settings, regular and passphrase-encrypted backups.
+- Offline app caching after an initial online load. Physical iPhone Home Screen and airplane-mode testing remain outstanding.
+
+The ordinary production build keeps experimental cloud authentication and repertoire sync disabled. The isolated development pilot is not a live account service or full automatic synchronization. See [release checklist](docs/release-stabilization.md), [workspace documentation](docs/analysis-workspaces.md) and [sync design](docs/automatic-sync-design.md). Browser storage is device-local and can be cleared; keep private backups. No personal records belong in this repository.
+
 ## Development
 
 ```sh
-npm install        # also copies the engine into static/stockfish/
+npm ci             # also copies the engine into static/stockfish/
 npm run dev        # dev server
-npm test           # unit tests (pure logic: sampling, UCI parsing, classification)
+npm test           # unit tests
+npm run check      # Svelte and TypeScript validation
 npm run build      # static production build in build/
-BASE_PATH=/OpenChessTrainer npm run preview   # preview under a subpath
+npm run preview    # preview the build; set BASE_PATH at build time for a subpath
 ```
 
 Stack: SvelteKit + Svelte 5 (runes) with `adapter-static`, TypeScript,
@@ -84,8 +96,7 @@ npm run build:variations wayward-queen   # one opening
 
 ## Deployment
 
-Pushes to `main` deploy to GitHub Pages via
-`.github/workflows/deploy.yml` (builds with `BASE_PATH=/<repo-name>`).
+Configure repository Settings → Pages → Build and deployment → Source → GitHub Actions first. Pushes to `main` then trigger `.github/workflows/deploy.yml` (builds with `BASE_PATH=/chess-opening-trainer`). The workflow checks tests, types and runtime dependency audit; it does not create the Pages site or deploy feature branches. Deployment success and real-device verification are separate release gates.
 
 ## License & credits
 
