@@ -50,3 +50,42 @@ jobs:
             browser-tests/lan-report
             browser-tests/lan-results
           retention-days: 14
+  release-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_PATH: /chess-opening-trainer
+      VITE_CHESS_SYNC_PILOT: '0'
+      VITE_CHESS_CLOUD_URL: ''
+      VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Checkout previous published beta
+        uses: actions/checkout@v7
+        with:
+          ref: 2bd7da263bfb0bf144dd25e6b7167f1d58ac4f13
+          path: .release-baseline
+          persist-credentials: false
+      - name: Build previous beta from its own lockfile
+        working-directory: .release-baseline
+        run: |
+          npm ci
+          npm run build
+      - run: npm install --prefix browser-tests --no-package-lock --ignore-scripts
+      - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
+      - name: Same-origin upgrade and rollback
+        run: npm --prefix browser-tests test -- --config release.config.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-rehearsal-results
+          path: |
+            browser-tests/release-report
+            browser-tests/release-results
+          retention-days: 14
