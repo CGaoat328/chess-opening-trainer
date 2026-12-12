@@ -9,16 +9,19 @@
 		<img class="logo" src={knight} alt="" />
 
 		<h1 class="name">OpenChessTrainer</h1>
-		<p class="tag">Practice openings against a bot that plays the book.</p>
+		<p class="tag">Learn, play, review and improve.</p>
 
 		<p class="desc">
 			Pick an opening and learn to play it — or let the bot play its traps so you learn to punish
-			them — with instant feedback on every move. Then fetch your own games from Chess.com or
-			Lichess and review them with a local Stockfish. Free, open-source, and fully in your
-			browser: no account, your games never leave your machine.
+			them — with instant feedback on every move. Record local chess and checkers games, import your full available Chess.com or Lichess history, and review chess games with local Stockfish. Free and open-source; game records are stored on this device.
 		</p>
 
-		<a class="start" href="{base}/train">Start training →</a>
+		<div class="actions">
+			<a class="start" href="{base}/train">Train openings</a>
+			<a class="start" href="{base}/play">Local play</a>
+			<a class="start" href="{base}/my-games">My games</a>
+			<a class="start" href="{base}/review">Game review</a>
+		</div>
 
 		<div class="bmc-row">
 			<a class="bmc" href={BMC_URL} target="_blank" rel="noopener noreferrer">
@@ -83,6 +86,8 @@
 		line-height: 1.6;
 		max-width: 470px;
 	}
+
+	.actions { display: flex; gap: 0.65rem; flex-wrap: wrap; justify-content: center; }
 
 	.start {
 		display: inline-block;

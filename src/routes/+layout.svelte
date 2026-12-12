@@ -22,6 +22,8 @@
 		<nav>
 			<a href="{base}/train" class:active={page.url.pathname.startsWith(`${base}/train`)}>Train</a>
 			<a href="{base}/review" class:active={page.url.pathname.startsWith(`${base}/review`)}>Review</a>
+			<a href="{base}/play" class:active={page.url.pathname.startsWith(`${base}/play`)}>Play</a>
+			<a href="{base}/my-games" class:active={page.url.pathname.startsWith(`${base}/my-games`)}>My Games</a>
 		</nav>
 		<button
 			class="iconbtn"
@@ -51,7 +53,8 @@
 	header {
 		display: flex;
 		align-items: center;
-		gap: 2rem;
+		gap: 1rem;
+		flex-wrap: wrap;
 		padding: 0.75rem 1.5rem;
 		background: var(--panel);
 		border-bottom: 1px solid var(--border);
@@ -71,6 +74,7 @@
 	nav {
 		display: flex;
 		gap: 1.25rem;
+		flex-wrap: wrap;
 	}
 
 	nav a {
