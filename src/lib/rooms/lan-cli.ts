@@ -1,4 +1,7 @@
-/** Strict startup parsing for the room companion. No sockets or files are opened here. */
+import {readFile,realpath,stat} from 'node:fs/promises';
+import {relative,isAbsolute,sep} from 'node:path';
+
+/** Strict startup parsing for the room companion. Parsing itself does not open sockets or files. */
 export const ROOM_CLI_HELP = [
 	'Usage: npm run room:lan -- [options]',
 	'  --host 127.0.0.1 | 0.0.0.0  (default: loopback only)',
@@ -8,6 +11,7 @@ export const ROOM_CLI_HELP = [
 	'                                (all required together for HTTPS)',
 	'  --help                        (print this message and exit)',
 	'HTTPS also requires OCT_ROOM_CREATION_KEY (32–512 characters).',
+	'TLS certificate and key files must be outside the static build directory.',
 	'Use 0.0.0.0 only on trusted LANs or separately approved HTTPS infrastructure.',
 	'Never port-forward the HTTP companion.'
 ].join('\n');
@@ -62,4 +66,21 @@ export function parseLanCli(args: readonly string[], creationKey = ''): LanCli {
 		return {host, port, directory, tls: {certPath, keyPath, publicHost: publicHost.toLowerCase(), creationKey}};
 	}
 	return {host, port, directory};
+}
+
+
+/** Read configured TLS material only after checking its canonical location. */
+export async function loadRoomTls(directory: string, tls: NonNullable<LanCli['tls']>) {
+	const [root, certPath, keyPath] = await Promise.all([
+		realpath(directory), realpath(tls.certPath), realpath(tls.keyPath)
+	]);
+	for (const file of [certPath, keyPath]) {
+		const r = relative(root, file);
+		if (r === '' || (r !== '..' && !r.startsWith('..' + sep) && !isAbsolute(r))) {
+			throw Error('TLS certificate and key must be outside the static build directory.');
+		}
+		if (!(await stat(file)).isFile()) throw Error('TLS certificate and key must be regular files.');
+	}
+	const [cert, key] = await Promise.all([readFile(certPath), readFile(keyPath)]);
+	return {cert, key, creationKey: tls.creationKey};
 }
