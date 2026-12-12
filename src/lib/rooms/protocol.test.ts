@@ -1,0 +1,39 @@
+import {describe,it,expect} from 'vitest';
+import {Room,roomPosition,type RoomAction} from './protocol';
+const cmd=(revision:number,action:RoomAction)=>({id:crypto.randomUUID(),revision,action});
+describe('authoritative shared room',()=>{
+ it('enforces seats, legal moves, duplicate receipts and stale revisions',()=>{
+  const r=new Room('play',1000),host=r.read(r.hostToken,1000),w=host.invites!.white!,b=host.invites!.black!,spectator=host.invites!.spectator!;
+  const first=cmd(0,{kind:'move',uci:'e2e4'});
+  for(const t of [b,spectator,r.hostToken])expect(()=>r.apply(t,first,1001)).toThrow('not permitted');
+  expect(()=>r.apply(w,cmd(0,{kind:'move',uci:'e2e5'}),1001)).toThrow();
+  expect(r.apply(w,first,1001).snapshot.revision).toBe(1);
+  expect(r.apply(w,first,1002).duplicate).toBe(true);
+  expect(()=>r.apply(w,{...first,action:{kind:'move',uci:'d2d4'}},1002)).toThrow('Conflicting');
+  expect(()=>r.apply(b,cmd(0,{kind:'move',uci:'e7e5'}),1002)).toThrow('changed');
+  expect(r.apply(b,cmd(1,{kind:'move',uci:'e7e5'}),1002).snapshot.revision).toBe(2);
+  expect(r.read(spectator,1002).invites).toBeUndefined();
+  expect(()=>r.apply(w,cmd(2,{kind:'navigate',direction:'previous'}),1002)).toThrow();
+ });
+ it('branches from an earlier position only in study and keeps host display controls separate',()=>{
+  const r=new Room('study',1000),e=r.read(r.hostToken,1000).invites!.editor!;
+  r.apply(e,cmd(0,{kind:'move',uci:'e2e4'}),1001);r.apply(e,cmd(1,{kind:'move',uci:'e7e5'}),1001);
+  r.apply(e,cmd(2,{kind:'navigate',direction:'previous'}),1001);const v=r.apply(e,cmd(3,{kind:'move',uci:'c7c5'}),1001);
+  expect(v.snapshot.tree.nodes[1].children).toHaveLength(2);expect(roomPosition(v.snapshot.tree).history()).toEqual(['e4','c5']);
+  expect(()=>r.apply(e,cmd(4,{kind:'flip'}),1001)).toThrow('host');
+  expect(r.apply(r.hostToken,cmd(4,{kind:'flip'}),1001).snapshot.orientation).toBe('black');
+ });
+ it('pauses on host inactivity and rotates revoked invitations',()=>{
+  const r=new Room('play',1000),w=r.read(r.hostToken,1000).invites!.white!;
+  expect(r.read(w,32000).snapshot.hostActive).toBe(false);
+  expect(()=>r.apply(w,cmd(0,{kind:'move',uci:'e2e4'}),32000)).toThrow('paused');
+  const v=r.apply(r.hostToken,cmd(0,{kind:'revoke',role:'white'}),32001);
+  expect(v.invites!.white).not.toBe(w);expect(()=>r.read(w,32002)).toThrow('revoked');
+  r.apply(r.hostToken,cmd(1,{kind:'close'}),32003);expect(()=>r.apply(v.invites!.white!,cmd(2,{kind:'move',uci:'e2e4'}),32004)).toThrow('closed');
+ });
+ it('preserves repetition history and stops completed play',()=>{
+  const r=new Room('play',1000),a=r.read(r.hostToken,1000).invites!;
+  for(const [i,m] of ['g1f3','g8f6','f3g1','f6g8','g1f3','g8f6','f3g1','f6g8'].entries())r.apply(i%2?a.black!:a.white!,cmd(i,{kind:'move',uci:m}),1001);
+  expect(r.read(a.white!,1001).snapshot.result).toBe('1/2-1/2');expect(()=>r.apply(a.white!,cmd(8,{kind:'move',uci:'e2e4'}),1001)).toThrow('not permitted');
+ });
+});

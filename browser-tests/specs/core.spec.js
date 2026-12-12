@@ -26,7 +26,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn']){
+ for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
@@ -502,4 +502,15 @@ test('shared distance analysis commands create and navigate a legal variation',a
  await region.getByLabel('Enter or dictate move').fill('previous move');await region.getByRole('button',{name:'Confirm command'}).click();await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
  await region.getByLabel('Enter or dictate move').fill('hint');await expect(region.getByText('Unavailable: hint',{exact:true})).toBeVisible();await expect(region.getByRole('button',{name:'Confirm move'})).toBeDisabled();
  await region.getByLabel('Enter or dictate move').fill('d4');await region.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+});
+
+
+test('same-device study room shares a legal branch and enforces spectator role',async({page,context})=>{
+ await go(page,'rooms');await page.getByRole('button',{name:'Create same-device room'}).click();await expect(page.getByText(/Revision 0 · host/)).toBeVisible();
+ const editor=await context.newPage(),spectator=await context.newPage();try{
+ await editor.goto(await page.getByLabel('editor invitation').inputValue());await spectator.goto(await page.getByLabel('spectator invitation').inputValue());await expect(editor.getByText(/Revision 0 · editor/)).toBeVisible();await expect(spectator.getByText(/Revision 0 · spectator/)).toBeVisible();
+ await editor.getByRole('button',{name:'Hide phone board'}).click();await editor.getByLabel('Enter or dictate move').fill('e4');await editor.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText(/Revision 1 · host/)).toBeVisible();await expect(spectator.getByText(/Revision 1 · spectator/)).toBeVisible();
+ await editor.getByLabel('Enter or dictate move').fill('e5');await editor.getByRole('button',{name:'Confirm move'}).click();await expect(editor.getByText(/Revision 2 · editor/)).toBeVisible();await editor.getByLabel('Enter or dictate move').fill('previous');await editor.getByRole('button',{name:'Confirm command'}).click();await expect(editor.getByText(/Revision 3 · editor/)).toBeVisible();await editor.getByLabel('Enter or dictate move').fill('c5');await editor.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText(/Revision 4 · host/)).toBeVisible();await expect(page.getByRole('button',{name:'2. e5 (from 1)',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'3. c5 (from 1)',exact:true})).toBeVisible();
+ await spectator.getByRole('button',{name:'Hide phone board'}).click();await expect(spectator.getByLabel('Enter or dictate move')).toBeDisabled();
+ }finally{await editor.close();await spectator.close();}
 });

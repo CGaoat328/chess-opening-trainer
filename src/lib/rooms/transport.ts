@@ -1,0 +1,41 @@
+import {Room,validAccess,type Access,type RoomMode,type RoomView,type Command} from './protocol';
+export type TransportKind='tabs'|'lan';
+type Request={op:'read'|'command';access:Access;command?:Command};
+type Response={ok:true;view:RoomView}|{ok:false;error:string};
+export interface RoomClient {read():Promise<RoomView>;send(c:Command):Promise<RoomView>;close():void;}
+export function serveRequest(room:Room,request:unknown):Response{
+ try{
+  if(!request||typeof request!=='object')throw Error('Invalid room request.');
+  const r=request as Request;
+  if(!validAccess(r.access)||r.access.roomId!==room.id)throw Error('Invalid room access.');
+  if(r.op==='read')return {ok:true,view:room.read(r.access.token)};
+  if(r.op==='command')return {ok:true,view:room.apply(r.access.token,r.command)};
+  throw Error('Invalid room request.');
+ }catch(e){return {ok:false,error:e instanceof Error?e.message:String(e)};}
+}
+function unwrap(r:Response){if(!r.ok)throw Error(r.error);return r.view;}
+export function createTabRoom(mode:RoomMode){
+ const room=new Room(mode),access={roomId:room.id,token:room.hostToken},channel=new BroadcastChannel('oct-room-v1:'+room.id);
+ channel.onmessage=e=>{const m=e.data;if(m?.type!=='request'||typeof m.requestId!=='string')return;channel.postMessage({type:'response',requestId:m.requestId,response:serveRequest(room,m.request)});};
+ const client:RoomClient={read:async()=>room.read(access.token),send:async c=>room.apply(access.token,c),close:()=>channel.close()};
+ return {access,client};
+}
+export function connectTabRoom(access:Access):RoomClient{
+ const channel=new BroadcastChannel('oct-room-v1:'+access.roomId);
+ const pending=new Map<string,{resolve:(v:RoomView)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}>();
+ channel.onmessage=e=>{const m=e.data,p=pending.get(m?.requestId);if(m?.type!=='response'||!p)return;pending.delete(m.requestId);clearTimeout(p.timer);try{p.resolve(unwrap(m.response));}catch(e){p.reject(e instanceof Error?e:Error(String(e)));}};
+ function send(request:Request){return new Promise<RoomView>((resolve,reject)=>{const requestId=crypto.randomUUID(),timer=setTimeout(()=>{pending.delete(requestId);reject(Error('Host tab unavailable. Keep the room host open.'));},2500);pending.set(requestId,{resolve,reject,timer});channel.postMessage({type:'request',requestId,request});});}
+ return {read:()=>send({op:'read',access}),send:command=>send({op:'command',access,command}),close:()=>{channel.close();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Room connection closed.'));}pending.clear();}};
+}
+async function lanPost<T>(payload:unknown):Promise<T>{
+ const res=await fetch('/room-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(5000)});
+ if(!res.headers.get('Content-Type')?.includes('application/json'))throw Error('LAN room host is unavailable. Start the optional LAN companion.');
+ const data=await res.json();if(!res.ok||data.ok===false)throw Error(data.error||'Room request failed.');return data as T;
+}
+export async function createLanRoom(mode:RoomMode){const r=await lanPost<{access:Access}>({op:'create',mode});return {access:r.access,client:connectLanRoom(r.access)};}
+export function connectLanRoom(access:Access):RoomClient{return {read:async()=>unwrap(await lanPost<Response>({op:'read',access})),send:async command=>unwrap(await lanPost<Response>({op:'command',access,command})),close:()=>{}};}
+export function inviteUrl(kind:TransportKind,access:Access,origin:string,path:string){return origin+path+'#'+new URLSearchParams({transport:kind,room:access.roomId,token:access.token});}
+export function readInvite(hash:string):{kind:TransportKind;access:Access}|null{
+ if(!hash)return null;const p=new URLSearchParams(hash.replace(/^#/,'')),kind=p.get('transport'),access={roomId:p.get('room')||'',token:p.get('token')||''};
+ if((kind!=='tabs'&&kind!=='lan')||!validAccess(access))throw Error('Invalid room invitation.');return {kind,access};
+}
