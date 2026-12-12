@@ -51,6 +51,10 @@ included — and you counter). Every move you make gets instant feedback.
 
 The ordinary production build keeps experimental cloud authentication and repertoire sync disabled. The isolated development pilot is not a live account service or full automatic synchronization. See [release checklist](docs/release-stabilization.md), [workspace documentation](docs/analysis-workspaces.md) and [sync design](docs/automatic-sync-design.md). Browser storage is device-local and can be cleared; keep private backups. No personal records belong in this repository.
 
+## Quick local and TV startup
+
+Use Node 24 and install the locked dependencies once with `npm ci` (Windows PowerShell: `npm.cmd ci`). From the checkout, run `npm run room:start` to build and start the local-only companion, or explicitly use `npm run room:start -- --trusted-lan` on trusted home Wi-Fi. On Windows use `npm.cmd` in place of `npm`. Open the printed address on your computer and phone. Stop an existing companion before rebuilding. The launcher does not deploy, enable cloud sync or open firewall ports. See [shared rooms](docs/shared-tv-rooms.md#phase-113--one-command-local-startup) for persistence and safety details.
+
 ## Development
 
 See the [development roadmap](docs/roadmap.md) for the current baseline, review scope and open release gates.
