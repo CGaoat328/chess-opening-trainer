@@ -175,3 +175,7 @@ Separate presenter invitation controls TV layout and orientation, including nota
 ### Release stabilization
 
 The prior collaborative build passed 112 Pages browser tests; its LAN suite passed eight and failed the last two WebKit scenarios at room creation after reaching the companion's eight-room limit. The suite now explicitly closes each room; the server reuses closed-room capacity only when required, retaining the current limit and never evicting active rooms. A unit/integration assertion covers the full-capacity path. Also corrected the opening trainer's nullable status text, selected imported PGN main-line end, compare layout mark toggling, and stale spoken-feedback completion callbacks. All changes require candidate CI.
+
+### Phase 104I — optional configured HTTPS pilot (candidate)
+
+The room companion supports explicit TLS configuration with a trusted certificate, hostname allowlist and a separate 32+ character creation key (environment variable). Secret comparison is constant-time, guest links contain no creation key, and the client distinguishes secure invitations from trusted HTTP LAN. Added global and per-client request bounds, connection cap, strict UUID access validation and an ephemeral-certificate HTTPS integration test. The static Pages app remains unchanged in hosting; no actual remote service has been deployed. Deployment security review, certificate management, abuse monitoring and physical cross-network acceptance are still gates. CI required.

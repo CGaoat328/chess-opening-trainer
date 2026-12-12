@@ -1,6 +1,6 @@
 import {randomId} from './id';
 import {Room,validAccess,type Access,type RoomMode,type RoomSettings,type RoomView,type Command} from './protocol';
-export type TransportKind='tabs'|'lan';
+export type TransportKind='tabs'|'lan'|'secure';
 type Request={op:'read'|'command';access:Access;command?:Command};
 type Response={ok:true;view:RoomView}|{ok:false;error:string};
 export interface RoomClient {read():Promise<RoomView>;send(c:Command):Promise<RoomView>;close():void;}
@@ -29,14 +29,16 @@ export function connectTabRoom(access:Access):RoomClient{
  return {read:()=>send({op:'read',access}),send:command=>send({op:'command',access,command}),close:()=>{channel.close();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Room connection closed.'));}pending.clear();}};
 }
 async function lanPost<T>(payload:unknown):Promise<T>{
- const res=await fetch('/room-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(5000)});
- if(!res.headers.get('Content-Type')?.includes('application/json'))throw Error('LAN room host is unavailable. Start the optional LAN companion.');
+ const res=await fetch('/room-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(5000)});
+ if(!res.headers.get('Content-Type')?.includes('application/json'))throw Error('Room host is unavailable. Start the optional local or HTTPS companion.');
  const data=await res.json();if(!res.ok||data.ok===false)throw Error(data.error||'Room request failed.');return data as T;
 }
-export async function createLanRoom(mode:RoomMode,settings:RoomSettings={}){const r=await lanPost<{access:Access}>({op:'create',mode,settings});return {access:r.access,client:connectLanRoom(r.access)};}
+export async function createLanRoom(mode:RoomMode,settings:RoomSettings={}){if(location.protocol!=='http:')throw Error('Open the trusted HTTP companion address or use the HTTPS room option.');const r=await lanPost<{access:Access;transport:string}>({op:'create',mode,settings});if(r.transport!=='lan'||!validAccess(r.access))throw Error('Unexpected room transport.');return {access:r.access,client:connectLanRoom(r.access)};}
+export async function createSecureRoom(mode:RoomMode,settings:RoomSettings,creationKey:string){if(location.protocol!=='https:')throw Error('HTTPS room creation requires a trusted HTTPS origin.');if(creationKey.length<32||creationKey.length>512)throw Error('Enter the configured host creation key.');const r=await lanPost<{access:Access;transport:string}>({op:'create',mode,settings,creationKey});if(r.transport!=='secure'||!validAccess(r.access))throw Error('Unexpected secure room transport.');return {access:r.access,client:connectSecureRoom(r.access)};}
+export function connectSecureRoom(access:Access):RoomClient{if(location.protocol!=='https:')throw Error('Secure invitations require HTTPS.');return connectLanRoom(access);}
 export function connectLanRoom(access:Access):RoomClient{return {read:async()=>unwrap(await lanPost<Response>({op:'read',access})),send:async command=>unwrap(await lanPost<Response>({op:'command',access,command})),close:()=>{}};}
 export function inviteUrl(kind:TransportKind,access:Access,origin:string,path:string){return origin+path+'#'+new URLSearchParams({transport:kind,room:access.roomId,token:access.token});}
 export function readInvite(hash:string):{kind:TransportKind;access:Access}|null{
  if(!hash)return null;const p=new URLSearchParams(hash.replace(/^#/,'')),kind=p.get('transport'),access={roomId:p.get('room')||'',token:p.get('token')||''};
- if((kind!=='tabs'&&kind!=='lan')||!validAccess(access))throw Error('Invalid room invitation.');return {kind,access};
+ if((kind!=='tabs'&&kind!=='lan'&&kind!=='secure')||!validAccess(access))throw Error('Invalid room invitation.');return {kind,access};
 }

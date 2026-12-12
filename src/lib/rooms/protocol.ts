@@ -23,8 +23,8 @@ export type Snapshot={version:1;roomId:string;mode:RoomMode;revision:number;tree
 export type RoomView={role:Role;snapshot:Snapshot;invites?:Partial<Record<SeatRole,string>>;guests?:GuestInvite[];ownGuess?:string;proposals?:Proposal[];duplicate?:boolean};
 const roles=['white','black','editor','spectator','presenter'] as const;
 const directions=['start','previous','next','end','previous-variation','next-variation'] as const;
-const tokenPattern=/^[a-f0-9-]{36}$/i;
-export function validAccess(x:unknown):x is Access{return !!x&&typeof x==='object'&&tokenPattern.test(String((x as Access).roomId))&&tokenPattern.test(String((x as Access).token));}
+const tokenPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+export function validAccess(x:unknown):x is Access{return !!x&&typeof x==='object'&&typeof (x as Access).roomId==='string'&&typeof (x as Access).token==='string'&&tokenPattern.test((x as Access).roomId)&&tokenPattern.test((x as Access).token);}
 export function parseCommand(x:unknown):Command{
  if(!x||typeof x!=='object')throw Error('Invalid room command.');
  const c=x as Command,a=c.action;
