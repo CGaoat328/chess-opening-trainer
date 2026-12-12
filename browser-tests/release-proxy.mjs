@@ -18,7 +18,7 @@ const server=http.createServer(async(req,res)=>{
    active=choice;res.writeHead(204);res.end();return;
   }
   const url=new URL(req.url,'http://127.0.0.1:4178');
-  if(!['GET','HEAD'].includes(req.method)||!url.pathname.startsWith(prefix)){res.writeHead(404);res.end();return;}
+  if(!['GET','HEAD'].includes(req.method)||(!url.pathname.startsWith(prefix)&&url.pathname!==prefix.slice(0,-1))){res.writeHead(404);res.end();return;}
   const part=decodeURIComponent(url.pathname.slice(prefix.length));
   if(part.includes('\\')||part.split('/').includes('..')||part.includes('\0')){res.writeHead(400);res.end();return;}
   const root=roots[active],file=resolve(root,part);
