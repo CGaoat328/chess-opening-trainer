@@ -22,7 +22,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review']){
+ for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
@@ -242,4 +242,14 @@ test('opponent reply preparation opens an uncovered response in analysis',async(
 test('endgame practice validates mates and promotion objectives',async({page})=>{
  await go(page,'endgames');await page.getByLabel('Endgame exercise').selectOption('rook-mate');await move(page,'a1','a2');await expect(page.getByText('Goal not achieved — try again.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Restart exercise'}).click();await move(page,'a1','a8');await expect(page.getByText('Exercise completed.',{exact:true})).toBeVisible();await expect(page.getByText(/1 completed \/ 2 finished attempts/)).toBeVisible();
  await page.getByLabel('Endgame exercise').selectOption('pawn-promote');await move(page,'e7','e8');await page.getByRole('button',{name:'Q',exact:true}).click();await expect(page.getByText('Exercise completed.',{exact:true})).toBeVisible();await expect(page.getByText(/2 completed \/ 3 finished attempts/)).toBeVisible();
+});
+
+test('beginner lessons guide legal moves and special moves without an engine',async({page})=>{
+ await go(page,'learn');await expect(page.getByText('Lesson 1 of 11')).toBeVisible();await move(page,'e2','e3');await expect(page.getByText('Other legal moves tried: 1')).toBeVisible();await page.getByRole('button',{name:'Show hint'}).click();await move(page,'e2','e4');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();await page.getByRole('button',{name:'Next lesson'}).click();await move(page,'b1','c3');await expect(page.getByText('2 / 11 completed this session.',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:/8\. Castling/}).click();await move(page,'e1','g1');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
+ await page.getByRole('button',{name:/9\. En passant/}).click();await move(page,'e5','d6');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
+ await page.getByRole('button',{name:/10\. Pawn promotion/}).click();await move(page,'e7','e8');await page.getByRole('button',{name:'Q',exact:true}).click();await expect(page.getByText('5 / 11 completed this session.',{exact:false})).toBeVisible();
+});
+test('shared local chess board retains saved games and orientation controls',async({page})=>{
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('black to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Flip board'}).click();await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);await page.getByRole('button',{name:'Undo turn'}).click();await expect(page.getByText('white to move',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('white to move',{exact:true})).toBeVisible();
 });
