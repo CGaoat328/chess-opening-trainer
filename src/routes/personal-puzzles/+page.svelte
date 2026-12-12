@@ -8,8 +8,8 @@
  import {readGames} from '$lib/personal-history/storage';
  import {reports} from '$lib/bulk-analysis/storage';
  import {signature,validReport,type SavedReport} from '$lib/bulk-analysis/model';
- import {owner,type Account} from '$lib/personal-explorer/index';
- import type {Source} from '$lib/personal-history/history';
+ import {parseAccounts,readAccounts,saveAccounts} from '$lib/personal-history/accounts';
+ import {owner} from '$lib/personal-explorer/index';
  import {generatePuzzles,themeCounts,THEMES,type Puzzle} from '$lib/personal-puzzles/model';
  import {review,dueOrder,type Progress,type Grade} from '$lib/personal-puzzles/schedule';
  import {readProgress,saveProgress} from '$lib/personal-puzzles/storage';
@@ -24,14 +24,13 @@
  let dests=$derived.by(()=>{const map=new Map<Key,Key[]>();for(const m of position.moves({verbose:true})){const from=m.from as Key,to=m.to as Key,a=map.get(from)||[];if(!a.includes(to))a.push(to);map.set(from,a);}return map;});
  let shapes=$derived<DrawShape[]>(selected&&hint?[{orig:selected.best.slice(0,2) as Key,...(hint>1||revealed||solved?{dest:selected.best.slice(2,4) as Key}:{}),brush:'green'}]:[]);
  let historical=$derived.by(()=>{const c=new Chess(selected?.fen);if(selected&&(revealed||solved)){try{c.move({from:selected.best.slice(0,2),to:selected.best.slice(2,4),promotion:selected.best[4]});}catch{}}return c.fen();});
- function parseAccounts():Account[]{return accounts.split(/\n|,/).map(s=>s.trim()).filter(Boolean).map(row=>{const i=row.indexOf(':'),source=i>=0?row.slice(0,i).trim().toLowerCase():'any',username=(i>=0?row.slice(i+1):row).trim();if(!username||!['any','chess.com','lichess','pgn','local'].includes(source))throw Error('Use platform:username or a username per line.');return {source:source as Source|'any',username};});}
- onMount(()=>{clock=Date.now();try{accounts=localStorage.getItem('personal-explorer-accounts')||'';}catch{}if(accounts.trim())void load();const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
+ onMount(()=>{clock=Date.now();accounts=readAccounts();if(accounts.trim())void load();const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
  onDestroy(()=>{alive=false;generation++;});
- async function load(){if(loading||saving)return;const token=++generation;loading=true;message='Loading analyzed games…';try{const ids=parseAccounts();if(!ids.length)throw Error('Enter at least one account.');const [games,stored,history]=await Promise.all([readGames(),reports(),readProgress()]);const map=new Map(games.map(g=>[g.id,g])),hashes=new Map<string,string>(),best=new Map<string,SavedReport>();
+ async function load(){if(loading||saving)return;const token=++generation;loading=true;message='Loading analyzed games…';try{const ids=parseAccounts(accounts);if(!ids.length)throw Error('Enter at least one account.');const [games,stored,history]=await Promise.all([readGames(),reports(),readProgress()]);const map=new Map(games.map(g=>[g.id,g])),hashes=new Map<string,string>(),best=new Map<string,SavedReport>();
   for(const r of stored){if(token!==generation)return;const g=map.get(r.gameId);if(!g||g.variant==='checkers')continue;let sig=hashes.get(g.id);if(!sig){sig=await signature(g);hashes.set(g.id,sig);}if(!validReport(r,sig,r.quality))continue;const prior=best.get(g.id);if(!prior||r.quality>prior.quality)best.set(g.id,r);}
   if(token!==generation)return;
   const items=[...best.values()].flatMap(saved=>{const c=owner(map.get(saved.gameId)!,ids);return c==='white'||c==='black'?[{saved,color:c}]:[];});
-  puzzles=generatePuzzles(items);progress=new Map(history.map(p=>[p.id,p]));clock=Date.now();selected=null;localStorage.setItem('personal-explorer-accounts',accounts);message=puzzles.length+' unique exercises from '+items.length+' analyzed games. Select a position to begin.';
+  puzzles=generatePuzzles(items);progress=new Map(history.map(p=>[p.id,p]));clock=Date.now();selected=null;accounts=saveAccounts(accounts);message=puzzles.length+' unique exercises from '+items.length+' analyzed games. Select a position to begin.';
  }catch(e){if(token===generation)message=String(e);}finally{if(token===generation)loading=false;}}
  function choose(p:Puzzle){if(saving||loading)return;selected=p;wrong=0;hints=0;hint=0;solved=false;revealed=false;graded=false;promotion=null;revision++;message='Find the stored engine recommendation.';}
  function next(){clock=Date.now();const p=queue.find(p=>p.id!==selected?.id);if(p)choose(p);else{selected=null;message='No more exercises in this selection.';}}
@@ -43,7 +42,7 @@
 </script>
 <svelte:head><title>Personal puzzles | Chess Opening Trainer</title></svelte:head>
 <section class="wrap"><h1>Personal puzzles</h1><p>Retry positions from your own analyzed games. Exercises target the saved Stockfish recommendation, not necessarily a unique forced tactical solution.</p>
- <section class="panel"><label>Accounts<textarea rows="2" bind:value={accounts} disabled={loading||saving} placeholder="chess.com:username"></textarea></label><div class="controls"><button onclick={load} disabled={loading||saving}>Generate from saved analysis</button><a href={base+'/bulk-analysis'}>Analyze more games</a></div>
+ <section class="panel"><label>Accounts<textarea rows="2" bind:value={accounts} disabled={loading||saving} placeholder="chess.com:username"></textarea></label><div class="controls"><button onclick={load} disabled={loading||saving}>Generate from saved analysis</button><a href={base+'/bulk-analysis'}>Analyze more games</a><a href={base+'/accounts'}>Manage accounts</a></div>
  <p>{puzzles.length} exercises · {due.length} due in current filters · {puzzles.filter(p=>progress.has(p.id)).length} reviewed</p>
  <div class="controls"><label>Theme <select bind:value={theme}><option value="all">All themes</option>{#each motifs as t}<option value={t.theme}>{THEMES[t.theme]||t.theme} ({t.positions})</option>{/each}</select></label><label>Side <select bind:value={side}><option value="both">Both</option><option value="white">White</option><option value="black">Black</option></select></label><label><input type="checkbox" bind:checked={dueOnly}/> Due only</label><button onclick={next} disabled={!queue.length||saving}>Next exercise</button></div></section>
  <div class="layout"><section class="panel"><h2>{selected?selected.color+' to move':'Choose an exercise'}</h2>
