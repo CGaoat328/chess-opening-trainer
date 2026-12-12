@@ -7,7 +7,7 @@ export type Example={gameId:string;ply:number;fen:string;played:string;best:stri
 export type Group={key:string;label:string;opportunities:number;errors:number;loss:number;examples:Example[]};
 export type Weaknesses={games:number;moves:number;errors:number;groups:Group[];positions:Group[]};
 const pieces:Record<string,string>={p:'Pawn',n:'Knight',b:'Bishop',r:'Rook',q:'Queen',k:'King'};
-export function phase(fen:string,ply:number){const board=fen.split(' ')[0];const material=[...board].reduce((s,p)=>s+({q:4,r:2,b:1,n:1}[p.toLowerCase()]||0),0);return material<=8?'Endgame':ply<20?'Opening':'Middlegame';}
+export function phase(fen:string,ply:number){const board=fen.split(' ')[0];const material=[...board].reduce((s,p)=>s+(({q:4,r:2,b:1,n:1} as Record<string,number>)[p.toLowerCase()]||0),0);return material<=8?'Endgame':ply<20?'Opening':'Middlegame';}
 export function summarizeWeaknesses(items:{saved:SavedReport;color:Color}[]):Weaknesses{
  const groups=new Map<string,Group>(),positions=new Map<string,Group>();let moves=0,errors=0;
  function record(map:Map<string,Group>,key:string,label:string,example:Example|null){const g=map.get(key)||{key,label,opportunities:0,errors:0,loss:0,examples:[]};g.opportunities++;if(example){g.errors++;g.loss+=example.loss;g.examples.push(example);g.examples.sort((a,b)=>b.loss-a.loss);if(g.examples.length>8)g.examples.pop();}map.set(key,g);}
