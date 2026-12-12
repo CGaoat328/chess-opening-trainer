@@ -76,8 +76,8 @@ export function createLanServer(options:Options){
     if(!validAccess(payload.access)){json(res,400,{ok:false,error:'Invalid room access.'});return;}
     const room=rooms.get(payload.access.roomId);
     if(!room){json(res,404,{ok:false,error:'Room not found or expired.'});return;}
-    const result=serveRequest(room,payload);
-    if(result.ok&&room.durableGame&&(payload.op==='command'||now-lastSaved>=60000)&&!persist()){storageUnavailable(res);return;}
+    const before=room.revision,result=serveRequest(room,payload);
+    if(room.durableGame&&(room.revision!==before||result.ok&&(payload.op==='command'||now-lastSaved>=(room.timed?5000:60000)))&&!persist()){storageUnavailable(res);return;}
     json(res,result.ok?200:409,result);return;
    }
    if(req.method!=='GET'&&req.method!=='HEAD'){json(res,405,{ok:false,error:'Method not allowed.'});return;}
