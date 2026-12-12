@@ -47,6 +47,7 @@ jobs:
           cp package.json package-lock.json audit-candidate/
           npm audit --package-lock-only --json > audit-candidate/all.json || true
           npm audit --package-lock-only --omit=dev --json > audit-candidate/runtime.json || true
+          node scripts/audit-summary.mjs audit-candidate
       - run: npm ci
       - run: npm test
       - run: npm run check
