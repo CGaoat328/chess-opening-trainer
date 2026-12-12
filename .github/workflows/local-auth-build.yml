@@ -1,0 +1,56 @@
+name: Local authentication test build
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/local-auth-build.yml'
+      - 'src/lib/sync/**'
+      - 'scripts/local-auth-preview.py'
+      - 'docs/local-auth-test.md'
+permissions:
+  contents: read
+jobs:
+  local-auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BASE_PATH: ''
+      VITE_CHESS_AUTH_LOCAL_TEST: '1'
+      VITE_CHESS_AUTH_PERSISTENCE: '0'
+      VITE_CHESS_SYNC_PILOT: '0'
+      VITE_CHESS_CLOUD_URL: https://jdnfjglaxufjjjhmqylb.supabase.co
+      # Publishable browser key only; not an admin credential.
+      VITE_CHESS_CLOUD_PUBLISHABLE_KEY: sb_publishable_zmoriQjylQYM2zg4dprEWQ_ujVyOFai
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - run: npm run build
+      - name: Package loopback-only preview
+        run: |
+          mkdir -p local-auth-preview
+          cp -R build local-auth-preview/build
+          cp scripts/local-auth-preview.py local-auth-preview/
+          cp docs/local-auth-test.md local-auth-preview/README.md
+      - name: Verify packaged preview routes
+        run: |
+          cd local-auth-preview
+          BROWSER=true python3 local-auth-preview.py > /tmp/auth-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --retry 5 --retry-connrefused --retry-delay 1 -fsSL http://127.0.0.1:4179/ -o /tmp/root.html
+          curl -fsSL http://127.0.0.1:4179/settings -o /tmp/settings.html
+          curl -fsSL http://127.0.0.1:4179/settings/ -o /tmp/settings-slash.html
+          cmp /tmp/settings.html /tmp/settings-slash.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4179/does-not-exist-test)" = 404
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-auth-preview
+          path: local-auth-preview/
+          retention-days: 7

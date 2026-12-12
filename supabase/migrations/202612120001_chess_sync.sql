@@ -1,4 +1,4 @@
--- Development migration; not applied to a hosted project yet.
+-- Chess sync schema. Privileged mutation implementation lives outside the exposed API schema.
 begin;
 create table public.chess_sync_records (
  owner_id uuid not null references auth.users(id) on delete cascade,
@@ -25,7 +25,10 @@ create policy chess_sync_owner_read on public.chess_sync_records for select to a
 
 -- No client writes to tables. Explicit caller identity and serialized per-owner
 -- transactions enforce compare-and-swap, including concurrent first inserts.
-create function public.chess_sync_apply(p_operation_id uuid,p_kind text,p_record_id text,p_base_revision bigint,p_deleted boolean,p_payload text)
+create schema chess_sync_private;
+revoke all on schema chess_sync_private from public,anon,authenticated;
+grant usage on schema chess_sync_private to authenticated;
+create function chess_sync_private.apply_mutation(p_operation_id uuid,p_kind text,p_record_id text,p_base_revision bigint,p_deleted boolean,p_payload text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
  u uuid:=auth.uid();
@@ -62,6 +65,13 @@ begin
  return response;
 end;
 $$;
+revoke all on function chess_sync_private.apply_mutation(uuid,text,text,bigint,boolean,text) from public,anon,authenticated;
+grant execute on function chess_sync_private.apply_mutation(uuid,text,text,bigint,boolean,text) to authenticated;
+-- Public RPC is an invoker wrapper. Keep chess_sync_private outside exposed Data API schemas.
+create function public.chess_sync_apply(p_operation_id uuid,p_kind text,p_record_id text,p_base_revision bigint,p_deleted boolean,p_payload text)
+returns jsonb language sql security invoker set search_path='' as $wrapper$
+ select chess_sync_private.apply_mutation(p_operation_id,p_kind,p_record_id,p_base_revision,p_deleted,p_payload)
+$wrapper$;
 revoke all on function public.chess_sync_apply(uuid,text,text,bigint,boolean,text) from public,anon,authenticated;
 grant execute on function public.chess_sync_apply(uuid,text,text,bigint,boolean,text) to authenticated;
 commit;
