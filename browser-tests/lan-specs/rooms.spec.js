@@ -222,6 +222,11 @@ test('group exercise queue advances on the same phone and restores the original 
   await expect(g.getByText('0 / 1 guests submitted · Answers hidden')).toBeVisible();
   await expect(g.getByText('Expected move: e4')).toHaveCount(0);
   await expect(g.getByText('Expected move: c5')).toHaveCount(0);
+  await expect(g.getByRole('button',{name:'Give group hint'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Give group hint'}).click();
+  await expect(g.getByText('Group hint: start from c7.',{exact:true})).toBeVisible();
+  await expect(g.getByText('Expected move: c5')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Give group hint'})).toHaveCount(0);
   await command(g,'c5');
   await expect(page.getByText('1 / 1 guests submitted · Answers hidden')).toBeVisible();
   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Reveal guesses'}).click();
@@ -232,12 +237,12 @@ test('group exercise queue advances on the same phone and restores the original 
   expect(await page.getByLabel('Guest 1 invitation').inputValue()).toBe(invite);
   const summary=page.getByRole('region',{name:'Group training summary'});
   await expect(summary.getByText('2 revealed rounds · 2 with a recorded answer.',{exact:false})).toBeVisible();
-  await expect(summary.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Guest 1',exact:true})}).getByRole('cell')).toHaveText(['2','2','2','0','0','0']);
+  await expect(summary.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Guest 1',exact:true})}).getByRole('cell')).toHaveText(['2','2','1','2','0','0','0']);
   await expect(g.getByRole('region',{name:'Group training summary'})).toHaveCount(0);
   const downloading=page.waitForEvent('download');await page.getByRole('button',{name:'Export group summary'}).click();
   const {readFile}=await import('node:fs/promises');
   const exported=JSON.parse(await readFile(await (await downloading).path(),'utf8'));
-  expect(exported).toMatchObject({version:1,kind:'oct-group-training-summary',rounds:2,guests:[{name:'Guest 1',matched:2}]});
+  expect(exported).toMatchObject({version:1,kind:'oct-group-training-summary',rounds:2,hintedRounds:1,guests:[{name:'Guest 1',matched:2,afterHint:1}]});
   expect(JSON.stringify(exported)).not.toContain(invite);
   await page.reload();await expect(page.getByRole('region',{name:'Group training summary'})).toBeVisible();
   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Clear group summary'}).click();
