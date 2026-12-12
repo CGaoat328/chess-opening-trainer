@@ -47,7 +47,7 @@
  <form onsubmit={saveSession}>
   <div class="fields">
    <label>Session date<input type="date" required max={today} bind:value={day}/></label>
-   <label>Activity<select bind:value={activity}>{#each activities as a}<option value={a}>{a}</option>{/each}</select></label>
+   <label>Activity<select aria-label="Activity" bind:value={activity}>{#each activities as a}<option value={a}>{a}</option>{/each}</select></label>
    <label>Minutes studied<input type="number" min="1" max="480" step="1" required bind:value={minutes}/></label>
   </div>
   <button disabled={!ready}>Log session</button>
