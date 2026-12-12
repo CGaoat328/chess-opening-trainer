@@ -1,0 +1,36 @@
+# Phase 114 — feature coverage audit (12 December 2026)
+
+Reviewed the candidate through de86c0d and its subsequent secure-context backup fix against the project requirements. This is an implementation/evidence inventory, not a declaration of completed product acceptance. The local-first release, optional hosted room service and automatic synchronization are different scopes.
+
+| Requirement | Implemented path and evidence | Remaining boundary |
+| --- | --- | --- |
+| Entire available Chess.com and Lichess history | My Games, incremental checkpoints, stable IDs, rescan, PGN import, source/account filters; [import design](sync.md) and synthetic benchmark | Real account full-history and incremental comparison; unavailable/deleted source records cannot be recovered |
+| Patterns from personal games | Insights / bulk analysis, personal explorer, personal puzzles, dashboard and review events | Representative large personal library acceptance and usefulness of generated training |
+| Targeted openings, hints and replay | Opening catalogue, trainer, repertoire, recovery drafts and prepared lines; [personal library](personal-trainer.md) | Verify requested Scotch, Alapin, Caro-Kann and QGD-style lines and trainer recovery in real use |
+| Familiar analysis interactions | Analysis tree, notation, keyboard navigation, click/drag and position annotations; [interaction audit](analysis-workspaces.md) | Exact Chess.com interaction parity not claimed; physical touch, keyboard and alternate display checks |
+| PGN/FEN and Lichess handoff | Analysis import/export, branches, selected position, portable historical review | Live external study handoff and third-party interoperability |
+| English checkers | Local and LAN play, PDN import/export, replay, draw agreement and review | Physical play and external PDN verification; no remote historical checkers study or checkers-specific voice/gamepad acceptance |
+| Distance use (mounted phone, couch, TV) | Distance controls, keyboard, standard gamepad and explicit voice confirmation; [physical acceptance](offline-pwa.md) | Actual remote/gamepad, audio/PiP and stationary mounted-phone trials; microphone needs appropriate secure context; no claim of safe operation during exercise |
+| TV plus phone controllers | Shared Rooms, QR seat invitations, editor/presenter/spectator, independent guest profiles, bot, private guesses and study proposals; [shared rooms](shared-tv-rooms.md) | Physical trusted Wi-Fi, actual TV browser or HDMI, screen layout, physical voice/device compatibility |
+| Consecutive shared training | Host-only queue, prepared repertoire and recorded tactical continuation; temporary exercise positions | Individual branching solutions, hints, group aggregates and durable queues remain open |
+| Review on TV | Portable main-line game and annotated workspace transfer, phone navigation | Remote library browsing, successive game switching and checkers review in one room remain open |
+| Competitive room recovery | Local checkpoint, explicit private state directory, room receipts, preserved seats and paused Fischer clock restart | Casual clock only; manual flag ruling, no delay/staged controls, physical restart/ACL/power-loss acceptance; no durable bot/study authority or host migration |
+| Cross-device data | Backup/restore, checksums, optional AES-GCM, preview and journal rollback | Real upgrade/rollback and device testing; separate browser origins, no automatic full-library sync |
+| Account synchronization | Isolated repertoire pilot, exact inspection, scoped locks and conflict resolution | Other records, durable sessions, hosted privacy/security/retention and full automatic sync; production stays disabled |
+| Local setup | Node 24, npm room:start with explicit LAN/persistence, Windows smoke test | Not a standalone installer, no firewall changes or public hosting |
+| Offline installation | Static precache, engine, manifest, disconnected-origin browser scenarios | Physical iPhone/Home Screen/airplane mode, intermittent WebKit behavior, OS storage pressure and upgrade; plain LAN HTTP lacks secure-context features |
+
+## Concrete finding: HTTP LAN export
+
+The LAN host saves completed games using stable room IDs and local storage, but Web Crypto subtle is not generally available on an ordinary HTTP private-network address. Previously Backup always tried to compute a SHA-256 checksum, which could prevent exporting these saved records. A clearly labelled plain JSON backup without checksum is now available only with explicit consent on such an origin. Checksummed import and encrypted backup operations still fail closed if the required capability is absent. Bulk report fingerprinting uses the same guarded SHA-256 helper; there is no weakened fingerprint fallback. No new dependency or schema change. Import the plain file on a trusted secure-context library; origin-specific storage does not move just by opening localhost or HTTPS. Keep plain files private. The added browser fixture simulates missing Web Crypto; physical LAN acceptance remains necessary.
+
+## Exact evidence available at review
+
+- Candidate 630d9a6: all six workflows passed, including simulated sync pilot.
+- Candidate 9b8d6d7: application, audits, dependency experiment, benchmark and simulated sync passed; browser run 49029026380 pending at inspection.
+- Candidate de86c0d: [Validate app 49029254677](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49029254677) passed both Linux validation and Windows launcher smoke. 98 test files passed, 2 skipped; Svelte check zero errors/warnings. Security, benchmark, major dependency experiment and simulated sync passed. [Browser acceptance 49029254571](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49029254571) pending at inspection.
+- The new HTTP backup changes require their own integrated workflow results. No physical, live personal-account, hosted sync or production smoke result was obtained in this audit.
+
+## Acceptance decision
+
+Prioritize data integrity, legal moves, role enforcement, live authorized imports, offline use and actual physical controller acceptance before promoting a release. Record the exact candidate and device evidence in [release acceptance](release-acceptance.md). Keep the draft main-targeted PR open, preserve backups and do not deploy until approved. Partial optional features must be described as such; no claim of full feature completion.
