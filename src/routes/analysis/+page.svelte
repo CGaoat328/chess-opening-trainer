@@ -41,7 +41,7 @@
  function refreshRepertoire(){try{repertoire=listLines();}catch(e){notice=String(e);}}
  function saveRepertoire(){try{const name=repName.trim()||named[0]?.name||'My opening line';const now=Date.now();saveLine({id:crypto.randomUUID(),name,color:repColor,pgn:pgn(),notes:repNotes.trim(),createdAt:now,updatedAt:now});refreshRepertoire();repName='';repNotes='';notice='Saved to your '+repColor+' repertoire.';}catch(e){notice=String(e);}}
  let generation=0;
- onMount(()=>{loaded=true;refreshRepertoire();const params=new URLSearchParams(location.search);const id=params.get('game');prepareOpenings(id?null:params.get('opening'));if(id){readGames().then(games=>{const g=games.find(g=>g.id===id&&g.variant!=='checkers');if(!g){notice='Saved chess game not found on this device.';return;}tree=fromPgn(g.pgn);notice='Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
+ onMount(()=>{loaded=true;refreshRepertoire();const params=new URLSearchParams(location.search);const id=params.get('game');prepareOpenings(id?null:params.get('opening'));if(id){readGames().then(games=>{const g=games.find(g=>g.id===id&&g.variant!=='checkers');if(!g){notice='Saved chess game not found on this device.';return;}const t=fromPgn(g.pgn),key=params.get('position');const match=key?t.nodes.find(n=>positionKey(n.fen)===key):undefined;tree=match?selectNode(t,match.id):t;notice=key&&!match?'Requested position not found in this game. Loaded from the start.':'Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
  $effect(()=>{
   const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
   result=null;evalError='';pending=false;
