@@ -6,13 +6,21 @@ async function move(page,from,to){
  for(const sq of [from,to]){
   const size=await board.evaluate(e=>({width:e.clientWidth,height:e.clientHeight}));
   const position={x:('abcdefgh'.indexOf(sq[0])+.5)*size.width/8,y:(8-Number(sq[1])+.5)*size.height/8};
-  if(test.info().project.name==='mobile-webkit')await board.tap({position});else await board.click({position,delay:30});
+  if(test.info().project.name==='mobile-webkit')await board.tap({position});else{
+   const rect=await board.boundingBox();if(!rect)throw Error('Board is not laid out');
+   const x=rect.x+position.x,y=rect.y+position.y;
+   // Move the cursor before pressing, so Chessground does not treat a stale mouse position as a drag.
+   await page.mouse.move(x,y);
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+   await page.mouse.down();await page.mouse.up();
+  }
+  if(sq===from)await expect(board.locator('square.selected')).toHaveCount(1);
  }
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
  for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review']){
-  await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2);
+  await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
 test('analysis legal moves and branching variation tree',async({page})=>{
@@ -33,7 +41,7 @@ test('local chess is saved and resumes after reload',async({page})=>{
  await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
 });
 test('offline app reload after service worker activation',async({page,context})=>{
- await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await context.setOffline(true);try{await page.goto(page.url(),{waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();}finally{await context.setOffline(false);}
+ await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);try{await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();}finally{await context.setOffline(false);}
 });
 test('shared accounts persist across personal analysis pages',async({page})=>{
  await go(page,'accounts');await page.getByLabel('Username or player name').fill('TestWhite');await page.getByRole('button',{name:'Add account'}).click();await expect(page.getByText('Account list saved on this device.')).toBeVisible();
