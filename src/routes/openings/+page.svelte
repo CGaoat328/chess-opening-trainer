@@ -5,7 +5,7 @@
  import Board from '$lib/board/Board.svelte';
  import {loadCatalogue} from '$lib/opening-catalogue/load';
  import {searchCatalogue,type Catalogue,type Opening} from '$lib/opening-catalogue/catalogue';
- let catalogue=$state<Catalogue|null>(null),query=$state(''),eco=$state('all'),page=$state(0),selected=$state<Opening|null>(null),error=$state(''),loading=$state(true);
+ let catalogue=$state.raw<Catalogue|null>(null),query=$state(''),eco=$state('all'),page=$state(0),selected=$state<Opening|null>(null),error=$state(''),loading=$state(true);
  let filtered=$derived(searchCatalogue(catalogue?.entries||[],query).filter(e=>eco==='all'||e.eco.startsWith(eco)));
  let fen=$derived.by(()=>{const c=new Chess();if(selected)c.loadPgn(selected.pgn);return c.fen();});
  let orientation=$state<'white'|'black'>('white');
@@ -23,7 +23,7 @@
  <div class="layout">
   <div class="panel">
    <div class="controls"><input bind:value={query} oninput={()=>page=0} placeholder="Scotch, Alapin, C45…" aria-label="Search openings"/><select bind:value={eco} onchange={()=>page=0} aria-label="ECO volume"><option value="all">All ECO codes</option>{#each ['A','B','C','D','E'] as v}<option value={v}>{v}</option>{/each}</select></div>
-   <div class="controls quick">{#each ['Scotch Game','Alapin','Caro-Kann','French Defense','Scandinavian','Queen’s Gambit Declined'] as name}<button onclick={()=>{query=name;eco='all';page=0;}}>{name}</button>{/each}</div>
+   <div class="controls quick">{#each ['Scotch Game','Alapin','Caro-Kann','French Defense','Scandinavian',"Queen's Gambit Declined"] as name}<button onclick={()=>{query=name;eco='all';page=0;}}>{name}</button>{/each}</div>
    <p>{filtered.length.toLocaleString()} of {catalogue.entries.length.toLocaleString()} opening records</p>
    <div class="list">{#each filtered.slice(page*40,(page+1)*40) as e (e.id)}
     <button class="entry" class:active={selected?.id===e.id} onclick={()=>choose(e)}><strong>{e.eco} · {e.name}</strong><span>{e.pgn}</span></button>
