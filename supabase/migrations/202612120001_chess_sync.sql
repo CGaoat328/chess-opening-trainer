@@ -69,9 +69,9 @@ revoke all on function chess_sync_private.apply_mutation(uuid,text,text,bigint,b
 grant execute on function chess_sync_private.apply_mutation(uuid,text,text,bigint,boolean,text) to authenticated;
 -- Public RPC is an invoker wrapper. Keep chess_sync_private outside exposed Data API schemas.
 create function public.chess_sync_apply(p_operation_id uuid,p_kind text,p_record_id text,p_base_revision bigint,p_deleted boolean,p_payload text)
-returns jsonb language sql security invoker set search_path='' as $
+returns jsonb language sql security invoker set search_path='' as $wrapper$
  select chess_sync_private.apply_mutation(p_operation_id,p_kind,p_record_id,p_base_revision,p_deleted,p_payload)
-$;
+$wrapper$;
 revoke all on function public.chess_sync_apply(uuid,text,text,bigint,boolean,text) from public,anon,authenticated;
 grant execute on function public.chess_sync_apply(uuid,text,text,bigint,boolean,text) to authenticated;
 commit;
