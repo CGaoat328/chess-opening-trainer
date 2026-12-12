@@ -3,16 +3,16 @@ const fixture='[Event "Browser smoke test"]\n[White "TestWhite"]\n[Black "TestBl
 async function go(page,path=''){await page.goto(path?'/chess-opening-trainer/'+path:'/chess-opening-trainer/');}
 async function move(page,from,to){
  const board=page.locator('cg-board').first();await expect(board).toBeVisible();await board.scrollIntoViewIfNeeded();const b=await board.boundingBox();if(!b)throw Error('Board has no layout box');
- for(const sq of [from,to]){const x=b.x+('abcdefgh'.indexOf(sq[0])+.5)*b.width/8,y=b.y+(8-Number(sq[1])+.5)*b.height/8;if(test.info().project.name==='mobile-webkit')await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);}
+ for(const sq of [from,to]){const x=b.x+('abcdefgh'.indexOf(sq[0])+.5)*b.width/8,y=b.y+(8-Number(sq[1])+.5)*b.height/8;if(test.info().project.name==='mobile-webkit')await page.touchscreen.tap(x,y);else {await page.mouse.click(x,y,{delay:70});await page.waitForTimeout(100);}}
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
  for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','train','review']){
-  await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBe(true);
+  await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>({overflow:document.documentElement.scrollWidth-window.innerWidth,wide:[...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>window.innerWidth+2&&getComputedStyle(e).position!=='absolute').slice(0,8).map(e=>e.tagName+'.'+e.className)})),{message:'Horizontal overflow on '+path}).toMatchObject({overflow:expect.toBeLessThanOrEqual(2)});
  }
 });
 test('analysis legal moves and branching variation tree',async({page})=>{
- await go(page,'analysis');await move(page,'e2','e4');await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Previous move',exact:true}).click();await move(page,'c7','c5');await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
+ await go(page,'analysis');await move(page,'e2','e4');await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Previous move',exact:true}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'c7','c5');await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
 });
 test('PGN import, duplicate protection and backup restore',async({page,context})=>{
  await go(page,'my-games');const file={name:'fixture.pgn',mimeType:'text/plain',buffer:Buffer.from(fixture)};
@@ -29,5 +29,5 @@ test('local chess is saved and resumes after reload',async({page})=>{
  await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
 });
 test('offline app reload after service worker activation',async({page,context})=>{
- await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await context.setOffline(true);try{await page.reload();await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();}finally{await context.setOffline(false);}
+ await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await context.setOffline(true);try{await page.goto(page.url(),{waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();}finally{await context.setOffline(false);}
 });
