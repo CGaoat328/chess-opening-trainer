@@ -25,27 +25,41 @@ export const MAX_ELO = 2800;
  * All commands go through a promise FIFO queue — exactly one `go` in flight.
  * Never bundled: the engine is served verbatim from static/stockfish/.
  */
-class Engine {
+export class Engine {
 	private worker: Worker | null = null;
 	private initPromise: Promise<void> | null = null;
 	private chain: Promise<unknown> = Promise.resolve();
 	private listeners = new Set<(line: string) => void>();
 	private playStrength: Strength = { full: true };
+	private failures = new Set<(error: Error) => void>();
+	constructor(private readonly createWorker: () => Worker = () => new Worker(`${base}/stockfish/${ENGINE_JS}`), private readonly deadlineMs = 30000) {}
+
+	private reset(error: Error): void {
+		const worker = this.worker;
+		this.worker = null;
+		this.initPromise = null;
+		worker?.terminate();
+		for (const fail of [...this.failures]) fail(error);
+		this.listeners.clear();
+	}
 
 	init(): Promise<void> {
 		if (this.initPromise) return this.initPromise;
-		this.initPromise = new Promise<void>((resolve, reject) => {
-			const worker = new Worker(`${base}/stockfish/${ENGINE_JS}`);
-			this.worker = worker;
-			worker.onmessage = (e: MessageEvent) => {
-				const line = String(e.data);
-				for (const listener of [...this.listeners]) listener(line);
-			};
-			worker.onerror = (e) => reject(new Error(`Stockfish worker error: ${e.message}`));
-			this.expect((line) => (line === 'uciok' ? true : undefined)).then(() => resolve());
-			worker.postMessage('uci');
-		});
-		return this.initPromise;
+		let worker: Worker;
+		try { worker = this.createWorker(); } catch (e) { return Promise.reject(e); }
+		this.worker = worker;
+		worker.onmessage = (e: MessageEvent) => {
+			if (this.worker !== worker) return;
+			for (const line of String(e.data).split(/\r?\n/)) {
+				for (const listener of [...this.listeners]) listener(line.trim());
+			}
+		};
+		worker.onerror = (e) => { if (this.worker === worker) this.reset(new Error('Stockfish worker error: '+e.message)); };
+		worker.onmessageerror = () => { if (this.worker === worker) this.reset(new Error('Stockfish message error')); };
+		const ready = this.expect(line => line === 'uciok' ? true : undefined).then(() => undefined);
+		this.initPromise = ready;
+		this.send('uci');
+		return ready;
 	}
 
 	/** Strength used for bot moves (bestMove). Evaluation always runs at full strength. */
@@ -64,13 +78,14 @@ class Engine {
 	/** Best move at the configured play strength. */
 	bestMove(fen: string, opts: { movetimeMs?: number } = {}): Promise<{ uci: string | null }> {
 		const movetime = opts.movetimeMs ?? 400;
+		const strength = { ...this.playStrength };
 		return this.enqueue(async () => {
 			await this.init();
-			this.applyStrength(this.playStrength);
+			this.applyStrength(strength);
 			this.setOption('MultiPV', '1');
 			await this.ready();
 			this.send(`position fen ${fen}`);
-			const best = this.expect(parseBestMove);
+			const best = this.expect(parseBestMove, Math.max(this.deadlineMs, movetime + 10000));
 			this.send(`go movetime ${movetime}`);
 			return best;
 		});
@@ -82,15 +97,18 @@ class Engine {
 	 * second-best move to spot only-moves); it costs search speed, so leave it
 	 * at 1 unless those lines are used.
 	 */
-	evaluate(fen: string, opts: { movetimeMs?: number; multiPv?: number } = {}): Promise<EvalResult> {
+	evaluate(fen: string, opts: { movetimeMs?: number; multiPv?: number; signal?: AbortSignal } = {}): Promise<EvalResult> {
 		const movetime = opts.movetimeMs ?? 400;
 		const multiPv = Math.max(1, opts.multiPv ?? 1);
 		const sideToMove = fen.split(' ')[1] as 'w' | 'b';
 		return this.enqueue(async () => {
+			opts.signal?.throwIfAborted();
 			await this.init();
+			opts.signal?.throwIfAborted();
 			this.applyStrength({ full: true });
 			this.setOption('MultiPV', String(multiPv));
 			await this.ready();
+			opts.signal?.throwIfAborted();
 			this.send(`position fen ${fen}`);
 			// Deepest line seen per multipv rank; the engine re-emits all ranks each
 			// iteration, so the last one for a rank is its final line.
@@ -101,13 +119,14 @@ class Engine {
 			};
 			this.listeners.add(infoListener);
 			try {
-				const best = this.expect(parseBestMove);
+				const best = this.expect(parseBestMove, Math.max(this.deadlineMs, movetime + 10000));
 				this.send(`go movetime ${movetime}`);
 				const { uci } = await best;
 				const lines = [...byRank.entries()]
 					.sort((a, b) => a[0] - b[0])
 					.map(([, l]) => ({ score: normalizeToWhite(l.score, sideToMove), pv: l.pv }));
 				const top = lines[0];
+				opts.signal?.throwIfAborted();
 				return { ...(top?.score ?? {}), bestUci: uci, pv: top?.pv ?? [], lines };
 			} finally {
 				this.listeners.delete(infoListener);
@@ -137,7 +156,8 @@ class Engine {
 	}
 
 	private send(cmd: string): void {
-		this.worker?.postMessage(cmd);
+		try { if (!this.worker) throw Error('Stockfish worker unavailable'); this.worker.postMessage(cmd); }
+		catch (e) { this.reset(e instanceof Error ? e : new Error(String(e))); }
 	}
 
 	private ready(): Promise<void> {
@@ -147,16 +167,18 @@ class Engine {
 	}
 
 	/** Resolve with the first non-nullish result of `match` over incoming lines. */
-	private expect<T>(match: (line: string) => T | null | undefined): Promise<T> {
-		return new Promise<T>((resolve) => {
+	private expect<T>(match: (line: string) => T | null | undefined, timeoutMs = this.deadlineMs): Promise<T> {
+		return new Promise<T>((resolve, reject) => {
+			const cleanup = () => { clearTimeout(timer); this.listeners.delete(listener); this.failures.delete(fail); };
+			const fail = (error: Error) => { cleanup(); reject(error); };
 			const listener = (line: string) => {
 				const result = match(line);
-				if (result !== null && result !== undefined) {
-					this.listeners.delete(listener);
-					resolve(result);
-				}
+				if (result !== null && result !== undefined) { cleanup(); resolve(result); }
 			};
+			const timer = setTimeout(() => this.reset(new Error('Stockfish response timed out; retry to restart the engine.')), timeoutMs);
 			this.listeners.add(listener);
+			this.failures.add(fail);
+			if (!this.worker) fail(new Error('Stockfish worker unavailable'));
 		});
 	}
 
