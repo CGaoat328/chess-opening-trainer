@@ -10,10 +10,10 @@ export function replyCoverage(index:Index,lines:Line[],color:Color){
  for(const l of lines){if(l.color!==color)continue;try{
   const parsed=parseLine(l.pgn);if(parsed.start!==DEFAULT_POSITION)continue;
   const positions=[parsed.start,...parsed.steps.map(m=>m.after)];
-  for(let i=0;i<positions.length;i++){
+  for(let i=0;i<Math.min(positions.length,40);i++){
    const fen=positions[i];if(fen.split(' ')[1]===mine)continue;
    const key=positionKey(fen),prior=points.get(key);
-   if(prior)prior.lines.add(l.name);else points.set(key,{fen,path:parsed.steps.slice(0,i).map(m=>m.uci),lines:new Set([l.name])});
+   if(prior){prior.lines.add(l.name);if(i<prior.path.length){prior.fen=fen;prior.path=parsed.steps.slice(0,i).map(m=>m.uci);}}else points.set(key,{fen,path:parsed.steps.slice(0,i).map(m=>m.uci),lines:new Set([l.name])});
   }
  }catch{/* Invalid lines do not contribute. */}}
  const replies:Reply[]=[];
