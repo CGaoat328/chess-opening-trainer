@@ -82,3 +82,5 @@ Persist the final game once in the host's existing local library with stable gam
 ### Implementation checkpoint
 
 The initial shared local command adapter lives in `src/lib/board/control-actions.ts`. It resolves moves and mode-specific action capabilities; each activity retains its authoritative handler. Distance controls are reused in puzzles, local chess and analysis. This is not a room protocol: network authorization, serial revisions, command IDs, and server/host validation still need separate implementation. No external service has been enabled.
+
+The first native gamepad integration uses browser standard button mappings and explicit activation in distance controls, with single rising-edge actions and disconnect/visibility/focus safeguards. This is local control, not a phone-to-TV transport. Custom mappings, physical-device checks and spatial board navigation remain planned.
