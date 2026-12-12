@@ -14,7 +14,10 @@ function simulatedServer(){
   const owner=req.headers()['authorization']?.replace('Bearer ','');if(!['user-a','user-b'].includes(owner))return respond({},401);
   if(url.pathname==='/auth/v1/user')return respond({id:owner});
   if(url.pathname==='/auth/v1/logout')return respond({});
-  if(url.pathname==='/rest/v1/chess_sync_records')return respond([...records.values()].filter(x=>x.owner_id===owner).sort((a,b)=>a.record_id.localeCompare(b.record_id)).slice(0,25));
+  if(url.pathname==='/rest/v1/chess_sync_records'){
+   const filter=url.searchParams.get('record_id'),target=filter?.startsWith('eq.')?JSON.parse(filter.slice(3)):null;
+   return respond([...records.values()].filter(x=>x.owner_id===owner&&(target===null||x.record_id===target)).sort((a,b)=>a.record_id.localeCompare(b.record_id)).slice(0,25));
+  }
   if(url.pathname==='/rest/v1/rpc/chess_sync_apply'){
    const key=owner+'|'+body.p_record_id,op=owner+'|'+body.p_operation_id,old=records.get(key),revision=old?.revision??0;
    if(receipts.has(op))return respond(receipts.get(op));
@@ -59,4 +62,25 @@ test('two independent devices retry, detect conflict, choose cloud and retain lo
  await q.getByRole('button',{name:'Sign out',exact:true}).click();await signIn(q,'other@example.com');await sync(q);await expect(q.getByText('Downloaded cloud copies (0)')).toBeVisible();await expect(q.getByText('Pending changes (0)')).toBeVisible();
  expect([...server.records.values()][0]).toMatchObject({revision:2,deleted:true});
  }finally{await a.close();await b.close();}
+});
+
+
+test('read-only inspection reconciles a lost receipt only after an explicit cloud choice',async({browser})=>{
+ const server=simulatedServer(),ctx=await browser.newContext({serviceWorkers:'block'});try{
+  await server.route(ctx);const p=await ctx.newPage();p.on('dialog',d=>d.accept());
+  await p.goto(prefix+'repertoire');await p.getByLabel('Name',{exact:true}).fill('Synthetic review');await p.getByLabel('PGN',{exact:true}).fill('1. e4 c5 *');await p.getByRole('button',{name:'Save line',exact:true}).click();
+  await expect(p.getByText('Repertoire line saved.',{exact:true})).toBeVisible();
+  await signIn(p);await p.getByLabel('Local line to queue').selectOption({label:'Synthetic review'});await p.getByRole('button',{name:'Queue selected line'}).click();await expect(p.getByText('Pending changes (1)')).toBeVisible();
+  server.loseNext();await sync(p);await expect(p.getByText(/Sync interrupted/)).toBeVisible();
+  expect([...server.records.values()][0].revision).toBe(1);
+  await p.getByRole('button',{name:'Inspect current cloud version'}).click();
+  await expect(p.getByText(/Cloud content matches the queued value/)).toBeVisible();
+  await expect(p.getByText('Pending changes (1)')).toBeVisible();
+  expect([...server.records.values()][0].revision).toBe(1);
+  await p.getByRole('button',{name:'Keep cloud version'}).click();
+  await expect(p.getByText('Pending changes (0)')).toBeVisible();
+  await expect(p.getByText('Downloaded cloud copies (1)')).toBeVisible();
+  expect([...server.records.values()][0].revision).toBe(1);
+  expect(await p.evaluate(()=>JSON.parse(localStorage.getItem('personal-chess-repertoire-v1')).length)).toBe(1);
+ }finally{await ctx.close();}
 });
