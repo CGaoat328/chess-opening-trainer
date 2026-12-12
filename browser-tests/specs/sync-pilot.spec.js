@@ -10,6 +10,7 @@ function simulatedServer(){
   if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
   const body=req.method()==='POST'?req.postDataJSON():null;
   if(url.pathname==='/auth/v1/otp')return respond({});
+  if(url.pathname==='/auth/v1/token'&&url.searchParams.get('grant_type')==='password'){if(body.password!=='synthetic-password')return respond({},400);const id=body.email.startsWith('other')?'user-b':'user-a';return respond({access_token:id,expires_in:3600,user:{id}});}
   if(url.pathname==='/auth/v1/verify'){const id=body.email.startsWith('other')?'user-b':'user-a';return respond({access_token:id,expires_in:3600,user:{id}});}
   const owner=req.headers()['authorization']?.replace('Bearer ','');if(!['user-a','user-b'].includes(owner))return respond({},401);
   if(url.pathname==='/auth/v1/user')return respond({id:owner});
@@ -28,7 +29,7 @@ function simulatedServer(){
  return {route,records,loseNext(){lose=true;}};
 }
 async function signIn(page,email='test@example.com'){
- await page.goto(prefix+'settings');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByRole('button',{name:'Request sign-in code'}).click();await page.getByLabel('Verification code').fill('123456');await page.getByRole('button',{name:'Verify code'}).click();await expect(page.getByRole('heading',{name:'Repertoire sync pilot'})).toBeVisible();
+ await page.goto(prefix+'settings');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill('synthetic-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.getByRole('heading',{name:'Repertoire sync pilot'})).toBeVisible();
 }
 async function sync(page){await page.getByRole('button',{name:'Sync queued lines and download',exact:true}).click();}
 test('two independent devices retry, detect conflict, choose cloud and retain local library',async({browser})=>{
