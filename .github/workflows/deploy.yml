@@ -31,8 +31,10 @@ jobs:
       - name: Test
         run: npm test
 
-      # Served at the domain root (openchesstrainer.com) — no BASE_PATH.
+      # Fork is served as a GitHub Pages project site, not the upstream domain.
       - name: Build
+        env:
+          BASE_PATH: /chess-opening-trainer
         run: npm run build
 
       - name: Setup Pages
