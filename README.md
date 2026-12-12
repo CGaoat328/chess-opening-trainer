@@ -40,18 +40,20 @@ included — and you counter). Every move you make gets instant feedback.
   Web Worker; opening data is plain JSON. Works offline once loaded, deploys
   on any static host (no COOP/COEP headers needed).
 
-### Additional local-first features in the integrated release candidate
+### Local-first features
 
-- Full available public Chess.com and Lichess game history, incremental imports, PGN files, saved public identities, deduplication, replay and PGN/PDN export.
+- Full available public Chess.com and Lichess game history, incremental imports, PGN files, [English checkers PDN imports](docs/personal-trainer.md), saved public identities, deduplication, replay and PGN/PDN export.
 - Local chess and checkers, including computer opponents, recording and saved games.
-- Analysis board with move tree, Stockfish, FEN/PGN, named theory, repertoire preparation, personal opening explorer and saved workspaces.
-- Bulk engine reports, mistake-derived single-move exercises, spaced repetition, opening recall tracking, personalized curriculum, rating and opening statistics, training goals and study sessions.
+- Analysis board with move tree, Stockfish, FEN/PGN, named theory, repertoire preparation, personal opening explorer and saved workspaces with position drawings and separate recovery drafts.
+- Bulk engine reports, mistake-derived exercises with optional continuations and alternative checks, spaced repetition, opening recall tracking, personalized curriculum, rating and opening statistics, training goals and study sessions.
 - Board appearance and input settings, regular and passphrase-encrypted backups.
 - Offline app caching after an initial online load. Physical iPhone Home Screen and airplane-mode testing remain outstanding.
 
 The ordinary production build keeps experimental cloud authentication and repertoire sync disabled. The isolated development pilot is not a live account service or full automatic synchronization. See [release checklist](docs/release-stabilization.md), [workspace documentation](docs/analysis-workspaces.md) and [sync design](docs/automatic-sync-design.md). Browser storage is device-local and can be cleared; keep private backups. No personal records belong in this repository.
 
 ## Development
+
+See the [development roadmap](docs/roadmap.md) for the current baseline, review scope and open release gates.
 
 ```sh
 npm ci             # also copies the engine into static/stockfish/

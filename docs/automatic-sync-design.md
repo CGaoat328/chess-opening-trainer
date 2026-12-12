@@ -8,7 +8,7 @@ The existing encrypted backup is the portable baseline. Automatic sync must not 
 - Repertoire notes and lines may conflict across devices. Preserve both versions until the user resolves them. Training reviews need event IDs so repeated sync does not inflate attempts; the existing aggregate-only scheduler cannot be safely merged by adding counts.
 - Engine reports are immutable by game signature, engine version and search budget; prefer a valid higher-quality report for exercise generation. Large reports should sync in bounded batches. Derived opening caches stay device-local.
 - Account identities and board preferences need separate user/device scope. Secrets and API tokens never go into backups or remote records.
-## Required before implementation
+## Original prerequisites (see phases 56–67 for progress)
 Select storage and authentication provider, confirm access controls and data retention, create a private schema, and test two-device conflict handling, interrupted uploads, sign-out, offline writes, quota exhaustion and migration from backup. Use a development environment with synthetic games first. No cloud database or authentication service has been provisioned.
 
 ## Phase 51 implementation boundary
@@ -16,7 +16,7 @@ The provider-independent protocol in src/lib/sync/protocol.ts plans uploads agai
 
 Phase 50 adds optional trainingLog to version 1 portable backups, preserving compatibility with old files. Older app versions may ignore the new field. Restoring to an empty device imports goals and sessions; restoring to an existing device keeps local goals and conflicting IDs, adding only missing sessions. Manual backups do not contain deletion tombstones, so an older backup may restore a deleted session. Use encrypted backup transfers until authenticated sync is implemented.
 
-Next: select a provider with private per-user access, implement persistent outbox and transactional server revisions in a development environment, add explicit conflict UI and test two-device retries/deletions. No cloud provider was provisioned.
+At phase 51 the next steps were to select a provider with private per-user access, implement persistent outbox and transactional server revisions in a development environment, add explicit conflict UI and test two-device retries/deletions. No cloud provider was provisioned.
 
 ## Phases 56–57: backend and outbox foundation
 Proposed provider: hosted Supabase Postgres + Auth, separate from GitHub Pages. No hosted project, account, credentials, subscription or database has been provisioned. Migration supabase/migrations/202612120001_chess_sync.sql creates owner-scoped records, read-only RLS and operation receipts. The authenticated security-definer RPC derives the owner from auth.uid(), uses a fixed search path, serializes writes per owner and validates revision and payload bounds; clients cannot write tables directly. Tombstones are retained. Retry receipts preserve the original acknowledgement, even if a later mutation changes the record. Receipt storage is unbounded in this prototype and duplicates payloads; review quota/retention before production. Run supabase/tests/sync_isolation.sql against an isolated disposable development database; it has not yet been executed. Review grants, RLS, concurrent writes and actual auth tokens before deployment.

@@ -55,3 +55,13 @@ The audit-proposed SvelteKit 3.5.2 and adapter-static 4.0.1 are tested by a sepa
 ## Phases 70–72 — published local-first beta
 Pages configuration was saved by repository owner. Retry 48945940128 succeeded. PR #13 was merged as bd5fa388260635f3505f03506e5679a6f22cd3bc, including PR #12. Integrated deploy 48958972709 succeeded and reported https://cgaoat328.github.io/chess-opening-trainer/ . The beta is intended for real-device acceptance, not final certification. The old main cc168136958078ec266572b22332b6484d9c855f is the rollback reference; preserve private backups before testing upgrades. Do not clear site data to update. Cloud remains disabled; framework advisories remain open.
 A separate Published beta smoke workflow tests the hosted address on Chromium and WebKit using fresh synthetic browser contexts, checks homepage/build identity, dashboard, analysis, settings and offline cache readiness. It neither uploads personal data nor deploys the candidate. Physical iPhone Home Screen, airplane mode, real history import, and upgrade/backup recovery remain manual gates. A successful deploy is not by itself confirmation of user-visible functionality.
+
+## Second beta and local review of phases 84–85
+
+Commit `2bd7da2` merged the second beta through phase 83. See the [roadmap](roadmap.md) for the implementation inventory and outstanding decisions.
+
+Local Linux validation on 12 December 2026 used Node 24.22.3 and Playwright 1.56.1. The default unit run passed 419 tests. The separate opt-in benchmark passed at 1,000, 5,000 and 10,000 synthetic games. Svelte and TypeScript reported zero errors and warnings. The production build succeeded at `/chess-opening-trainer`.
+
+The core browser run passed 55 cases with three intentional WebKit skips. Both browsers passed the disconnected-origin test. After the result and identity changes, the affected account, filter and PDN cases passed again on Chromium and mobile WebKit. Both also passed the extended checkers transfer and backup test. The isolated simulated Supabase pilot passed on both browsers. No hosted release, real device, live account or database verification was performed.
+
+The runtime npm audit found zero vulnerabilities. The full audit reported one high finding in SvelteKit and two low findings in adapter-static and cookie. Keep the dependency review open. No dependency or deployment changes are included.
