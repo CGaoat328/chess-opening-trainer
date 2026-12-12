@@ -1,11 +1,13 @@
-import {keyOf,type Mutation,type Snapshot,type Value} from './protocol';
+import {keyOf,sameValue,type Mutation,type Snapshot} from './protocol';
 export type ApplyResult={status:'applied';snapshot:Snapshot}|{status:'conflict';snapshot:Snapshot|null};
 export type Transport={scope:string;apply(mutation:Mutation):Promise<ApplyResult>};
-export type Pending={scope:string;key:string;mutation:Mutation;queuedAt:number};
+export type Pending={scope:string;key:string;mutation:Mutation;queuedAt:number;conflict?:{remote:Snapshot|null}};
+export type Acknowledged={scope:string;key:string;snapshot:Snapshot};
 export interface Outbox{
  enqueue(scope:string,mutation:Mutation):Promise<void>;
  list(scope:string):Promise<Pending[]>;
- acknowledge(scope:string,mutation:Mutation):Promise<void>;
+ acknowledge(scope:string,mutation:Mutation,snapshot:Snapshot):Promise<void>;
+ recordConflict?(scope:string,mutation:Mutation,remote:Snapshot|null):Promise<void>;
 }
 function validate(scope:string,m:Mutation){
  if(!scope||scope.length>512)throw Error('Invalid sync scope');
@@ -15,17 +17,17 @@ function validate(scope:string,m:Mutation){
  return keyOf(m);
 }
 function open():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{
- const req=indexedDB.open('oct-sync-outbox',1);
- req.onupgradeneeded=()=>{const s=req.result.createObjectStore('pending',{keyPath:['scope','key']});s.createIndex('scope','scope');};
+ const req=indexedDB.open('oct-sync-outbox',2);
+ req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('pending')){const s=db.createObjectStore('pending',{keyPath:['scope','key']});s.createIndex('scope','scope');}if(!db.objectStoreNames.contains('acknowledged'))db.createObjectStore('acknowledged',{keyPath:['scope','key']});};
  req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Sync database upgrade blocked'));
  req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db);};
 });}
-async function tx<T>(mode:IDBTransactionMode,work:(s:IDBObjectStore,set:(v:T)=>void)=>void):Promise<T>{
+async function tx<T>(mode:IDBTransactionMode,work:(s:IDBObjectStore,set:(v:T)=>void,a:IDBObjectStore)=>void):Promise<T>{
  const db=await open();
  try{return await new Promise<T>((resolve,reject)=>{
-  const t=db.transaction('pending',mode);let value:T;
+  const t=db.transaction(['pending','acknowledged'],mode);let value:T;
   t.oncomplete=()=>resolve(value);t.onabort=()=>reject(t.error||Error('Outbox transaction aborted'));t.onerror=()=>reject(t.error);
-  try{work(t.objectStore('pending'),v=>value=v);}catch(e){t.abort();reject(e);}
+  try{work(t.objectStore('pending'),v=>value=v,t.objectStore('acknowledged'));}catch(e){t.abort();reject(e);}
  });}finally{db.close();}
 }
 export const indexedOutbox:Outbox={
@@ -35,23 +37,35 @@ export const indexedOutbox:Outbox={
   await tx<void>('readwrite',(s,set)=>{s.add({scope,key,mutation,queuedAt:Date.now()});set(undefined);});
  },
  async list(scope){return tx<Pending[]>('readonly',(s,set)=>{const q=s.index('scope').getAll(scope);q.onsuccess=()=>set((q.result as Pending[]).sort((a,b)=>a.queuedAt-b.queuedAt||a.key.localeCompare(b.key)));});},
- async acknowledge(scope,m){const key=validate(scope,m);await tx<void>('readwrite',(s,set)=>{const q=s.get([scope,key]);q.onsuccess=()=>{if((q.result as Pending|undefined)?.mutation.operationId===m.operationId)s.delete([scope,key]);set(undefined);};});}
+ async acknowledge(scope,m,snapshot){const key=validate(scope,m);if(keyOf(snapshot)!==key||snapshot.revision!==m.baseRevision+1||!sameValue(m.value,snapshot.value))throw Error('Invalid acknowledgement');await tx<void>('readwrite',(s,set,a)=>{const q=s.get([scope,key]);q.onsuccess=()=>{if((q.result as Pending|undefined)?.mutation.operationId===m.operationId){a.put({scope,key,snapshot});s.delete([scope,key]);}set(undefined);};});},
+ async recordConflict(scope,m,remote){const key=validate(scope,m);if(remote&&(keyOf(remote)!==key||!Number.isSafeInteger(remote.revision)||remote.revision<1))throw Error('Invalid conflict snapshot');await tx<void>('readwrite',(s,set)=>{const q=s.get([scope,key]);q.onsuccess=()=>{const row=q.result as Pending|undefined;if(row?.mutation.operationId===m.operationId)s.put({...row,conflict:{remote}});set(undefined);};});}
 };
+export async function acknowledged(scope:string,m:Mutation):Promise<Snapshot|undefined>{
+ const key=validate(scope,m);return tx<Snapshot|undefined>('readonly',(_s,set,a)=>{const q=a.get([scope,key]);q.onsuccess=()=>set((q.result as Acknowledged|undefined)?.snapshot);});
+}
+// Resolve only the exact persisted conflict. Remote selection returns a snapshot
+// to the caller; it does NOT modify the chess library. The future adapter must
+// durably apply it before clearing the pending local mutation.
+export async function rebaseLocal(scope:string,m:Mutation,remote:Snapshot,newOperationId:string){
+ const key=validate(scope,m),next={...m,baseRevision:remote.revision,operationId:newOperationId};
+ validate(scope,next);
+ if(keyOf(remote)!==key||remote.revision<=m.baseRevision||newOperationId===m.operationId)throw Error('Invalid conflict resolution');
+ return tx<Mutation|undefined>('readwrite',(s,set)=>{const q=s.get([scope,key]);q.onsuccess=()=>{const row=q.result as Pending|undefined;const saved=row?.conflict?.remote;if(row?.mutation.operationId!==m.operationId||!saved||saved.revision!==remote.revision||!sameValue(saved.value,remote.value)){set(undefined);return;}s.put({scope,key,mutation:next,queuedAt:Date.now()});set(next);};});
+}
 export type DrainResult={applied:number;conflicts:{pending:Pending;remote:Snapshot|null}[];error:string|null};
 export async function drain(outbox:Outbox,transport:Transport,limit=20):Promise<DrainResult>{
  if(!Number.isInteger(limit)||limit<1||limit>100)throw Error('Invalid batch size');
  const result:DrainResult={applied:0,conflicts:[],error:null};
- for(const pending of (await outbox.list(transport.scope)).slice(0,limit)){
+ for(const pending of (await outbox.list(transport.scope)).filter(row=>!row.conflict).slice(0,limit)){
   if(pending.scope!==transport.scope)throw Error('Outbox scope mismatch');
   try{
    const m=pending.mutation;validate(pending.scope,m);
    const reply=await transport.apply(m);
    if(reply.snapshot&&keyOf(reply.snapshot)!==keyOf(m))throw Error('Wrong remote record');
-   if(reply.status==='conflict'){result.conflicts.push({pending,remote:reply.snapshot});continue;}
+   if(reply.status==='conflict'){await outbox.recordConflict?.(transport.scope,m,reply.snapshot);result.conflicts.push({pending,remote:reply.snapshot});continue;}
    if(reply.snapshot.revision!==m.baseRevision+1)throw Error('Unexpected acknowledgement revision');
-   const same=(a:Value,b:Value)=>a.deleted===true?b.deleted===true:b.deleted===false&&a.payload===b.payload;
-   if(!same(m.value,reply.snapshot.value))throw Error('Acknowledgement content mismatch');
-   await outbox.acknowledge(transport.scope,m);result.applied++;
+   if(!sameValue(m.value,reply.snapshot.value))throw Error('Acknowledgement content mismatch');
+   await outbox.acknowledge(transport.scope,m,reply.snapshot);result.applied++;
   }catch(e){result.error=String(e);break;}
  }
  return result;
