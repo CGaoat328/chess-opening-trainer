@@ -1,4 +1,4 @@
-# Automatic sync design — not implemented
+# Automatic sync design — development foundation
 The existing encrypted backup is the portable baseline. Automatic sync must not use GitHub as personal data storage or require Chess.com/Lichess credentials.
 ## Proposed architecture
 - Browser IndexedDB remains the local working database and continues to work offline.
@@ -17,3 +17,12 @@ The provider-independent protocol in src/lib/sync/protocol.ts plans uploads agai
 Phase 50 adds optional trainingLog to version 1 portable backups, preserving compatibility with old files. Older app versions may ignore the new field. Restoring to an empty device imports goals and sessions; restoring to an existing device keeps local goals and conflicting IDs, adding only missing sessions. Manual backups do not contain deletion tombstones, so an older backup may restore a deleted session. Use encrypted backup transfers until authenticated sync is implemented.
 
 Next: select a provider with private per-user access, implement persistent outbox and transactional server revisions in a development environment, add explicit conflict UI and test two-device retries/deletions. No cloud provider was provisioned.
+
+## Phases 56–57: backend and outbox foundation
+Proposed provider: hosted Supabase Postgres + Auth, separate from GitHub Pages. No hosted project, account, credentials, subscription or database has been provisioned. Migration supabase/migrations/202612120001_chess_sync.sql creates owner-scoped records, read-only RLS and operation receipts. The authenticated security-definer RPC derives the owner from auth.uid(), uses a fixed search path, serializes writes per owner and validates revision and payload bounds; clients cannot write tables directly. Tombstones are retained. Retry receipts preserve the original acknowledgement, even if a later mutation changes the record. Receipt storage is unbounded in this prototype and duplicates payloads; review quota/retention before production. Run supabase/tests/sync_isolation.sql against an isolated disposable development database; it has not yet been executed. Review grants, RLS, concurrent writes and actual auth tokens before deployment.
+
+src/lib/sync/supabase.ts verifies the user via Auth, accepts only a hosted HTTPS Supabase URL and a publishable key, and submits authenticated RPC writes; no credentials are persisted by this module. The caller must obtain/refresh a user session, handle sign-out, and restrict the configured project. No sign-in screen or auth session provider is installed. User data is not end-to-end encrypted by this prototype; TLS and owner access controls are not equivalent to E2EE.
+
+src/lib/sync/outbox.ts persists pending operations in a separate IndexedDB database, scoped to project origin and user ID. It allows one outstanding mutation per record and retains the original UUID on retry. Drain is bounded, preserves conflicts and rejects mismatched acknowledgements. It is not connected to existing app mutations or any automatic scheduler. Before enabling live sync, atomically persist acknowledged revisions alongside queue removal, coordinate competing tabs, implement pull/pagination and deletion handling, local-record adapters, conflict resolution, authenticated sign-out and explicit opt-in. A full snapshot export/import remains the only user-facing transfer. Do not use the prototype with real data yet.
+
+References: https://supabase.com/docs/guides/database/postgres/row-level-security and https://supabase.com/docs/guides/database/functions and https://supabase.com/docs/guides/getting-started/api-keys .
