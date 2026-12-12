@@ -32,6 +32,13 @@ test('public archive and stream fixtures deduplicate against local PGNs in Index
   await expect(page.locator('.game').first()).toContainText(source);
  }
  await page.getByRole('combobox',{name:'Saved identity',exact:true}).selectOption('');
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export all PGNs'}).click();
+ const {readFile}=await import('node:fs/promises');
+ const exported=await readFile(await (await pending).path(),'utf8');
+ expect(exported.match(/5\. O-O Be7 1-0/g)).toHaveLength(1000);
+ expect(exported).toContain(chess[0].pgn);
+ expect(exported).toContain(lichess[499].pgn);
  const games=[...chess,...lichess,...Array.from({length:count},(_,i)=>({pgn:pgn('?',i)}))];
  const file={name:'archive.pgn',mimeType:'text/plain',buffer:Buffer.from(games.map(g=>g.pgn).join('\n\n'))};
  await page.locator('input[type=file]').setInputFiles(file);

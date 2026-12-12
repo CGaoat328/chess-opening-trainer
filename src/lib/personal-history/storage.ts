@@ -18,7 +18,7 @@ export async function readLibraryIndex():Promise<Game[]>{
   return await new Promise<Game[]>((resolve,reject)=>{
    const tx=db.transaction('games'),store=tx.objectStore('games'),rows:Game[]=[];
    tx.onabort=()=>reject(tx.error??Error('Library scan interrupted'));
-   tx.oncomplete=()=>resolve(rows);
+   tx.oncomplete=()=>resolve(rows.sort((a,b)=>b.date.replaceAll('.','-').localeCompare(a.date.replaceAll('.','-'))||b.importedAt-a.importedAt));
    function next(after?:string){
     const request=store.getAll(after===undefined?undefined:IDBKeyRange.lowerBound(after,true),256);
     request.onsuccess=()=>{
