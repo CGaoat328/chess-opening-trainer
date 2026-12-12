@@ -7,3 +7,5 @@ export const KEY='personal-board-preferences-v1';
 export function loadPreferences(){try{preferences.set(normalize(JSON.parse(localStorage.getItem(KEY)||'null')));}catch{preferences.set(defaults);}}
 export function savePreferences(value:Preferences){const p=normalize(value);localStorage.setItem(KEY,JSON.stringify(p));preferences.set(p);}
 export function boardOptions(p:Preferences){return {coordinates:p.coordinates,animation:{enabled:p.animation,duration:p.duration},draggable:{enabled:p.input!=='click',showGhost:true},selectable:{enabled:p.input!=='drag'}};}
+
+export function validPreferences(raw:unknown):raw is Preferences{if(!raw||typeof raw!=='object'||Array.isArray(raw))return false;const p=raw as Record<string,unknown>;return ['green','brown','blue','gray'].includes(String(p.theme))&&['both','click','drag'].includes(String(p.input))&&typeof p.duration==='number'&&Number.isFinite(p.duration)&&p.duration>=0&&p.duration<=500&&['coordinates','legalMoves','animation','drawing'].every(k=>typeof p[k]==='boolean');}
