@@ -17,6 +17,8 @@
  import {saveGames,readGames} from '$lib/personal-history/storage';
  import {createTree,addMove,selectNode,pathTo,playedMoves,fromPgn,pvSan,type Tree} from '$lib/analysis/tree';
  import VariationNode from '$lib/analysis/VariationNode.svelte';
+ import {listLines,saveLine} from '$lib/repertoire/storage';
+ import {recommendations,type Line,type Color} from '$lib/repertoire/model';
  import {loadCatalogue} from '$lib/opening-catalogue/load';
  import {identify,positionKey,type Catalogue} from '$lib/opening-catalogue/catalogue';
 
@@ -34,8 +36,12 @@
  let named=$derived(catalogue?identify(catalogue,path.map(n=>n.fen)):[]);
  let continuations=$derived(catalogue?.continuations.get(positionKey(fen))||[]);
  function prepareOpenings(id:string|null=null){catalogueError='';loadCatalogue().then(c=>{catalogue=c;if(id){const e=c.entries.find(e=>e.id===id);if(!e){notice='Opening not found.';return;}const t=fromPgn(e.pgn);tree=selectNode(t,t.nodes.length-1);notice=e.name+' loaded. Use the move tree to follow the opening from the start.';}}).catch(e=>catalogueError=String(e));}
+ let repertoire=$state<Line[]>([]),repColor=$state<Color>('white'),repName=$state(''),repNotes=$state('');
+ let prepared=$derived(recommendations(repertoire,repColor,fen));
+ function refreshRepertoire(){try{repertoire=listLines();}catch(e){notice=String(e);}}
+ function saveRepertoire(){try{const name=repName.trim()||named[0]?.name||'My opening line';const now=Date.now();saveLine({id:crypto.randomUUID(),name,color:repColor,pgn:pgn(),notes:repNotes.trim(),createdAt:now,updatedAt:now});refreshRepertoire();repName='';repNotes='';notice='Saved to your '+repColor+' repertoire.';}catch(e){notice=String(e);}}
  let generation=0;
- onMount(()=>{loaded=true;const params=new URLSearchParams(location.search);const id=params.get('game');prepareOpenings(id?null:params.get('opening'));if(id){readGames().then(games=>{const g=games.find(g=>g.id===id&&g.variant!=='checkers');if(!g){notice='Saved chess game not found on this device.';return;}tree=fromPgn(g.pgn);notice='Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
+ onMount(()=>{loaded=true;refreshRepertoire();const params=new URLSearchParams(location.search);const id=params.get('game');prepareOpenings(id?null:params.get('opening'));if(id){readGames().then(games=>{const g=games.find(g=>g.id===id&&g.variant!=='checkers');if(!g){notice='Saved chess game not found on this device.';return;}tree=fromPgn(g.pgn);notice='Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
  $effect(()=>{
   const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
   result=null;evalError='';pending=false;
@@ -98,6 +104,11 @@
     {#if named.length}<strong>{named[0].eco} · {named[0].name}</strong>{#if named.length>1}<details><summary>Other names at this position ({named.length-1})</summary>{#each named.slice(1) as e}<p>{e.eco} · {e.name}</p>{/each}</details>{/if}<p class="muted">Most recent named position on this move path.</p>{:else}<p class="muted">No named opening reached yet.</p>{/if}
     {#if continuations.length}<p class="muted">Named theory continuations (number of catalogue lines, not game frequency)</p><div class="controls">{#each continuations as m}<button disabled={!!promotion} onclick={()=>playUci(m.uci)}>{m.san} · {m.openings}</button>{/each}</div>{:else}<p class="muted">No further named catalogue moves at this position.</p>{/if}
     {/if}</div>
+   <div class="panel"><div class="heading"><h2>My repertoire</h2><a href={base+'/repertoire'}>Manage lines</a></div>
+    <div class="controls"><label>My side <select bind:value={repColor}><option value="white">White</option><option value="black">Black</option></select></label></div>
+    {#if prepared.length}<p class="muted">Your prepared moves at this position</p>{#each prepared as move}<div class="pv"><button disabled={!!promotion} onclick={()=>playUci(move.uci)}>{move.san}</button><span>{move.lines.join(', ')}</span></div>{/each}{:else}<p class="muted">No prepared move for this side at the current position.</p>{/if}
+    <div class="controls"><input bind:value={repName} placeholder="Line name (optional)" aria-label="Repertoire line name"/></div><textarea bind:value={repNotes} placeholder="Notes or plans (optional)" rows="2" aria-label="Repertoire notes"></textarea><button onclick={saveRepertoire} disabled={path.length<2}>Save current line to repertoire</button>
+   </div>
    <div class="panel"><h2>Move tree</h2><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div><div class="controls"><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={download} disabled={path.length<2}>Download line</button><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div>
    <div class="panel"><h2>Load PGN or FEN</h2><textarea bind:value={input} placeholder="Paste a game or position…" rows="4" aria-label="PGN or FEN"></textarea><div class="controls"><button onclick={load}>Load position / game</button><a href={base+'/my-games'}>My games</a></div><p aria-live="polite">{notice}</p></div>
   </section>
