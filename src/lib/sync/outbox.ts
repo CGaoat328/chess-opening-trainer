@@ -70,3 +70,46 @@ export async function drain(outbox:Outbox,transport:Transport,limit=20):Promise<
  }
  return result;
 }
+
+export async function listAcknowledged(scope:string):Promise<Snapshot[]>{
+ if(!scope||scope.length>512)throw Error('Invalid sync scope');
+ return tx<Snapshot[]>('readonly',(_s,set,a)=>{const q=a.getAll(IDBKeyRange.bound([scope,''],[scope,'\uffff']));q.onsuccess=()=>set((q.result as Acknowledged[]).map(r=>r.snapshot));});
+}
+// Queue against the last acknowledged revision, atomically with pending check.
+export async function stage(scope:string,m:Mutation){
+ const key=validate(scope,m);
+ return tx<boolean>('readwrite',(s,set,a)=>{const q=a.get([scope,key]);q.onsuccess=()=>{
+  const old=(q.result as Acknowledged|undefined)?.snapshot;
+  if((old?.revision??0)!==m.baseRevision){s.transaction.abort();return;}
+  const pending=s.get([scope,key]);pending.onsuccess=()=>{
+   if(pending.result){s.transaction.abort();return;}
+   if(old&&sameValue(old.value,m.value)){set(false);return;}
+   s.add({scope,key,mutation:m,queuedAt:Date.now()});set(true);
+  };
+ };});
+}
+// Pulls populate only the isolated acknowledgement/projection store. Pending
+// mutations are never overwritten, and delayed snapshots cannot regress it.
+export async function ingest(scope:string,rows:Snapshot[]){
+ if(!scope||scope.length>512)throw Error('Invalid sync scope');
+ for(const row of rows){keyOf(row);if(!Number.isSafeInteger(row.revision)||row.revision<1||!row.value||(row.value.deleted!==true&&(row.value.deleted!==false||typeof row.value.payload!=='string')))throw Error('Invalid remote snapshot');}
+ return tx<number>('readwrite',(s,set,a)=>{let count=0;set(count);for(const snapshot of rows){const key=keyOf(snapshot),q=s.get([scope,key]);q.onsuccess=()=>{
+  if(q.result)return;const old=a.get([scope,key]);old.onsuccess=()=>{
+   const prior=(old.result as Acknowledged|undefined)?.snapshot;
+   if(prior&&prior.revision===snapshot.revision&&!sameValue(prior.value,snapshot.value)){s.transaction.abort();return;}
+   if(prior&&prior.revision>=snapshot.revision)return;
+   a.put({scope,key,snapshot});set(++count);
+  };
+ };}});
+}
+// Remote-wins only changes the scoped projection, not the unscoped repertoire.
+// Both selection and queue removal are committed atomically.
+export async function chooseRemote(scope:string,m:Mutation,remote:Snapshot){
+ const key=validate(scope,m);
+ if(keyOf(remote)!==key||!Number.isSafeInteger(remote.revision)||remote.revision<=m.baseRevision)throw Error('Invalid remote resolution');
+ return tx<boolean>('readwrite',(s,set,a)=>{const q=s.get([scope,key]);q.onsuccess=()=>{
+  const row=q.result as Pending|undefined,prior=row?.conflict?.remote;
+  if(row?.mutation.operationId!==m.operationId||!prior||prior.revision!==remote.revision||!sameValue(prior.value,remote.value)){set(false);return;}
+  a.put({scope,key,snapshot:remote});s.delete([scope,key]);set(true);
+ };});
+}
