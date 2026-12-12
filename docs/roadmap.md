@@ -25,7 +25,8 @@ Historical CI run IDs in the feature notes describe earlier commits. Check the c
 
 - **86 — Dependency review.** Patched framework versions and static build migration. Both dependency audits are clean. See [migration notes](release-stabilization.md).
 - **87 — Handover.** Added contributor instructions and architecture decisions. This file is the active roadmap. Earlier numbered notes remain historical evidence.
-- **88–90 — Next.** Measure realistic imports, improve restart behavior and verify mobile offline operation.
+- **88 — Import scale.** Added [repeatable synthetic imports](library-benchmark.md) and browser storage checks.
+- **89–90 — Next.** Improve restart behavior and verify mobile offline operation.
 
 ## Priorities after review
 

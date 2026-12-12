@@ -22,3 +22,19 @@ Run 48955515584 on a5961260389f9d1ad26988614e1065aa415b6b71, Linux GitHub-hosted
 https://github.com/CGaoat328/chess-opening-trainer/actions/runs/48955515584
 
 These synthetic PGNs have source pgn, so statistics measure ownership and result aggregation, not the online-platform rating-series path. All four openings repeat and produce only 23 distinct indexed positions; the warm/cold timing comparison isolates parsing and does not quantify end-to-end user speedup. No engine evaluations, browser storage operations, or network requests were benchmarked.
+
+## Phase 88 — importer benchmark
+
+Run `RUN_IMPORT_BENCHMARK=1 npm run test:unit -- --run --reporter=verbose --silent=false src/lib/personal-history/import-benchmark.test.ts` on Node 24. Each source supplies 3,000 synthetic records twice. The benchmark uses six monthly JSON responses, chunked UTF-8 NDJSON without a final newline and a CRLF PGN file. Three legal 24–40 ply lines include castling, captures, clock comments, mixed results, ratings and Unicode. A shared map models insert-only storage. Assertions cover 9,000 distinct IDs and zero additional records on repeat.
+
+Local pre-recovery baseline, Node 24.22.3, Linux, 12 December 2026. Each cell reports initial / repeated import.
+
+| Source | Time (ms) | Heap at start (MiB) | Highest batch sample (MiB) |
+| --- | ---: | ---: | ---: |
+| Chess.com | 266 / 406 | 40 / 41 | 41 / 55 |
+| Lichess | 222 / 174 | 54 / 42 | 66 / 83 |
+| PGN | 354 / 475 | 75 / 94 | 94 / 111 |
+
+The heap includes retained records, fixtures and the test runner. Garbage collection can run between samples. These observations do not measure peak resident memory, real API latency or device limits. The Playwright import scenario exercises IndexedDB separately with intercepted network responses and overlapping file records. No personal account is involved.
+
+Chromium and mobile WebKit each retained 1,500 unique games across reload. A combined PGN added 500 new games and skipped 1,000 already fetched through the simulated APIs. Repeating it skipped all 1,500. The fixture blocks service workers so browser request interception also works on WebKit. Offline behavior is tested in separate contexts.

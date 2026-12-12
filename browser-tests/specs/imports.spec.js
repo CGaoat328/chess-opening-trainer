@@ -1,0 +1,36 @@
+import {test,expect} from '@playwright/test';
+// Keep all API traffic on Playwright routes, including WebKit. Offline tests run separately.
+test.use({serviceWorkers:'block'});
+
+test('public archive and stream fixtures deduplicate against local PGNs in IndexedDB',async({page})=>{
+ const count=500;
+ const pgn=(site,i)=>`[Event "Synthetic ${i}"]\n[Site "${site}"]\n[White "Synthetic"]\n[Black "Opponent${i}"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 1-0`;
+ const chess=Array.from({length:count},(_,i)=>{
+  const url='https://www.chess.com/game/live/'+(100000+i);
+  return {url,pgn:pgn(url,i)};
+ });
+ const lichess=Array.from({length:count},(_,i)=>{
+  const id=i.toString(36).padStart(8,'0');
+  return {id,pgn:pgn('https://lichess.org/'+id,i),createdAt:Date.UTC(2025,0,1)-i*3600000};
+ });
+ const headers={'access-control-allow-origin':'*'};
+ const archive='https://api.chess.com/pub/player/synthetic/games/2025/01';
+ await page.route('https://api.chess.com/**',route=>route.fulfill({headers,json:route.request().url()===archive?{games:chess}:{archives:[archive]}}));
+ await page.route('https://lichess.org/api/**',route=>route.fulfill({headers,contentType:'application/x-ndjson',body:lichess.map(g=>JSON.stringify(g)).join('\n')}));
+ await page.goto('./my-games');
+ await page.getByLabel('Username',{exact:true}).fill('Synthetic');
+ for(const source of ['chess.com','lichess']){
+  await page.getByLabel('Platform').selectOption(source);
+  await page.getByRole('button',{name:'Full rescan'}).click();
+  await expect(page.getByText(/Finished: 500 new games/)).toBeVisible();
+  await expect(page.getByText(source==='chess.com'?'500 games saved':'1,000 games saved',{exact:true})).toBeVisible();
+ }
+ const games=[...chess,...lichess,...Array.from({length:count},(_,i)=>({pgn:pgn('?',i)}))];
+ const file={name:'archive.pgn',mimeType:'text/plain',buffer:Buffer.from(games.map(g=>g.pgn).join('\n\n'))};
+ await page.locator('input[type=file]').setInputFiles(file);
+ await expect(page.getByText(/500 new games, 1000 duplicates skipped/)).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('1,500 games saved',{exact:true})).toBeVisible();
+ await page.locator('input[type=file]').setInputFiles(file);
+ await expect(page.getByText(/0 new games, 1500 duplicates skipped/)).toBeVisible();
+});
