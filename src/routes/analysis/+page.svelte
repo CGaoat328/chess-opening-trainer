@@ -5,6 +5,7 @@
  import {Chess} from 'chess.js';
  import type {Key} from 'chessground/types';
  import type {DrawShape} from 'chessground/draw';
+ import {legalDestinations} from '$lib/board/interaction';
  import Board from '$lib/board/Board.svelte';
  import EvalBar from '$lib/board/EvalBar.svelte';
  import {engine,type EvalResult} from '$lib/engine/engine';
@@ -30,7 +31,7 @@
  let promotion=$state<{from:Key;to:Key}|null>(null),boardRevision=$state(0),loaded=$state(false);
  let current=$derived(tree.nodes[tree.current]),fen=$derived(current.fen),path=$derived(pathTo(tree)),position=$derived(new Chess(fen));
  let turn=$derived<'white'|'black'>(position.turn()==='w'?'white':'black');
- let dests=$derived.by(()=>{const map=new Map<Key,Key[]>();for(const m of position.moves({verbose:true})){const from=m.from as Key,to=m.to as Key,list=map.get(from)||[];if(!list.includes(to))list.push(to);map.set(from,list);}return map;});
+ let dests=$derived(legalDestinations(position));
  let lastMove=$derived<[Key,Key]|undefined>(current.uci?[current.uci.slice(0,2) as Key,current.uci.slice(2,4) as Key]:undefined);
  let shapes=$derived<DrawShape[]>(arrows&&result?.bestUci?[{orig:result.bestUci.slice(0,2) as Key,dest:result.bestUci.slice(2,4) as Key,brush:'blue'}]:[]);
  let lines=$derived(result?.lines.map(l=>({...l,san:pvSan(fen,l.pv)}))||[]);
