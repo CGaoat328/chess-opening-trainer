@@ -13,6 +13,9 @@
 	let aboutOpen = $state(false);
 	let offlineReady = $state(false);
 	let online = $state(true);
+	function closeMenus(except?:Element){if(typeof document==='undefined')return;for(const el of document.querySelectorAll('nav details[open]'))if(el!==except)el.removeAttribute('open');}
+	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('nav'))closeMenus();}
+	function escapeMenu(event:KeyboardEvent){if(event.key==='Escape')closeMenus();}
 	onMount(() => {
 		loadPreferences();
 		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
@@ -24,6 +27,7 @@
 	});
 </script>
 
+<svelte:window onclick={outside} onkeydown={escapeMenu}/>
 <svelte:head>
 	<link rel="icon" href={favicon} />
 	<link rel="manifest" href="{base}/manifest.webmanifest" />
@@ -39,7 +43,7 @@
 		</a>
 		<nav aria-label="Main navigation">
 			{#each navigation as group}
-				<details class:active={group.links.some(link=>page.url.pathname.startsWith(base+link.path))}>
+				<details ontoggle={(event)=>{if(event.currentTarget.open)closeMenus(event.currentTarget);}} class:active={group.links.some(link=>page.url.pathname.startsWith(base+link.path))}>
 					<summary>{group.name}</summary>
 					<div class="menu">
 						{#each group.links as link}
@@ -148,5 +152,5 @@
 	footer a {
 		color: inherit;
 	}
-nav{gap:8px;align-items:center}nav details{position:relative}nav summary{padding:7px 12px;cursor:pointer;font-weight:600;border-radius:6px;white-space:nowrap;color:var(--text-dim)}nav details.active summary,nav details[open] summary{color:var(--accent);background:var(--panel-raised)}.menu{position:absolute;z-index:100;top:100%;left:0;min-width:205px;background:var(--panel);border:1px solid var(--border);padding:6px;border-radius:8px;box-shadow:0 8px 18px #0005}.menu a{display:block;padding:9px 12px;white-space:nowrap;border-radius:4px}.menu a[aria-current=page],.menu a:hover{background:var(--panel-raised);color:var(--accent)}@media(max-width:760px){header{padding:10px;gap:8px}nav{width:100%;order:3;justify-content:space-between;gap:2px}nav summary{padding:7px 6px;font-size:13px}nav details:nth-last-child(-n+2) .menu{left:auto;right:0}main{padding:12px}}
+nav{gap:8px;align-items:center}nav details{position:relative}nav summary{padding:7px 12px;cursor:pointer;font-weight:600;border-radius:6px;white-space:nowrap;color:var(--text-dim)}nav details.active summary,nav details[open] summary{color:var(--accent);background:var(--panel-raised)}.menu{position:absolute;z-index:100;top:100%;left:0;min-width:205px;background:var(--panel);border:1px solid var(--border);padding:6px;border-radius:8px;box-shadow:0 8px 18px #0005}.menu a{display:block;padding:9px 12px;white-space:nowrap;border-radius:4px}.menu a[aria-current=page],.menu a:hover{background:var(--panel-raised);color:var(--accent)}@media(max-width:760px){header{padding:10px max(10px,env(safe-area-inset-right)) 10px max(10px,env(safe-area-inset-left));gap:8px}nav{width:100%;order:3;justify-content:space-between;gap:2px}nav summary{padding:7px 6px;font-size:13px}nav details:nth-last-child(-n+3) .menu{left:auto;right:0}main{padding:12px}}
 </style>
