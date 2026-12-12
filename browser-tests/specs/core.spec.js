@@ -514,3 +514,43 @@ test('same-device study room shares a legal branch and enforces spectator role',
  await spectator.getByRole('button',{name:'Hide phone board'}).click();await expect(spectator.getByLabel('Enter or dictate move')).toBeDisabled();
  }finally{await editor.close();await spectator.close();}
 });
+
+
+test('opening explorer identifies free moves, named continuations and branches',async({page})=>{
+ await go(page,'openings');
+ await expect(page.getByRole('heading',{name:'Explore the position'})).toBeVisible();
+ const opening=page.locator('[aria-label="Current opening"]');
+ const moves=page.locator('[aria-label="Played opening moves"]');
+ await move(page,'e2','e4');
+ await expect(moves.getByRole('button',{name:'1. e4',exact:true})).toBeVisible();
+ await move(page,'c7','c5');
+ await expect(opening).toContainText('Sicilian Defense');
+ await page.getByRole('button',{name:'Back',exact:true}).click();
+ await expect(moves.getByRole('button',{name:'1… c5',exact:true})).toHaveCount(0);
+ await move(page,'e7','e5');
+ await expect(moves.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Back',exact:true}).click();
+ await expect(page.getByText('Explored branches:',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'c5',exact:true}).click();
+ await expect(opening).toContainText('Sicilian Defense');
+ await page.getByRole('link',{name:'Analyze current line'}).click();
+ await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
+});
+
+test('bot resignation records final result and cannot resume or undo as unfinished',async({page})=>{
+ await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByLabel('Mode',{exact:true}).selectOption('computer');
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Computer · medium · You play white',{exact:true})).toBeVisible();
+ page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Resign game'}).click();
+ await expect(page.getByRole('button',{name:'Resign game'})).toBeVisible();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Resign game'}).click();
+ await expect(page.getByText('Game ended: 0-1 · Resignation',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Undo turn'})).toBeDisabled();
+ const saved=page.getByRole('button',{name:/chess · computer · You vs Computer · 0-1/});
+ await expect(saved).toBeVisible();
+ await page.reload();await expect(saved).toBeVisible();await saved.click();
+ await expect(page.getByText('Game ended: 0-1 · Resignation',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Resign game'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Undo turn'})).toBeDisabled();
+});
