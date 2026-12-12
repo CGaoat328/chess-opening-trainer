@@ -176,6 +176,7 @@ export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&
  }
  get expired(){return Date.now()-this.lastHost>2*60*60*1000;}
  get closed(){return this.state.closed;}
+ get durableGame(){return this.state.mode==='play'||this.state.mode==='checkers';}
  private role(token:string):Role{
   if(token===this.hostToken)return 'host';
   for(const role of roles)if(this.invitations[role]===token&&typeof token==='string'&&token.length)return role;
