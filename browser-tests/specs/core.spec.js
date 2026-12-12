@@ -1,6 +1,10 @@
 import {test,expect} from '@playwright/test';
 const fixture='[Event "Browser smoke test"]\n[White "TestWhite"]\n[Black "TestBlack"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 *';
 async function go(page,path=''){await page.goto(path?'/chess-opening-trainer/'+path:'/chess-opening-trainer/');}
+async function saveLine(page){
+ await page.getByRole('button',{name:'Save line',exact:true}).click();
+ await expect(page.getByText('Repertoire line saved.',{exact:true})).toBeVisible();
+}
 async function move(page,from,to){
  const board=page.locator('cg-board').first();await expect(board).toBeVisible();
  for(const sq of [from,to]){
@@ -38,7 +42,7 @@ test('PGN import, duplicate protection and backup restore',async({page,context})
 });
 test('settings persist and repertoire drills can be created',async({page})=>{
  await go(page,'settings');await page.getByLabel('Board palette').selectOption('blue');await page.getByRole('button',{name:'Save settings'}).click();await page.reload();await expect(page.getByLabel('Board palette')).toHaveValue('blue');await expect(page.locator('[data-board-theme]')).toHaveAttribute('data-board-theme','blue');
- await go(page,'repertoire');await page.getByLabel('Name',{exact:true}).fill('Test line');await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await page.getByRole('button',{name:'Save line',exact:true}).click();await page.getByRole('button',{name:'Practise this line'}).click();await move(page,'e2','e4');await expect(page.getByText(/Correct. Opponent reply played/)).toBeVisible();await move(page,'g1','f3');await expect(page.getByText(/Line completed/)).toBeVisible();
+ await go(page,'repertoire');await page.getByLabel('Name',{exact:true}).fill('Test line');await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await saveLine(page);await page.getByRole('button',{name:'Practise this line'}).click();await move(page,'e2','e4');await expect(page.getByText(/Correct. Opponent reply played/)).toBeVisible();await move(page,'g1','f3');await expect(page.getByText(/Line completed/)).toBeVisible();
 });
 test('local chess is saved and resumes after reload',async({page})=>{
  await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
@@ -124,7 +128,7 @@ test('repertoire recall persists and counts hinted drills separately',async({pag
  await go(page,'repertoire');
  await page.getByLabel('Name',{exact:true}).fill('Recall test');
  await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');
- await page.getByRole('button',{name:'Save line',exact:true}).click();
+ await saveLine(page);
  await page.getByRole('button',{name:'Practise this line'}).click();
  await move(page,'e2','e4');await expect(page.getByText(/Correct. Opponent reply played/)).toBeVisible();
  await move(page,'g1','f3');await expect(page.getByText(/Line completed/)).toBeVisible();
@@ -151,7 +155,7 @@ test('dashboard opens a due repertoire line and backup transfers recall',async({
  await go(page,'repertoire');
  await page.getByLabel('Name',{exact:true}).fill('Curriculum line');
  await page.getByLabel('PGN',{exact:true}).fill('1. e4 *');
- await page.getByRole('button',{name:'Save line',exact:true}).click();
+ await saveLine(page);
  await go(page,'dashboard');
  await expect(page.getByText('1 of 1 lines due or unpractised')).toBeVisible();
  await page.getByRole('link',{name:/Curriculum line/}).click();
@@ -235,7 +239,7 @@ test('stored multi-move puzzle requires every decision and records a single revi
 });
 
 test('opponent reply preparation opens an uncovered response in analysis',async({page})=>{
- await go(page,'repertoire');await page.getByLabel('Name',{exact:true}).fill('Open games');await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await page.getByRole('button',{name:'Save line',exact:true}).click();
+ await go(page,'repertoire');await page.getByLabel('Name',{exact:true}).fill('Open games');await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await saveLine(page);
  await go(page,'my-games');const pgn='[White "PrepWhite"]\n[Black "PrepBlack"]\n[Result "*"]\n\n1. e4 c5 2. c3 *';await page.locator('input[type=file]').setInputFiles({name:'prep.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
  await go(page,'personal-explorer');await page.getByLabel('Accounts (one per line; optional platform prefix)').fill('pgn:PrepWhite');await page.getByRole('button',{name:'Scan saved games'}).click();await expect(page.getByText('1 uncovered / 1 observed reply-position pairs.')).toBeVisible();await page.getByRole('link',{name:'Prepare response',exact:true}).click();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByText(/Observed opponent reply loaded/)).toBeVisible();await move(page,'c2','c3');await expect(page.getByText('3 plies',{exact:true})).toBeVisible();
 });

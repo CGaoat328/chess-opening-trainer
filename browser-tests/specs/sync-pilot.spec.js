@@ -35,6 +35,7 @@ test('two independent devices retry, detect conflict, choose cloud and retain lo
  const server=simulatedServer(),a=await browser.newContext({serviceWorkers:'block'}),b=await browser.newContext({serviceWorkers:'block'});try{
  await server.route(a);await server.route(b);const p=await a.newPage(),q=await b.newPage();p.on('dialog',d=>d.accept());q.on('dialog',d=>d.accept());
  await p.goto(prefix+'repertoire');await p.getByLabel('Name',{exact:true}).fill('Synthetic Scotch');await p.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await p.getByRole('button',{name:'Save line',exact:true}).click();
+ await expect(p.getByText('Repertoire line saved.',{exact:true})).toBeVisible();
  // Same synthetic ID on the second device, with a divergent line.
  const local=await p.evaluate(()=>localStorage.getItem('personal-chess-repertoire-v1'));
  await q.goto(prefix+'settings');await q.evaluate(raw=>{const l=JSON.parse(raw);l[0].notes='Device B notes';localStorage.setItem('personal-chess-repertoire-v1',JSON.stringify(l));},local);
