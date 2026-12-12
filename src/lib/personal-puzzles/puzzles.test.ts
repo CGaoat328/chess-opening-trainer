@@ -1,0 +1,13 @@
+import {describe,it,expect} from 'vitest';
+import {parsePgn} from '$lib/pgn';
+import {generatePuzzles,themeCounts} from './model';
+import {review,dueOrder,DAY} from './schedule';
+import {VERSION,type SavedReport} from '$lib/bulk-analysis/model';
+function sample(id:string):SavedReport{const moves=parsePgn('1. e4 e5 2. Nf3 *').moves;return {id,gameId:id,signature:'a',quality:300,version:VERSION,completedAt:0,moves,report:{evals:[{cp:0,bestUci:'d2d4',pv:['d2d4']},{cp:-400,bestUci:'e7e5',pv:[]},{cp:0,bestUci:'g1f3',pv:[]},{cp:0,bestUci:null,pv:[]}],moves:[{ply:0,san:'e4',quality:'blunder',accuracy:20,winPctAfter:20},{ply:1,san:'e5',quality:'best',accuracy:100,winPctAfter:50},{ply:2,san:'Nf3',quality:'best',accuracy:100,winPctAfter:50}],accuracy:{white:60,black:100},counts:{white:{blunder:1,best:1},black:{best:1}}}};}
+describe('personal puzzles',()=>{
+ it('deduplicates repeated positions and only includes owned moves',()=>{const a=sample('a'),b=sample('b');const p=generatePuzzles([{saved:a,color:'white'},{saved:b,color:'white'}]);expect(p).toHaveLength(1);expect(p[0]).toMatchObject({best:'d2d4',bestSan:'d4',occurrences:2});expect(generatePuzzles([{saved:a,color:'black'}])).toEqual([]);expect(themeCounts(p)[0].occurrences).toBe(2);});
+ it('rejects illegal engine suggestions',()=>{const a=sample('a');a.report.evals[0].bestUci='d2d5';expect(generatePuzzles([{saved:a,color:'white'}])).toEqual([]);});
+ it('identifies mate motifs from engine reports',()=>{const a=sample('a');a.report.evals[1].mate=-3;expect(generatePuzzles([{saved:a,color:'white'}])[0].theme).toBe('allows-mate');});
+ it('schedules success, assisted attempts and failures',()=>{const p=review('x',undefined,'good',{solved:true,wrong:0,hints:0},0);expect(p.due).toBe(DAY);const q=review('x',p,'good',{solved:true,wrong:0,hints:0},DAY);expect(q.interval).toBe(2);expect(review('x',q,'easy',{solved:true,wrong:1,hints:0},0).interval).toBe(1);expect(review('x',q,'easy',{solved:false,wrong:0,hints:0},0).due).toBe(600000);});
+ it('prioritizes due reviewed positions then recurring new errors',()=>{const puzzles=[{id:'a',loss:20,occurrences:1},{id:'b',loss:10,occurrences:3},{id:'c',loss:30,occurrences:1}];const p=review('a',undefined,'good',{solved:true,wrong:0,hints:0},0);expect(dueOrder(puzzles,new Map([['a',p]]),DAY).map(p=>p.id)).toEqual(['a','b','c']);expect(dueOrder(puzzles,new Map([['a',p]]),0).map(p=>p.id)).toEqual(['b','c']);});
+});
