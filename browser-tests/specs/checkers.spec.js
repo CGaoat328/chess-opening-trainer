@@ -79,3 +79,11 @@ test('custom checkers main line and alternative start from the supplied kings',a
  await page.getByLabel('Checkers line').selectOption({label:'Main line'});
  await expect(page.getByLabel('Square 1, Black king',{exact:true})).toBeVisible();
 });
+
+test('White-to-move PDN numbering follows the setup side',async({page})=>{
+ await page.goto('./my-games');
+ const text='[GameType "21"]\n[FEN "W:BK1:WK32"]\n\n1... 32-28 2. 1-5 *';
+ await page.locator('input[type=file]').setInputFiles({name:'white.pdn',mimeType:'text/plain',buffer:Buffer.from(text)});
+ await page.locator('.game').click();
+ await expect(page.locator('.notation button')).toHaveText(['1... 32-28','2. 1-5']);
+});
