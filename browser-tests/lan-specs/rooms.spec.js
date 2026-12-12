@@ -1,10 +1,14 @@
 import {test,expect} from '@playwright/test';
 const url='http://127.0.0.1:4180/rooms';
+// Full-feature regression scenarios opt into the expanded controls. The compact
+// default is exercised separately in the final scenario.
+test.beforeEach(async({page},info)=>{if(!info.title.startsWith('compact room controls'))await page.addInitScript(()=>sessionStorage.setItem('oct.room.controls.expanded.v1','1'));});
 // Release the authoritative room after every scenario, including failures.
 // Closing retains its result until capacity is needed; no production limit increase.
 test.afterEach(async({page})=>{
  if(page.isClosed())return;
  for(const label of ['Exit TV presentation','Exit board-only display']){const button=page.getByRole('button',{name:label,exact:true});if(await button.isVisible())await button.click();}
+ const management=page.locator('details').filter({has:page.locator('summary',{hasText:'Room management & backups'})});if(await management.count()&&!(await management.evaluate(el=>el.open)))await management.locator('summary').click();
  const close=page.getByRole('button',{name:'Close room',exact:true});if(await close.isVisible()&&await close.isEnabled()){page.once('dialog',d=>d.accept());await close.click();await expect(page.getByText(/Room closed · Revision/)).toBeVisible();}
 });
 async function create(page,mode,seed){
@@ -14,7 +18,7 @@ async function create(page,mode,seed){
  await expect(page.getByText(/Revision 0 · host/)).toBeVisible();
 }
 async function guest(browser,host,label,contexts){
- const context=await browser.newContext();contexts.push(context);const page=await context.newPage();await page.goto(await host.getByLabel(label+' invitation').inputValue());return page;
+ const context=await browser.newContext();contexts.push(context);const page=await context.newPage();await page.addInitScript(()=>sessionStorage.setItem('oct.room.controls.expanded.v1','1'));await page.goto(await host.getByLabel(label+' invitation').inputValue());return page;
 }
 async function command(page,text){
  const input=page.getByLabel('Enter or dictate move');await input.fill(text);await page.getByRole('button',{name:'Confirm move',exact:true}).click();
@@ -305,3 +309,20 @@ test('timed chess starts and pauses on host command, then saves an agreed draw',
   await expect(page.getByText('Completed game saved to My Games.')).toBeVisible();
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+ test('compact room controls keep advanced sections closed and board anchored',async({page})=>{
+ await create(page,'study','1. e4 e5 *');
+ const controls=page.locator('[aria-label="Room controls"]');
+ await expect(controls.getByRole('button',{name:'Previous position',exact:true})).toBeVisible();
+ const pair=controls.locator('details').filter({has:page.locator('summary',{hasText:'Pair devices · Controller invitations'})});
+ await expect(pair).not.toHaveAttribute('open','');
+ await expect(page.getByLabel('editor invitation')).toBeHidden();
+ await pair.locator('summary').click();await expect(page.getByLabel('editor invitation')).toBeVisible();
+ await pair.locator('summary').click();await expect(page.getByLabel('editor invitation')).toBeHidden();
+ await expect(page.locator('.display.anchored')).toHaveCSS('position','sticky');
+ await expect(page.locator('.display.anchored > .board')).toHaveCSS('touch-action','none');
+ await controls.getByRole('button',{name:'Expand all controls'}).click();
+ await expect(page.getByLabel('editor invitation')).toBeVisible();
+ await controls.getByRole('button',{name:'Collapse extra controls'}).click();
+ await expect(page.getByLabel('editor invitation')).toBeHidden();
+ });
