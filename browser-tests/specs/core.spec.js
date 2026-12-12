@@ -11,7 +11,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','train','review']){
+ for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2);
  }
 });
@@ -45,4 +45,10 @@ test('personal explorer reuses unchanged parsed games',async({page})=>{
  await go(page,'my-games');await page.locator('input[type=file]').setInputFiles({name:'fixture.pgn',mimeType:'text/plain',buffer:Buffer.from(fixture)});await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
  await go(page,'personal-explorer');await page.getByLabel('Accounts (one per line; optional platform prefix)').fill('pgn:TestWhite');await page.getByRole('button',{name:'Scan saved games'}).click();await expect(page.getByText(/0 cached games reused, 1 parsed/)).toBeVisible();
  await page.reload();await page.getByRole('button',{name:'Scan saved games'}).click();await expect(page.getByText(/1 cached games reused, 0 parsed/)).toBeVisible();
+});
+
+test('training dashboard reflects imported rating tags and selected accounts',async({page})=>{
+ await go(page,'accounts');await page.getByLabel('Platform',{exact:true}).selectOption('pgn');await page.getByLabel('Username or player name').fill('TestWhite');await page.getByRole('button',{name:'Add account'}).click();await expect(page.getByText('Account list saved on this device.')).toBeVisible();
+ await go(page,'my-games');await page.locator('input[type=file]').setInputFiles({name:'training.pgn',mimeType:'text/plain',buffer:Buffer.from(fixture.replace('[Result "*"]','[Result "*"]\n[Date "2026.12.01"]\n[WhiteElo "800"]\n[TimeControl "600+0"]'))});await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await go(page,'dashboard');await expect(page.getByRole('heading',{name:'Training dashboard'})).toBeVisible();await expect(page.getByText('1 matching games have no valid completed report. Use bulk analysis on desktop.')).toBeVisible();await expect(page.getByText('No dated online games with usable rating tags for your saved identities.',{exact:false})).toBeVisible();
 });
