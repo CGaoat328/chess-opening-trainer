@@ -64,27 +64,35 @@ test('presenter phone changes TV layout without host privileges',async({page,bro
 
 test('lost LAN command response retries the same receipt without replaying a move',async({page,browser})=>{
  const contexts=[];try{
-  await create(page,'play');const white=await guest(browser,page,'white',contexts);
+  await create(page,'play');
+  const context=await browser.newContext();contexts.push(context);
+  // Inject before app startup; service workers can bypass Playwright page.route.
+  // Real fetch still commits the first command to the actual room server.
+  await context.addInitScript(()=>{
+   const original=window.fetch.bind(window),sent=[];
+   window.__octTestLostReply={sent,committed:false};
+   window.fetch=async(input,init)=>{
+    let body;try{body=JSON.parse(init?.body||'null');}catch{}
+    if(body?.op!=='command'||!String(input).endsWith('/room-api'))return original(input,init);
+    sent.push(body.command);
+    const response=await original(input,init);
+    if(sent.length===1&&response.ok){
+     window.__octTestLostReply.committed=true;
+     await response.text();
+     throw new TypeError('Synthetic lost response after commit');
+    }
+    return response;
+   };
+  });
+  const white=await context.newPage();await white.goto(await page.getByLabel('white invitation').inputValue());
   await expect(white.getByText(/Revision 0 · white/)).toBeVisible();
   await white.getByRole('button',{name:'Hide phone board'}).click();
-  const sent=[];
-  await white.route('**/room-api',async route=>{
-   const body=route.request().postDataJSON();
-   if(body?.op!=='command'){await route.continue();return;}
-   sent.push(body.command);
-   if(sent.length===1){
-    const response=await route.fetch();
-    expect(response.status()).toBe(200);
-    await response.dispose();
-    await route.abort('failed');
-    return;
-   }
-   await route.continue();
-  });
   await command(white,'e4');
   await expect(white.getByText('Command accepted.',{exact:true})).toBeVisible();
   await expect(page.getByText(/Revision 1 · host/)).toBeVisible();
-  expect(sent).toHaveLength(2);expect(sent[1]).toEqual(sent[0]);
+  const result=await white.evaluate(()=>window.__octTestLostReply);
+  expect(result.committed).toBe(true);
+  expect(result.sent).toHaveLength(2);expect(result.sent[1]).toEqual(result.sent[0]);
   await expect(page.getByRole('button',{name:'1. e4 (from 0)',exact:true})).toBeVisible();
   await page.reload();await expect(page.getByText(/Revision 1 · host/)).toBeVisible();
  }finally{await Promise.all(contexts.map(c=>c.close()));}
