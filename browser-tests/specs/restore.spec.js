@@ -134,3 +134,26 @@ test('merge preview is read-only and recalculates after a prior restore',async({
  await page.goto('./my-games');
  await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
 });
+
+
+test('plain LAN backup export is explicit and never bypasses a supplied checksum',async({page})=>{
+ await page.addInitScript(()=>Object.defineProperty(crypto,'subtle',{value:undefined}));
+ await page.goto('./backup');
+ await expect(page.getByText(/This address does not provide Web Crypto/)).toBeVisible();
+ await expect(page.getByLabel('Encrypt exported backup')).toBeDisabled();
+ const button=page.getByRole('button',{name:'Download JSON backup (without checksum)',exact:true});
+ await page.locator('input[type=file]').setInputFiles(file);
+ await page.getByRole('button',{name:'Merge into this device'}).click();
+ await expect(page.getByText(/Restored 1 games/)).toBeVisible();
+ page.once('dialog',d=>d.dismiss());await button.click();
+ await expect(button).toBeEnabled();
+ const pending=page.waitForEvent('download');
+ page.once('dialog',d=>d.accept());await button.click();
+ const {readFile}=await import('node:fs/promises');
+ const exported=JSON.parse(await readFile(await (await pending).path(),'utf8'));
+ expect(exported.games).toEqual(JSON.parse(file.buffer.toString()).games);
+ expect(exported).not.toHaveProperty('checksum');
+ await page.locator('input[type=file]').setInputFiles({...file,buffer:Buffer.from(JSON.stringify({...exported,checksum:'0'.repeat(64)}))});
+ await expect(page.getByText(/SHA-256 requires a secure browser context/)).toBeVisible();
+ await expect(page.getByRole('button',{name:'Merge into this device'})).toHaveCount(0);
+});
