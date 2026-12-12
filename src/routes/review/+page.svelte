@@ -31,14 +31,14 @@
 	import type { DrawShape } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
 	import { Chess, DEFAULT_POSITION } from 'chess.js';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { VERDICT_GLYPH } from '$lib/verdict';
 	import { formatEval } from '$lib/trainer/classify';
 	import { setPractice } from '$lib/practice';
 	import { decodeShare, encodeShare } from '$lib/share';
 	import ShareDialog from '$lib/ShareDialog.svelte';
 	import { fileStamp } from '$lib/date';
-	import { base } from '$app/paths';
+	import { base } from '$lib/base';
 	import { goto, replaceState } from '$app/navigation';
 
 	// --- Fetch state ---

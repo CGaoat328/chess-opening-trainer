@@ -3,7 +3,7 @@
  import {preferences} from '$lib/board/preferences';
  import '$lib/board/board-theme.css';
  import {onMount,tick} from 'svelte';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import {goto} from '$app/navigation';
  import {parsePgn} from '$lib/pgn';
  import {setReviewRequest} from '$lib/review/handoff';

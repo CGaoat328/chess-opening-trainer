@@ -1,6 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import {parseAccounts,formatAccounts,readAccounts,saveAccounts,type Account} from '$lib/personal-history/accounts';
  let accounts=$state<Account[]>([]),source=$state<Account['source']>('chess.com'),username=$state(''),message=$state('');
  onMount(()=>{try{accounts=parseAccounts(readAccounts());}catch(e){message='Existing account list could not be read: '+String(e);}});

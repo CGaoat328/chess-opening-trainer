@@ -1,6 +1,6 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import {readGames} from '$lib/personal-history/storage';
  import {safeAccounts,readAccounts,saveAccounts} from '$lib/personal-history/accounts';
  import type {Game} from '$lib/personal-history/history';

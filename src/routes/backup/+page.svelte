@@ -1,5 +1,5 @@
 <script lang="ts">
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import {encryptBackup,decryptBackup,isEncrypted} from '$lib/backup/encryption';
  let password=$state(''),encrypted=$state(false),replaceBoard=$state(false);
  import {decode,type Backup} from '$lib/backup/model';

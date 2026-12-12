@@ -1,6 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import {Chess} from 'chess.js';
  import Board from '$lib/board/Board.svelte';
  import {loadCatalogue} from '$lib/opening-catalogue/load';

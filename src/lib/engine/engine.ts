@@ -1,4 +1,4 @@
-import { base } from '$app/paths';
+import { base } from '$lib/base';
 import { normalizeToWhite, parseBestMove, parseInfoLine, type EvalScore } from './uci';
 
 export type Strength = { elo: number } | { full: true };

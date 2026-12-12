@@ -1,6 +1,6 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import CheckersBoard from '$lib/local-play/CheckersBoard.svelte';
  import {initial,replay,play,type Position} from '$lib/local-play/checkers';
  import {reviewCheckers,staticEvaluation,evaluationText,type TurnReview} from '$lib/local-play/checkers-review';

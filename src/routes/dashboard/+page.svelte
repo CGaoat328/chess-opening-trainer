@@ -1,7 +1,7 @@
 <script lang="ts">
  import {onMount} from 'svelte';
  import TrainingLog from '$lib/training-dashboard/TrainingLog.svelte';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import {loadDashboard} from '$lib/training-dashboard/load';
  import {score} from '$lib/personal-explorer/index';
  import type {Counts} from '$lib/personal-explorer/index';

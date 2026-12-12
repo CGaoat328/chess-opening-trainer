@@ -65,3 +65,9 @@ Local Linux validation on 12 December 2026 used Node 24.22.3 and Playwright 1.56
 The core browser run passed 55 cases with three intentional WebKit skips. Both browsers passed the disconnected-origin test. After the result and identity changes, the affected account, filter and PDN cases passed again on Chromium and mobile WebKit. Both also passed the extended checkers transfer and backup test. The isolated simulated Supabase pilot passed on both browsers. No hosted release, real device, live account or database verification was performed.
 
 The runtime npm audit found zero vulnerabilities. The full audit reported one high finding in SvelteKit and two low findings in adapter-static and cookie. Keep the dependency review open. No dependency or deployment changes are included.
+
+## Phase 86 — dependency review
+
+The 2.x line ended at the installed Kit 2.70.4 in the registry checked on 12 December 2026. Its audit included Kit ranges through 3.1.0 and cookie below 0.7.0. An override for cookie alone would leave the framework advisories open. The candidate uses exact versions of Kit 3.5.2, adapter-static 4.0.1 and Svelte 5.60.2 with normal peer resolution. Both locked npm audits returned zero findings. No forced fixes, ignored advisories or runtime dependency changes.
+
+Migration checks cover the TypeScript parent config, browser flag, static route base and service worker. Kit 3 emits paths relative to the worker scope. Joining each to that scope preserves both root and subpath deployment. The supported compatibility alias for existing $lib imports emits a deprecation notice. Convert to package subpath imports before removing the alias in a future upgrade. The earlier major candidate workflow now tests the same pinned framework versions.

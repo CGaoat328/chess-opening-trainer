@@ -4,7 +4,7 @@
  import {onMount,onDestroy} from 'svelte';
  import {engine} from '$lib/engine/engine';
  import {chooseMove,type Difficulty} from '$lib/local-play/checkers-ai';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import {Chess,type Square} from 'chess.js';
  import type {Key} from 'chessground/types';
  import {initial,legal,play,notation,replay,type Position} from '$lib/local-play/checkers';

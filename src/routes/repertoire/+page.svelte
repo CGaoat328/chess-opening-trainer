@@ -1,6 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import {Chess} from 'chess.js';
  import type {Key} from 'chessground/types';
  import type {DrawShape} from 'chessground/draw';

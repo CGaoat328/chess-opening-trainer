@@ -24,8 +24,8 @@
 	import { setReviewRequest } from '$lib/review/handoff';
 	import { decodeShare, encodeShare } from '$lib/share';
 	import ShareDialog from '$lib/ShareDialog.svelte';
-	import { browser } from '$app/environment';
-	import { base } from '$app/paths';
+	import { browser } from '$app/env';
+	import { base } from '$lib/base';
 	import { goto, replaceState } from '$app/navigation';
 	import { Chess } from 'chess.js';
 	import type { PlayedMove } from '$lib/game.svelte';

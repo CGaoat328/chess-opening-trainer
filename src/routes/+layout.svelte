@@ -5,7 +5,7 @@
 	import {navigation} from '$lib/navigation';
 	import { onMount } from 'svelte';
 	import favicon from '$lib/assets/favicon.svg';
-	import { base } from '$app/paths';
+	import { base } from '$lib/base';
 	import { page } from '$app/state';
 	import About, { REPO_URL, VERSION, GIT_SHA } from '$lib/About.svelte';
 

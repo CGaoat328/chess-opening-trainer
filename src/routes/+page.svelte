@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { base } from '$app/paths';
+	import { base } from '$lib/base';
 	import { AUTHOR, AUTHOR_URL, BMC_URL, LICENSE_URL, REPO_URL, VERSION } from '$lib/About.svelte';
 	import {navigation} from '$lib/navigation';
 	import knight from '$lib/assets/favicon.svg';
