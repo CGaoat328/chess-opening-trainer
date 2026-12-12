@@ -118,3 +118,30 @@ test('training backup transfers goals and sessions without duplicating them',asy
   await expect(p.getByText('15 / 35 min',{exact:true})).toBeVisible();
  }finally{await other.close();}
 });
+
+test('repertoire recall persists and counts hinted drills separately',async({page})=>{
+ await go(page,'repertoire');
+ await page.getByLabel('Name',{exact:true}).fill('Recall test');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');
+ await page.getByRole('button',{name:'Save line',exact:true}).click();
+ await page.getByRole('button',{name:'Practise this line'}).click();
+ await move(page,'e2','e4');await expect(page.getByText(/Correct. Opponent reply played/)).toBeVisible();
+ await move(page,'g1','f3');await expect(page.getByText(/Line completed/)).toBeVisible();
+ await expect(page.getByText('1 clean / 1 completed drills · 1 consecutive clean')).toBeVisible();
+ await page.reload();
+ await page.getByRole('button',{name:/Recall test/}).click();
+ await expect(page.getByText('1 clean / 1 completed drills · 1 consecutive clean')).toBeVisible();
+ await page.getByRole('button',{name:'Practise this line'}).click();
+ await page.getByRole('button',{name:'Hint',exact:true}).click();
+ await move(page,'e2','e4');await expect(page.getByText(/Correct. Opponent reply played/)).toBeVisible();
+ await move(page,'g1','f3');await expect(page.getByText(/Line completed/)).toBeVisible();
+ await expect(page.getByText('1 clean / 2 completed drills · 0 consecutive clean')).toBeVisible();
+});
+test('personal puzzle practice focus exposes targeted queues',async({page})=>{
+ await go(page,'personal-puzzles');
+ const focus=page.getByLabel('Practice focus',{exact:true});
+ for(const value of ['due','new','struggling','recurring','all']){
+  await focus.selectOption(value);await expect(focus).toHaveValue(value);
+ }
+ await expect(page.getByText('No exercises match these filters.')).toBeVisible();
+});
