@@ -1,6 +1,7 @@
 <script lang="ts">
  import {onDestroy} from 'svelte';
  import {Chess} from 'chess.js';
+ import {legalDestinations} from '$lib/board/interaction';
  import Board from '$lib/board/Board.svelte';
  import {engine} from '$lib/engine/engine';
  import type {Key} from 'chessground/types';
@@ -9,7 +10,7 @@
  let chosen=$state<Exercise>(exercises[0]),game=new Chess(exercises[0].fen),fen=$state(game.fen()),status=$state<Outcome>('ongoing'),busy=$state(false),error=$state(''),message=$state('Find checkmate in one move.'),revision=$state(0),moves=$state<string[]>([]),promotion=$state<{from:Key;to:Key}|null>(null),shapes=$state<DrawShape[]>([]),hints=$state(0),attempts=$state(0),successes=$state(0);
  let generation=0,controller:AbortController|undefined,alive=true;
  let position=$derived(new Chess(fen)),turn=$derived(position.turn()==='w'?'white' as const:'black' as const);
- let dests=$derived.by(()=>{const map=new Map<Key,Key[]>();for(const m of position.moves({verbose:true})){const from=m.from as Key,to=m.to as Key,a=map.get(from)||[];if(!a.includes(to))a.push(to);map.set(from,a);}return map;});
+ let dests=$derived(legalDestinations(position));
  function cancel(){generation++;controller?.abort();controller=undefined;busy=false;}
  onDestroy(()=>{alive=false;cancel();});
  function reset(e:Exercise){cancel();chosen=e;game=new Chess(e.fen);fen=game.fen();status='ongoing';error='';message=e.goal==='mate-one'?'Find checkmate in one move.':e.goal==='promote'?'Promote your pawn.':'Checkmate the defending king.';moves=[];promotion=null;shapes=[];hints=0;revision++;}
