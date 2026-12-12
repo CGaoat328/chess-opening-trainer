@@ -1,5 +1,6 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
+ import {randomId} from '$lib/rooms/id';
  import {Chess} from 'chess.js';
  import type {Key} from 'chessground/types';
  import Board from '$lib/board/Board.svelte';
@@ -10,13 +11,13 @@
  import {createTabRoom,connectTabRoom,createLanRoom,connectLanRoom,readInvite,inviteUrl,type RoomClient,type TransportKind} from '$lib/rooms/transport';
  import {saveGames} from '$lib/personal-history/storage';
  import type {ControlAction} from '$lib/board/control-actions';
- let view=$state.raw<RoomView|null>(null),mode=$state<RoomMode>('study'),transport=$state<TransportKind>('tabs'),access:Access|null=null,client:RoomClient|null=null,timer:ReturnType<typeof setInterval>|undefined,generation=0,reading=false;
+ let view=$state.raw<RoomView|null>(null),mode=$state<RoomMode>('study'),transport=$state<TransportKind>('tabs'),access:Access|null=null,client=$state.raw<RoomClient|null>(null),timer:ReturnType<typeof setInterval>|undefined,generation=0,reading=false;
  let busy=$state(false),connected=$state(false),error=$state(''),notice=$state(''),boardOnly=$state(false),showBoard=$state(true),distance=$state(false),promotion=$state<{from:Key;to:Key}|null>(null),boardRevision=$state(0);
  let snap=$derived(view?.snapshot),role=$derived(view?.role),node=$derived(snap?.tree.nodes[snap.tree.current]),fen=$derived(node?.fen||new Chess().fen()),position=$derived(new Chess(fen)),turn=$derived(position.turn()==='w'?'white' as const:'black' as const);
  let movable=$derived(!!snap&&!!role&&connected&&!busy&&!promotion&&canMove(snap,role)),study=$derived(!!snap&&!!role&&connected&&!busy&&canStudy(snap,role)),host=$derived(role==='host'),dests=$derived(legalDestinations(position));
  let last=$derived(node?.uci?[node.uci.slice(0,2) as Key,node.uci.slice(2,4) as Key] as [Key,Key]:undefined);
  let actions=$derived<ControlAction[]>([
- {id:'start',label:'Start position',enabled:study&&!!node?.parent||study&&node?.parent===0,run:()=>send({kind:'navigate',direction:'start'})},
+ {id:'start',label:'Start position',enabled:study&&node?.parent!==null,run:()=>send({kind:'navigate',direction:'start'})},
  {id:'previous',label:'Previous position',enabled:study&&node?.parent!==null,run:()=>send({kind:'navigate',direction:'previous'})},
  {id:'next',label:'Next position',enabled:study&&!!node?.children.length,run:()=>send({kind:'navigate',direction:'next'})},
  {id:'end',label:'End of variation',enabled:study&&!!node?.children.length,run:()=>send({kind:'navigate',direction:'end'})},
@@ -31,7 +32,7 @@
  async function create(kind:TransportKind){if(busy)return;busy=true;try{const r=kind==='tabs'?createTabRoom(mode):await createLanRoom(mode);attach(r.client,r.access,kind);if(kind==='lan')history.replaceState(history.state,'',inviteUrl(kind,r.access,location.origin,base+'/rooms'));}catch(e){error=String(e);}finally{busy=false;}}
  onMount(()=>{try{const invite=readInvite(location.hash);if(invite)attach(invite.kind==='tabs'?connectTabRoom(invite.access):connectLanRoom(invite.access),invite.access,invite.kind);}catch(e){error=String(e);}});
  onDestroy(disconnect);
- async function send(action:RoomAction){if(!client||!snap||busy||!connected)return;busy=true;const c=client,token=generation,cmd={id:crypto.randomUUID(),revision:snap.revision,action};try{const v=await c.send(cmd);if(token===generation){accept(v);notice='Command accepted.';error='';}}catch(e){if(token===generation){notice='Command not confirmed: '+String(e);await refresh();}}finally{if(token===generation){busy=false;boardRevision++;}}}
+ async function send(action:RoomAction){if(!client||!snap||busy||!connected)return;busy=true;const c=client,token=generation,cmd={id:randomId(),revision:snap.revision,action};try{const v=await c.send(cmd);if(token===generation){accept(v);notice='Command accepted.';error='';}}catch(e){if(token===generation){notice='Command not confirmed: '+String(e);await refresh();}}finally{if(token===generation){busy=false;boardRevision++;}}}
  async function submit(uci:string){if(!snap||!role||!connected||busy||!canMove(snap,role))return;promotion=null;await send({kind:'move',uci});}
  function onMove(from:Key,to:Key){if(!movable)return;if(position.moves({verbose:true}).some(m=>m.from===from&&m.to===to&&m.promotion)){promotion={from,to};boardRevision++;return;}void submit(from+to);}
  function linkFor(token:string){return access?inviteUrl(transport,{roomId:access.roomId,token},location.origin,base+'/rooms'):'';}

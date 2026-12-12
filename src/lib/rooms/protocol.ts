@@ -1,3 +1,4 @@
+import {randomId} from './id';
 import {Chess,DEFAULT_POSITION} from 'chess.js';
 import {createTree,addMove,selectNode,pathTo,type Tree} from '../analysis/tree';
 import {navigationTarget} from '../analysis/navigation';
@@ -50,8 +51,8 @@ export class Room {
  constructor(mode:RoomMode,now=Date.now(),root=DEFAULT_POSITION){
   if(mode!=='play'&&mode!=='study')throw Error('Invalid room mode.');
   if(mode==='play'&&root!==DEFAULT_POSITION)throw Error('Play starts at the standard position.');
-  this.id=crypto.randomUUID();this.hostToken=crypto.randomUUID();this.createdAt=now;this.lastHost=now;
-  this.invitations=Object.fromEntries(roles.filter(r=>r==='spectator'||(mode==='play'?r!=='editor':r==='editor')).map(r=>[r,crypto.randomUUID()]));
+  this.id=randomId();this.hostToken=randomId();this.createdAt=now;this.lastHost=now;
+  this.invitations=Object.fromEntries(roles.filter(r=>r==='spectator'||(mode==='play'?r!=='editor':r==='editor')).map(r=>[r,randomId()]));
   this.state={version:1,roomId:this.id,mode,revision:0,tree:createTree(root),orientation:'white',result:'*',closed:false,hostActive:true};
  }
  get expired(){return Date.now()-this.lastHost>2*60*60*1000;}
@@ -92,7 +93,7 @@ export class Room {
    case 'select':if(!canStudy(s,role))throw Error('Selection is available only to study editors.');s.tree=selectNode(s.tree,a.node);break;
    case 'flip':if(role!=='host')throw Error('Only the host controls shared display orientation.');s.orientation=s.orientation==='white'?'black':'white';break;
    case 'close':if(role!=='host')throw Error('Only the host can close the room.');s.closed=true;break;
-   case 'revoke':if(role!=='host'||!this.invitations[a.role])throw Error('Cannot revoke this role.');this.invitations[a.role]=crypto.randomUUID();break;
+   case 'revoke':if(role!=='host'||!this.invitations[a.role])throw Error('Cannot revoke this role.');this.invitations[a.role]=randomId();break;
   }
   s.revision++;this.state=s;this.receipts.set(command.id,{token,signature});
   if(this.receipts.size>4096)this.receipts.delete(this.receipts.keys().next().value!);

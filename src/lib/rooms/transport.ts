@@ -1,3 +1,4 @@
+import {randomId} from './id';
 import {Room,validAccess,type Access,type RoomMode,type RoomView,type Command} from './protocol';
 export type TransportKind='tabs'|'lan';
 type Request={op:'read'|'command';access:Access;command?:Command};
@@ -24,7 +25,7 @@ export function connectTabRoom(access:Access):RoomClient{
  const channel=new BroadcastChannel('oct-room-v1:'+access.roomId);
  const pending=new Map<string,{resolve:(v:RoomView)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}>();
  channel.onmessage=e=>{const m=e.data,p=pending.get(m?.requestId);if(m?.type!=='response'||!p)return;pending.delete(m.requestId);clearTimeout(p.timer);try{p.resolve(unwrap(m.response));}catch(e){p.reject(e instanceof Error?e:Error(String(e)));}};
- function send(request:Request){return new Promise<RoomView>((resolve,reject)=>{const requestId=crypto.randomUUID(),timer=setTimeout(()=>{pending.delete(requestId);reject(Error('Host tab unavailable. Keep the room host open.'));},2500);pending.set(requestId,{resolve,reject,timer});channel.postMessage({type:'request',requestId,request});});}
+ function send(request:Request){return new Promise<RoomView>((resolve,reject)=>{const requestId=randomId(),timer=setTimeout(()=>{pending.delete(requestId);reject(Error('Host tab unavailable. Keep the room host open.'));},2500);pending.set(requestId,{resolve,reject,timer});channel.postMessage({type:'request',requestId,request});});}
  return {read:()=>send({op:'read',access}),send:command=>send({op:'command',access,command}),close:()=>{channel.close();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Room connection closed.'));}pending.clear();}};
 }
 async function lanPost<T>(payload:unknown):Promise<T>{

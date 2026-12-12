@@ -129,3 +129,7 @@ The shared distance controls can explicitly enable the first connected standard-
 ### Phase 104E/F/H — shared display/controller and room reducer (initial candidate)
 
 Shared rooms route with board-only presentation, optional hidden phone board, typed/dictated/remote commands, role invitations and revocation. In-memory authority enforces play seats and turns, legal moves, study branches, revision checks, duplicate command receipts, host heartbeat and closure. Same-device BroadcastChannel prototype connects browser tabs; no physical networking in that mode. LAN client contract added, companion server follows separately. Explicit completed game save reuses local library; study rooms remain ephemeral. No QR, bot, engine panel, private guesses or hosted relay yet. CI required.
+
+### Phase 104J — trusted-LAN companion (initial candidate)
+
+Optional Node HTTP companion serves a root-path static build and authoritative in-memory rooms, using same-origin JSON requests. Default loopback binding; explicit LAN binding enables household Wi-Fi clients. Host checks, origin checks, bounded request sizes, room/rate limits, role tokens and revision checks. No CORS, public deployment, TLS, QR generator, account sign-in, persistence of room state, or internet exposure. Browser clients poll at 1.2 s; host inactivity pauses mutation after 30 s. Use trusted Wi-Fi only and the LAN address on host and phones; insecure origins limit speech/clipboard/service workers. Node HTTP integration test added. Real devices/network acceptance outstanding.
