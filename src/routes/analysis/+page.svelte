@@ -1,5 +1,5 @@
 <script lang="ts">
- import {onMount} from 'svelte';
+ import {onMount,onDestroy} from 'svelte';
  import {base} from '$app/paths';
  import {goto} from '$app/navigation';
  import {Chess} from 'chess.js';
@@ -18,6 +18,7 @@
  import {saveGames,readGame} from '$lib/personal-history/storage';
  import {createTree,addMove,selectNode,pathTo,playedMoves,fromPgn,pvSan,type Tree} from '$lib/analysis/tree';
  import {listWorkspaces,saveWorkspace,removeWorkspace} from '$lib/analysis/workspace-storage';
+ import {listDrafts,saveDraft,deleteDraft,MAX_DRAFTS} from '$lib/analysis/draft-storage';
  import {validateWorkspace,type Workspace} from '$lib/analysis/workspace';
  import LineBrowser from '$lib/analysis/LineBrowser.svelte';
  import {navigationTarget} from '$lib/analysis/navigation';
@@ -42,16 +43,29 @@
  let catalogue=$state.raw<Catalogue|null>(null),catalogueError=$state('');
  let named=$derived(catalogue?identify(catalogue,path.map(n=>n.fen)):[]);
  let continuations=$derived(catalogue?.continuations.get(positionKey(fen))||[]);
- function prepareOpenings(id:string|null=null){catalogueError='';loadCatalogue().then(c=>{catalogue=c;if(id){const e=c.entries.find(e=>e.id===id);if(!e){notice='Opening not found.';return;}const t=fromPgn(e.pgn);tree=selectNode(t,t.nodes.length-1);notice=e.name+' loaded. Use the move tree to follow the opening from the start.';}}).catch(e=>catalogueError=String(e));}
+ function prepareOpenings(id:string|null=null){const token=loadGeneration;catalogueError='';loadCatalogue().then(c=>{catalogue=c;if(id&&alive&&token===loadGeneration){const e=c.entries.find(e=>e.id===id);if(!e){notice='Opening not found.';return;}const t=fromPgn(e.pgn);tree=selectNode(t,t.nodes.length-1);notice=e.name+' loaded. Use the move tree to follow the opening from the start.';}}).catch(e=>catalogueError=String(e));}
  let repertoire=$state<Line[]>([]),repColor=$state<Color>('white'),repName=$state(''),repNotes=$state('');
  let prepared=$derived(recommendations(repertoire,repColor,fen));
  function refreshRepertoire(){try{repertoire=listLines();}catch(e){notice=String(e);}}
  function saveRepertoire(){try{const name=repName.trim()||named[0]?.name||'My opening line';const now=Date.now();saveLine({id:crypto.randomUUID(),name,color:repColor,pgn:pgn(),notes:repNotes.trim(),createdAt:now,updatedAt:now});refreshRepertoire();repName='';repNotes='';notice='Saved to your '+repColor+' repertoire.';}catch(e){notice=String(e);}}
  let annotations=$state<Record<string,Mark[]>>({}),markFrom=$state(''),markTo=$state(''),markColor=$state<Mark['brush']>('green');
  let userShapes=$derived<DrawShape[]>((annotations[String(tree.current)]??[]).map(m=>({orig:m.orig as Key,...(m.dest?{dest:m.dest as Key}:{}),brush:m.brush})));
- function setMarks(id:number,marks:Mark[]){const next={...annotations};if(marks.length)next[String(id)]=marks;else delete next[String(id)];annotations=next;}
+ function setMarks(id:number,marks:Mark[]){loadGeneration++;const next={...annotations};if(marks.length)next[String(id)]=marks;else delete next[String(id)];annotations=next;}
  function editMark(){try{const m:Mark={orig:markFrom.trim().toLowerCase(),brush:markColor,...(markTo.trim()?{dest:markTo.trim().toLowerCase()}: {})};setMarks(tree.current,toggleMark(annotations[String(tree.current)]??[],m));markFrom='';markTo='';notice='Annotation updated.';}catch(e){notice=String(e);}}
  let workspaces=$state.raw<Workspace[]>([]),workspaceName=$state(''),workspaceNotes=$state(''),activeWorkspace=$state.raw<Workspace|null>(null),workspaceBusy=$state(false),workspaceMessage=$state('');
+ let draftEnabled=$state(true),drafts=$state.raw<Workspace[]>([]),draftMessage=$state(''),draftId=$state(''),draftReady=$state(false),draftBusy=$state(false);
+ let draftCreated=0,draftStamp=0,lastQueued='',draftQueue:Promise<void>=Promise.resolve(),alive=true,loadGeneration=0;
+ function newDraftSession(){draftId=crypto.randomUUID();draftCreated=Date.now();draftStamp=0;lastQueued='';}
+ function draftData(){return {name:workspaceName.trim()||'Untitled analysis',notes:workspaceNotes,orientation,tree:$state.snapshot(tree),annotations:$state.snapshot(annotations)};}
+ function meaningful(){return tree.nodes.length>1||tree.nodes[0].fen!==createTree().nodes[0].fen||Object.keys(annotations).length>0||!!workspaceName.trim()||!!workspaceNotes.trim()||orientation==='black';}
+ async function refreshDrafts(){try{const rows=await listDrafts();if(alive)drafts=rows;}catch(e){if(alive)draftMessage=String(e);}}
+ function queueDraft(data:ReturnType<typeof draftData>,id:string){if(!id)return;const signature=JSON.stringify(data);if(signature===lastQueued&&id===draftId)return;lastQueued=signature;const updatedAt=Math.max(Date.now(),draftCreated,draftStamp+1);draftStamp=updatedAt;const w:Workspace={...data,id,createdAt:draftCreated,updatedAt};if(alive)draftMessage='Saving recovery draft…';draftQueue=draftQueue.catch(()=>{}).then(async()=>{await saveDraft(w);if(alive&&id===draftId)draftMessage='Recovery draft saved.';if(alive)await refreshDrafts();}).catch(e=>{if(id===draftId)lastQueued='';if(alive)draftMessage='Recovery save failed: '+String(e)+' — check storage or remove an old draft (limit '+MAX_DRAFTS+').';});}
+ function checkpoint(){if(draftReady&&draftEnabled&&meaningful())queueDraft(draftData(),draftId);}
+ function beforeReplacement(){checkpoint();loadGeneration++;newDraftSession();}
+ function recoverDraft(w:Workspace){if(workspaceBusy||draftBusy)return;try{validateWorkspace(w);if(meaningful()&&!confirm('Replace current board with a copy of this recovery draft?'))return;beforeReplacement();tree=structuredClone(w.tree);annotations=structuredClone(w.annotations??{});orientation=w.orientation;workspaceName=w.name;workspaceNotes=w.notes;activeWorkspace=null;promotion=null;boardRevision++;draftMessage='Recovered draft as a new editing session; original draft retained.';}catch(e){draftMessage=String(e);}}
+ async function removeDraft(w:Workspace){if(draftBusy||w.id===draftId||!confirm('Delete this recovery draft? Named workspaces are unchanged.'))return;draftBusy=true;try{await deleteDraft(w.id,w.updatedAt);await refreshDrafts();draftMessage='Recovery draft deleted.';}catch(e){draftMessage=String(e);}finally{draftBusy=false;}}
+ $effect(()=>{if(!draftReady||!draftEnabled||!meaningful())return;const id=draftId,data=draftData();const timer=setTimeout(()=>queueDraft(data,id),400);return()=>clearTimeout(timer);});
+ onDestroy(()=>{checkpoint();alive=false;loadGeneration++;});
  async function refreshWorkspaces(){try{workspaces=await listWorkspaces();}catch(e){workspaceMessage=String(e);}}
  async function storeWorkspace(update:boolean){if(workspaceBusy)return;workspaceBusy=true;try{
   const old=update?activeWorkspace:null;if(update&&!old)throw Error('Open a saved workspace first.');
@@ -59,10 +73,10 @@
   const w:Workspace={id:old?.id||crypto.randomUUID(),name:workspaceName.trim(),notes:workspaceNotes,createdAt:old?.createdAt??now,updatedAt:now,orientation,tree:$state.snapshot(tree),annotations:$state.snapshot(annotations)};
   await saveWorkspace(w,old?.updatedAt??null);activeWorkspace=w;await refreshWorkspaces();workspaceMessage='Workspace saved.';
  }catch(e){workspaceMessage=String(e)+' — if another tab edited this workspace, reload it or save a new copy.';}finally{workspaceBusy=false;}}
- function openWorkspace(w:Workspace){if(workspaceBusy)return;try{validateWorkspace(w);if((tree.nodes.length>1||Object.keys(annotations).length)&&!confirm('Replace the current analysis board with this saved workspace? Unsaved changes will be lost.'))return;tree=structuredClone(w.tree);annotations=structuredClone(w.annotations??{});orientation=w.orientation;activeWorkspace=w;workspaceName=w.name;workspaceNotes=w.notes;promotion=null;boardRevision++;workspaceMessage='Workspace loaded.';}catch(e){workspaceMessage=String(e);}}
+ function openWorkspace(w:Workspace){if(workspaceBusy)return;try{validateWorkspace(w);if(meaningful()&&!confirm('Replace the current analysis board with this saved workspace? Unsaved changes will be lost.'))return;beforeReplacement();tree=structuredClone(w.tree);annotations=structuredClone(w.annotations??{});orientation=w.orientation;activeWorkspace=w;workspaceName=w.name;workspaceNotes=w.notes;promotion=null;boardRevision++;workspaceMessage='Workspace loaded.';}catch(e){workspaceMessage=String(e);}}
  async function deleteWorkspace(w:Workspace){if(workspaceBusy||!confirm('Delete this saved workspace?'))return;workspaceBusy=true;try{await removeWorkspace(w.id,w.updatedAt);if(activeWorkspace?.id===w.id)activeWorkspace=null;await refreshWorkspaces();workspaceMessage='Workspace deleted. Current board remains open.';}catch(e){workspaceMessage=String(e);}finally{workspaceBusy=false;}}
  let generation=0;
- onMount(()=>{loaded=true;void refreshWorkspaces();refreshRepertoire();const params=new URLSearchParams(location.search);const id=params.get('game');const prep=params.get('prep');prepareOpenings(id||prep?null:params.get('opening'));if(!id&&prep){try{const moves=prep.trim().split(/\s+/);if(moves.length>40||!moves.every(m=>/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)))throw Error('Invalid preparation path');let t=createTree();for(const m of moves)t=addMove(t,m);tree=t;orientation=params.get('side')==='black'?'black':'white';repColor=orientation;notice='Observed opponent reply loaded. Explore a response, then save a prepared repertoire line.';}catch(e){notice=String(e);}}if(id){readGame(id).then(g=>{if(!g||g.variant==='checkers'){notice='Saved chess game not found on this device.';return;}const t=fromPgn(g.pgn),key=params.get('position');const ply=params.get('ply');const match=key?t.nodes.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?t.nodes[Number(ply)]:undefined;tree=match?selectNode(t,match.id):t;notice=key&&!match?'Requested position not found in this game. Loaded from the start.':'Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
+ onMount(()=>{newDraftSession();draftReady=true;void refreshDrafts();loaded=true;void refreshWorkspaces();refreshRepertoire();const params=new URLSearchParams(location.search);const id=params.get('game');const prep=params.get('prep');prepareOpenings(id||prep?null:params.get('opening'));if(!id&&prep){try{const moves=prep.trim().split(/\s+/);if(moves.length>40||!moves.every(m=>/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)))throw Error('Invalid preparation path');let t=createTree();for(const m of moves)t=addMove(t,m);tree=t;orientation=params.get('side')==='black'?'black':'white';repColor=orientation;notice='Observed opponent reply loaded. Explore a response, then save a prepared repertoire line.';}catch(e){notice=String(e);}}if(id){const token=loadGeneration;readGame(id).then(g=>{if(!alive||token!==loadGeneration)return;if(!g||g.variant==='checkers'){notice='Saved chess game not found on this device.';return;}const t=fromPgn(g.pgn),key=params.get('position');const ply=params.get('ply');const match=key?t.nodes.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?t.nodes[Number(ply)]:undefined;tree=match?selectNode(t,match.id):t;notice=key&&!match?'Requested position not found in this game. Loaded from the start.':'Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
  $effect(()=>{
   const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
   result=null;evalError='';pending=false;
@@ -75,8 +89,8 @@
   },220);
   return ()=>{controller.abort();clearTimeout(timer);generation++;};
  });
- function select(id:number){promotion=null;tree=selectNode(tree,id);notice='';}
- function playUci(uci:string){try{tree=addMove(tree,uci);promotion=null;notice='';}catch(e){notice=String(e);promotion=null;boardRevision++;}}
+ function select(id:number){loadGeneration++;promotion=null;tree=selectNode(tree,id);notice='';}
+ function playUci(uci:string){loadGeneration++;try{tree=addMove(tree,uci);promotion=null;notice='';}catch(e){notice=String(e);promotion=null;boardRevision++;}}
  function onMove(from:Key,to:Key){
   const candidates=position.moves({verbose:true}).filter(m=>m.from===from&&m.to===to);
   if(!candidates.length){boardRevision++;return;}
@@ -87,8 +101,8 @@
  function next(){if(current.children.length)select(current.children[0]);}
  function end(){let n=current;while(n.children.length)n=tree.nodes[n.children[0]];select(n.id);}
  function keys(e:KeyboardEvent){if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||promotion||e.target instanceof HTMLElement&&(['INPUT','TEXTAREA','SELECT','BUTTON'].includes(e.target.tagName)||e.target.isContentEditable))return;const id=navigationTarget(tree,e.key);if(id!==null){e.preventDefault();select(id);}}
- function reset(){annotations={};activeWorkspace=null;workspaceName='';workspaceNotes='';tree=createTree();promotion=null;notice='';boardRevision++;}
- function load(){try{const raw=input.trim();if(!raw)throw Error('Paste a PGN or FEN first.');if(!raw.includes('\n')&&/^[prnbqkPRNBQK1-8]+(?:\/[prnbqkPRNBQK1-8]+){7}\s/.test(raw))tree=createTree(raw);else tree=fromPgn(raw);annotations={};activeWorkspace=null;workspaceName='';workspaceNotes='';promotion=null;notice='Position loaded. PGN imports retain the main line.';boardRevision++;}catch(e){notice='Could not load position or game: '+String(e);}}
+ function reset(){beforeReplacement();annotations={};activeWorkspace=null;workspaceName='';workspaceNotes='';tree=createTree();promotion=null;notice='';boardRevision++;}
+ function load(){try{const raw=input.trim();if(!raw)throw Error('Paste a PGN or FEN first.');const next=!raw.includes('\n')&&/^[prnbqkPRNBQK1-8]+(?:\/[prnbqkPRNBQK1-8]+){7}\s/.test(raw)?createTree(raw):fromPgn(raw);beforeReplacement();tree=next;annotations={};activeWorkspace=null;workspaceName='';workspaceNotes='';promotion=null;notice='Position loaded. PGN imports retain the main line.';boardRevision++;}catch(e){notice='Could not load position or game: '+String(e);}}
  function pgn(){return movesToPgn(playedMoves(tree),{Event:'Analysis line',Result:'*'});}
  function copy(text:string){navigator.clipboard.writeText(text).then(()=>notice='Copied to clipboard.').catch(e=>notice=String(e));}
  function download(){const url=URL.createObjectURL(new Blob([pgn()],{type:'application/x-chess-pgn'}));const a=document.createElement('a');a.href=url;a.download='analysis-line.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -96,7 +110,7 @@
  function train(){setPractice({fen,label:'Analysis position',moves:playedMoves(tree)});void goto(base+'/train');}
  function review(){const moves=playedMoves(tree);if(!moves.length)return;setReviewRequest({game:{white:{name:'White'},black:{name:'Black'},result:'*',speed:'analysis',pgn:pgn()},moves,orientation});void goto(base+'/review');}
 </script>
-<svelte:window onkeydown={keys}/>
+<svelte:window onkeydown={keys} onpagehide={checkpoint}/>
 <svelte:head><title>Analysis Board | Chess Opening Trainer</title></svelte:head>
 <section class="wrap">
  <header><h1>Analysis board</h1><p>Explore any legal move, compare variations, and study positions with local Stockfish.</p></header>
@@ -132,7 +146,7 @@
     {#if prepared.length}<p class="muted">Your prepared moves at this position</p>{#each prepared as move}<div class="pv"><button disabled={!!promotion} onclick={()=>playUci(move.uci)}>{move.san}</button><span>{move.lines.join(', ')}</span></div>{/each}{:else}<p class="muted">No prepared move for this side at the current position.</p>{/if}
     <div class="controls"><input bind:value={repName} placeholder="Line name (optional)" aria-label="Repertoire line name"/></div><textarea bind:value={repNotes} placeholder="Notes or plans (optional)" rows="2" aria-label="Repertoire notes"></textarea><button onclick={saveRepertoire} disabled={path.length<2}>Save current line to repertoire</button>
    </div>
-   <div class="panel"><h2>Saved analysis workspaces</h2><p class="muted">Save all branches, current position, board orientation and notes. PGN line export remains separate. Position arrows and square circles are saved with the workspace. Live engine evaluations are not saved.</p>
+   <div class="panel"><h2>Analysis recovery</h2><label><input type="checkbox" bind:checked={draftEnabled}/> Automatically save recovery drafts</label><p class="muted">Drafts are separate from named workspaces. Recover a copy after reload, or delete old drafts. Up to {MAX_DRAFTS} drafts on this device.</p><div class="controls"><button onclick={checkpoint} disabled={!draftEnabled||!meaningful()}>Save recovery now</button></div><p aria-live="polite">{draftMessage}</p><div class="workspace-list">{#each drafts as d (d.id)}<div class="controls"><button class="workspace-pick" disabled={draftBusy||d.id===draftId} onclick={()=>recoverDraft(d)}>{d.name} · {d.tree.nodes.length-1} moves · {new Date(d.updatedAt).toLocaleString()}{d.id===draftId?' (current)':''}</button><button disabled={draftBusy||d.id===draftId} aria-label={'Delete recovery draft '+d.name} onclick={()=>removeDraft(d)}>Delete draft</button></div>{:else}<p>No recovery drafts yet.</p>{/each}</div></div><div class="panel"><h2>Saved analysis workspaces</h2><p class="muted">Save all branches, current position, board orientation and notes. PGN line export remains separate. Position arrows and square circles are saved with the workspace. Live engine evaluations are not saved.</p>
     <label>Workspace name <input aria-label="Workspace name" bind:value={workspaceName} maxlength="160" placeholder="e.g. Scotch preparation"/></label><label>Workspace notes <textarea aria-label="Workspace notes" bind:value={workspaceNotes} maxlength="20000" rows="3"></textarea></label>
     <div class="controls"><button disabled={workspaceBusy||!workspaceName.trim()} onclick={()=>storeWorkspace(false)}>Save new workspace</button>{#if activeWorkspace}<button disabled={workspaceBusy||!workspaceName.trim()} onclick={()=>storeWorkspace(true)}>Update workspace</button>{/if}</div>
     <div class="workspace-list">{#each workspaces as w (w.id)}<div class="controls"><button class="workspace-pick" disabled={workspaceBusy} onclick={()=>openWorkspace(w)}>{w.name} · {w.tree.nodes.length-1} moves</button><button disabled={workspaceBusy} aria-label={'Delete workspace '+w.name} onclick={()=>deleteWorkspace(w)}>Delete</button></div>{:else}<p>No saved workspaces yet.</p>{/each}</div><p aria-live="polite">{workspaceMessage}</p>
