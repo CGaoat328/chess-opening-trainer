@@ -1,4 +1,5 @@
 import {randomId} from './id';
+import {validateWorkspace} from '../analysis/workspace';
 import {validateGameCheckpoint,replayChess,replayCheckers,type GameCheckpoint} from './game-checkpoint';
 import {Chess} from 'chess.js';
 import {createTree,addMove,selectNode,pathTo,type Tree} from '../analysis/tree';
@@ -79,13 +80,16 @@ export function canMove(s:Snapshot,role:Role){
 export function canCheckers(s:Snapshot,role:Role){return s.mode==='checkers'&&!!s.checkers&&!s.closed&&s.hostActive&&s.result==='*'&&role===(s.checkers.position.turn===1?'black':'white');}
 export function canStudy(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&!s.challenge&&s.mode==='study'&&(role==='host'||role==='editor'||role==='presenter');}
 export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&(role==='host'||role==='presenter');}
-export class Room {
+// Private server authority data. Never send this record in a room response,
+ // put it in an application backup, or accept it from a room client.
+ export type GameAuthority={version:1;hostToken:string;createdAt:number;lastHost:number;snapshot:Snapshot;invitations:Partial<Record<SeatRole,string>>;receipts:[string,{token:string;signature:string}][]};
+ export class Room {
  readonly id:string;readonly hostToken:string;readonly createdAt:number;
  private invitations:Partial<Record<SeatRole,string>>;
  private guests:GuestInvite[]=[];private nextGuest=1;
  private proposals:{owner:string;value:Proposal}[]=[];
  private expected:string|undefined;private guesses=new Map<string,{name:string;uci:string;san:string}>();
- private state:Snapshot;private lastHost:number;private seedTree:Tree;
+ private state:Snapshot;private lastHost:number;private seedTree:Tree;private awaitingHost=false;
  private receipts=new Map<string,{token:string;signature:string}>();
  constructor(mode:RoomMode,now=Date.now(),settings:RoomSettings={}){
   if(mode!=='play'&&mode!=='study'&&mode!=='bot'&&mode!=='checkers')throw Error('Invalid room mode.');
@@ -121,6 +125,55 @@ export class Room {
   this.invitations=Object.fromEntries(roles.filter(r=>r==='spectator'||r==='presenter'||(mode==='play'||mode==='checkers'?r!=='editor':mode==='bot'?r===humanColor:r==='editor')).map(r=>[r,randomId()]));
   this.state={version:1,roomId:this.id,mode,revision:0,treeGeneration:0,gameEpoch:0,presentation:{layout:'board',marks:true},tree,orientation:checkpoint?.orientation??settings.studyOrientation??'white',result:'*',closed:false,hostActive:true,...(mode==='bot'?{humanColor,difficulty}:{}),...(mode==='study'?{engineEnabled:false,comments:annotated?.comments||{},annotations:annotated?.annotations||{}}:{}),...(mode==='checkers'?{checkers:checkpoint?.mode==='checkers'?{position:replayCheckers(checkpoint.paths),paths:checkpoint.paths}:{position:initial(),paths:[]}}:{})};
  }
+ // Export only two-player authority in this first persistence format.
+ exportGameAuthority():GameAuthority{
+  if(this.state.mode!=='play'&&this.state.mode!=='checkers')throw Error('Unsupported durable room activity.');
+  return structuredClone({version:1,hostToken:this.hostToken,createdAt:this.createdAt,lastHost:this.lastHost,snapshot:this.state,invitations:this.invitations,receipts:[...this.receipts]});
+ }
+ static restoreGameAuthority(input:GameAuthority):Room{
+  const a=structuredClone(input),s=a?.snapshot;
+  const time=(v:number)=>Number.isSafeInteger(v)&&v>=0;
+  if(a?.version!==1||!s||s.version!==1||!validAccess({roomId:s.roomId,token:a.hostToken})||
+   !time(a.createdAt)||!time(a.lastHost)||a.lastHost<a.createdAt||!time(s.revision)||
+   s.treeGeneration!==0||s.gameEpoch!==0||typeof s.closed!=='boolean'||!['white','black'].includes(s.orientation)||
+   !['*','1-0','0-1','1/2-1/2'].includes(s.result)||(s.mode!=='play'&&s.mode!=='checkers'))throw Error('Invalid game authority.');
+  if(!s.presentation||!['board','notation'].includes(s.presentation.layout)||typeof s.presentation.marks!=='boolean'||s.presentation.compare!==undefined)throw Error('Invalid authority presentation.');
+  if(s.challenge||s.evaluation||s.engineEnabled||s.comments||s.annotations)throw Error('Unexpected study data in game authority.');
+  const seats=['white','black','spectator','presenter'];
+  if(!a.invitations||Object.keys(a.invitations).length!==seats.length||!seats.every(seat=>tokenPattern.test(a.invitations[seat as SeatRole]??''))||
+   new Set([a.hostToken,...Object.values(a.invitations)]).size!==5)throw Error('Invalid authority invitations.');
+  validateWorkspace({id:s.roomId,name:'Room authority',notes:'',createdAt:a.createdAt,updatedAt:a.lastHost,orientation:s.orientation,tree:s.tree});
+  if(s.tree.nodes[0].fen!==new Chess().fen()||s.tree.nodes.length>513||s.tree.current!==s.tree.nodes.length-1||s.tree.nodes.some(n=>n.children.length>1))throw Error('Invalid authority game tree.');
+  if(s.mode==='play'){
+   if(s.checkers||resultOf(roomPosition(s.tree))!==s.result)throw Error('Invalid authority chess result.');
+  }else{
+   const c=s.checkers;
+   if(!c||s.tree.nodes.length!==1||!Array.isArray(c.paths)||c.paths.length>2048)throw Error('Invalid authority checkers state.');
+   const states=replay(c.paths),last=states.at(-1)!;
+   if(JSON.stringify(last.board)!==JSON.stringify(c.position.board)||last.turn!==c.position.turn||c.position.result!==s.result)throw Error('Invalid authority checkers position.');
+   if(c.drawOffer!==undefined&&(!['white','black'].includes(c.drawOffer)||s.result!=='*'))throw Error('Invalid authority draw offer.');
+   if(c.drawReason){
+    const claims=drawClaims(states);
+    const valid=c.drawReason==='Draw agreed'||c.drawReason==='40 moves each without progress'&&claims.quiet||claims.repeat.some(m=>c.drawReason==='Third occurrence with intended move '+m);
+    if(!valid||last.result!=='*'||s.result!=='1/2-1/2')throw Error('Invalid authority draw reason.');
+   }else if(last.result!==s.result)throw Error('Invalid authority checkers result.');
+  }
+  if(!Array.isArray(a.receipts)||a.receipts.length>4096||a.receipts.length>s.revision)throw Error('Invalid authority receipts.');
+  const ids=new Set<string>();
+  for(const item of a.receipts){
+   if(!Array.isArray(item)||item.length!==2)throw Error('Invalid authority receipt.');
+   const [id,r]=item;
+   if(typeof id!=='string'||!tokenPattern.test(id)||ids.has(id)||!r||typeof r.token!=='string'||!tokenPattern.test(r.token)||typeof r.signature!=='string'||r.signature.length>16384)throw Error('Invalid authority receipt.');
+   const command=parseCommand(JSON.parse(r.signature));
+   if(command.id!==id||command.revision>=s.revision||JSON.stringify(command)!==r.signature)throw Error('Invalid authority receipt command.');
+   ids.add(id);
+  }
+  const room=new Room(s.mode,a.createdAt);
+  // The constructor is used to initialize all other private fields; replace
+  // only the validated authority fields with a defensive copy.
+  Object.assign(room,{id:s.roomId,hostToken:a.hostToken,lastHost:a.lastHost,state:s,invitations:a.invitations,receipts:new Map(a.receipts),awaitingHost:true});
+  return room;
+ }
  get expired(){return Date.now()-this.lastHost>2*60*60*1000;}
  get closed(){return this.state.closed;}
  private role(token:string):Role{
@@ -129,9 +182,9 @@ export class Room {
   if(this.guests.some(g=>g.token===token))return 'guest';
   throw Error('Room invitation is invalid or revoked.');
  }
- private active(now:number){return now-this.lastHost<=30000;}
+ private active(now:number){return !this.awaitingHost&&now-this.lastHost<=30000;}
  read(token:string,now=Date.now()):RoomView{
-  const role=this.role(token);if(role==='host'&&!this.state.closed)this.lastHost=now;
+  const role=this.role(token);if(role==='host'&&!this.state.closed){this.lastHost=now;this.awaitingHost=false;}
   const snapshot=structuredClone({...this.state,hostActive:this.active(now)});
   if(snapshot.challenge){snapshot.tree=createTree(snapshot.tree.nodes[snapshot.tree.current].fen);delete snapshot.evaluation;delete snapshot.comments;delete snapshot.annotations;snapshot.presentation={layout:'board',marks:false};snapshot.engineEnabled=false;}
   const ownGuess=role==='guest'?this.guesses.get(token)?.san:undefined;
@@ -142,7 +195,7 @@ export class Room {
   const old=this.receipts.get(command.id);
   if(old){if(old.token!==token||old.signature!==signature)throw Error('Conflicting command identifier.');return {...this.read(token,now),duplicate:true};}
   if(this.state.closed)throw Error('Room is closed.');
-  if(role==='host')this.lastHost=now;
+  if(role==='host'){this.lastHost=now;this.awaitingHost=false;}
   if(!this.active(now))throw Error('Host disconnected. Room is paused.');
   if(command.revision!==this.state.revision)throw Error('Position changed. Refresh before submitting another command.');
   const s={...this.state,hostActive:true},a=command.action;
