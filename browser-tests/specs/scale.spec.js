@@ -42,3 +42,19 @@ test('cold library scan, replay and IndexedDB point reads at scale',async({page}
   console.log('IDB',JSON.stringify({total,...timings,reloadMs:scanned-start,replayMs:Date.now()-scanned}));
  }
 });
+
+test('bulk Stockfish saves a 40-ply game once and reuses it after reload',async({page})=>{
+ test.setTimeout(120000);
+ const moves='1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 11. c4 c6 12. Nc3 Qc7 13. Be3 Bb7 14. Rc1 Rfe8 15. a3 Bf8 16. Ba2 h6 17. b4 exd4 18. Nxd4 Ne5 19. cxb5 axb5 20. Ndxb5 Qb8 *';
+ await page.goto('./my-games');
+ await page.locator('input[type=file]').setInputFiles({name:'study.pgn',mimeType:'text/plain',buffer:Buffer.from('[White "Synthetic"]\n[Black "Tester"]\n[Result "*"]\n\n'+moves)});
+ await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+ await page.evaluate(()=>localStorage.setItem('personal-explorer-accounts','pgn:Synthetic\npdn:Black'));
+ for(const cached of [false,true]){
+  const start=Date.now();
+  await page.goto('./bulk-analysis');
+  await page.getByRole('button',{name:'Analyze / resume'}).click();
+  await expect(page.getByText(cached?/0 newly saved, 1 already analyzed, 0 failed/:/1 newly saved, 0 already analyzed, 0 failed/)).toBeVisible({timeout:60000});
+  console.log('BULK',JSON.stringify({cached,ms:Date.now()-start}));
+ }
+});

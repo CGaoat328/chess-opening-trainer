@@ -21,7 +21,7 @@
  async function refresh(){loading=true;try{const library=await readGames(),stored=await reports();const valid=await verifiedReports(library,stored,()=>!alive);if(alive){games=library;saved=valid;}}catch(e){if(alive)status=String(e);}finally{if(alive)loading=false;}}
  onMount(()=>{accounts=readAccounts();void refresh();});
  onDestroy(()=>{alive=false;if(signal)signal.cancelled=true;});
- async function start(){if(busy||loading)return;if(!identities.length||identities.some(a=>!a.username||!['any','chess.com','lichess','pgn','local'].includes(a.source))){status='Enter valid account names, one per line (platform:username).';return;}if(!eligible.length){status='No matching games. Import games or change filters.';return;}
+ async function start(){if(busy||loading)return;if(!identities.length){status='Enter valid account names, one per line (platform:username).';return;}if(!eligible.length){status='No matching games. Import games or change filters.';return;}
   busy=true;status='Analyzing locally. Keep this tab open.';errors=[];const token={cancelled:false};signal=token;
   try{accounts=saveAccounts(accounts);const p=await runBatch([...eligible],quality,saved,token,v=>{if(alive)progress=v;},(g,e)=>{if(alive)errors=[...errors,g.white+' vs '+g.black+': '+e].slice(-100);},r=>{if(alive)saved=[...saved.filter(x=>x.id!==r.id),r];});if(alive)status=(token.cancelled?'Paused. ':'Finished. ')+p.completed+' newly saved, '+p.cached+' already analyzed, '+p.failed+' failed. Resume by starting again.';}catch(e){if(alive)status=String(e);}finally{if(alive)busy=false;signal=null;}
  }
