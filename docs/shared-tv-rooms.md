@@ -188,3 +188,33 @@ Stop normally with Ctrl+C to release the state lock. After an abrupt termination
 - Retry a previously committed command with its original ID after restart; the revision must not advance again.
 - Attempt a second server using the same directory, an overlapping static directory, a corrupt file and a failed write; confirm safe refusal with no silently discarded state.
 - Check actual Windows permissions, normal shutdown, abrupt stop/stale-lock recovery, and physical phone reconnection. No Windows power-loss, physical-device or production acceptance is implied by the automated Linux tests.
+
+
+## Phase 113 — one-command local startup
+
+From a clean candidate checkout with Node 24, install the locked dependencies once:
+
+```powershell
+npm.cmd ci
+npm.cmd run room:start
+```
+
+This rebuilds the root-path local-first app and serves it only on loopback (127.0.0.1:4180). To share with phones or a TV on trusted Wi-Fi, explicitly choose:
+
+```powershell
+npm.cmd run room:start -- --trusted-lan
+```
+
+Use the printed LAN address on every device, not localhost. Stop the server with Ctrl+C before rebuilding. The launcher uses the current checkout's local Vite and tsx dependencies, not a global installation; it overrides inherited Pages base paths and development cloud flags. It does not install dependencies, alter PowerShell policy, change firewall rules, download additional packages, provision services or deploy anything.
+
+Optional persistent two-player games (use a private account-restricted directory outside the repo and build):
+
+```powershell
+$roomState = Join-Path $env:LOCALAPPDATA 'OpenChessTrainer\RoomState'
+New-Item -ItemType Directory -Force -Path $roomState | Out-Null
+npm.cmd run room:start -- --trusted-lan --state-dir "$roomState"
+```
+
+Review the directory ACL first. Use the same host address and port on restart. The ordinary launcher never enables persistence by itself. The original room:lan CLI remains available for an existing root build and separately configured HTTPS pilots. For flags run npm.cmd run room:start -- --help. Never port-forward or expose the plain HTTP companion publicly.
+
+The Windows CI smoke job builds from a disposable checkout and checks loopback startup, the room page, the API and inherited base-path isolation. It does not verify a user's firewall, real Wi-Fi, private directory ACL, physical TV/controller or Windows power-loss recovery. Integrated validation remains required.
