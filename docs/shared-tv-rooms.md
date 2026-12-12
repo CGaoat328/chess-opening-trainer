@@ -102,3 +102,7 @@ Shared study rooms can start from an explicitly supplied main-line PGN or FEN. H
 ### Group challenge checkpoint
 
 A study host can invite up to eight named-by-index guest controllers, set a prompt and optionally a single legal expected move, and lock one guess per guest. Host explicitly reveals answers; correctness is against the chosen move, not an engine judgment. The shared tree and engine lines are withheld during the round, and guesses are never added to personal recall statistics. The full study returns unchanged when the round ends. This is not yet a private variation sandbox or automatic group puzzle curriculum. The trusted tab and plain LAN transport limitations still apply.
+
+### Checkers room checkpoint
+
+Two-player English checkers uses the same room authority and invitation protocol, black first, complete mandatory capture sequences, explicit draw offers/claims, and local completed PDN save. The phone can tap pieces or type a complete numbered move; the TV renders the shared position. Checkers orientation remains fixed, and bot checkers and controller remapping remain future work. No public service or physical acceptance claim.

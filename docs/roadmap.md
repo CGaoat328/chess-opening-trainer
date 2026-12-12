@@ -141,3 +141,7 @@ Study creation accepts explicit PGN main line or FEN, stripping original metadat
 ### Phase 104L — private guess-the-move group challenge (initial candidate)
 
 Host adds up to eight individually invited challenge guests, starts a round from the current study position with an optional legal expected move, collects one private legal guess per guest and explicitly reveals or ends the round. During collection snapshots project only the current FEN, participant/submission counts and the requesting guest's own answer; original tree, engine evaluations, expected move and other guesses are omitted. Return to study restores the untouched tree. No personal training event is recorded. This is a manual challenge, not a curated automatic puzzle queue; trusted-tab transport is not confidential from same-origin scripts, LAN HTTP is not confidential against observers. No public service. CI required.
+
+### Phase 104M — shared English checkers (initial candidate)
+
+Room activity now includes two-player English checkers, using existing mandatory capture, complete jump paths, crowning, turn and result logic. Independent black/white controllers submit complete legal paths; spectators and host display cannot play. Phone supports tap path or typed full PDN move, draw offers/responses and legal draw claims. Completed games save once to local PDN library. No remote bot checkers, clocks, flipped checkers presentation or native gamepad checkers path input yet. Includes correction of FEN seed syntax that blocked the preceding room builds. CI required.

@@ -52,3 +52,8 @@ describe('private group guesses',()=>{
  expect(()=>r.apply(a.token,cmd(5,{kind:'guess',uci:'e7e5'}),1001)).toThrow();expect(()=>r.apply(h,cmd(5,{kind:'move',uci:'e7e5'}),1001)).toThrow();expect(()=>r.apply(b.token,cmd(5,{kind:'challenge-reveal'}),1001)).toThrow();r.apply(b.token,cmd(5,{kind:'guess',uci:'e7e5'}),1001);const revealed=r.apply(h,cmd(6,{kind:'challenge-reveal'}),1001);expect(revealed.snapshot.challenge?.expected).toBe('e5');expect(revealed.snapshot.challenge?.answers).toEqual([{name:a.name,san:'c5',correct:false},{name:b.name,san:'e5',correct:true}]);const end=r.apply(h,cmd(7,{kind:'challenge-end'}),1001);expect(end.snapshot.tree.nodes).toHaveLength(3);expect(end.snapshot.tree.current).toBe(1);expect(end.snapshot.challenge).toBeUndefined();
  });
 });
+
+
+describe('shared English checkers',()=>{
+ it('enforces black first, complete legal paths, draw offer roles and completion',()=>{const r=new Room('checkers',1000),h=r.read(r.hostToken,1000),b=h.invites!.black!,w=h.invites!.white!;const move=cmd(0,{kind:'checker-move',path:[17,24]});expect(()=>r.apply(w,move,1001)).toThrow('not permitted');expect(()=>r.apply(b,cmd(0,{kind:'checker-move',path:[17,31]}),1001)).toThrow();const v=r.apply(b,move,1001);expect(v.snapshot.checkers?.paths).toEqual([[17,24]]);expect(v.snapshot.checkers?.position.turn).toBe(-1);r.apply(w,cmd(1,{kind:'checker-offer'}),1001);expect(()=>r.apply(w,cmd(2,{kind:'checker-accept'}),1001)).toThrow();const drawn=r.apply(b,cmd(2,{kind:'checker-accept'}),1001);expect(drawn.snapshot.result).toBe('1/2-1/2');expect(drawn.snapshot.checkers?.drawReason).toBe('Draw agreed');expect(()=>r.apply(w,cmd(3,{kind:'checker-move',path:[40,33]}),1001)).toThrow();});
+});
