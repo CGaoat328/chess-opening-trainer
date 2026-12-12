@@ -17,7 +17,7 @@
  import {solution,advance,type PracticeMode,type Step} from '$lib/personal-puzzles/sequence';
  import {engine} from '$lib/engine/engine';
  import {judgeAlternative} from '$lib/personal-puzzles/alternatives';
- import {numberedLine} from '$lib/trainer/explain';
+ import PuzzleLesson from '$lib/personal-puzzles/PuzzleLesson.svelte';
  let accounts=$state(''),puzzles=$state.raw<Puzzle[]>([]),progress=$state.raw(new Map<string,Progress>()),theme=$state('all'),focus=$state<Focus>('all'),side=$state('both'),dueOnly=$state(true),loading=$state(false),saving=$state(false),message=$state(''),selected=$state<Puzzle|null>(null),wrong=$state(0),hints=$state(0),hint=$state(0),solved=$state(false),revealed=$state(false),graded=$state(false),revision=$state(0),promotion=$state<{from:Key;to:Key}|null>(null),clock=$state(0);
  let mode=$state<PracticeMode>('single'),steps=$state.raw<Step[]>([]),cursor=$state(0);
  let checkAlternatives=$state(false),checking=$state(false),acceptedAlternatives=$state(0),controller:AbortController|undefined;
@@ -68,7 +68,7 @@
  <p>{#if revealed}Solution revealed — not a completed solve.{:else}Decisions completed: {Math.ceil(cursor/2)} / {decisions}{/if}</p>{#if cursor>0}<p class="muted">Played line: {steps.slice(0,cursor).map(s=>s.san).join(" ")}</p>{/if}
  <div class="controls"><button onclick={showHint} disabled={hint>=2||solved||revealed||checking}>Hint {hint}/2</button><button onclick={reveal} disabled={solved||revealed}>Reveal</button><span>Incorrect attempts: {wrong}</span>{#if acceptedAlternatives}<span>Accepted alternatives: {acceptedAlternatives}</span>{/if}{#if checking}<button onclick={()=>{cancelCheck();revision++;message='Alternative check cancelled. No mistake counted.';}}>Cancel check</button>{/if}</div>
  {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}
- {#if solved||revealed}<h3>{selected.bestSan}</h3><p>Your original move: {selected.played} · {THEMES[selected.theme]||selected.theme}</p>{#if selected.reason}<p>{selected.reason}</p>{/if}<p>Engine line: {numberedLine(selected.fen,selected.pv)||selected.bestSan}</p><a href={base+'/analysis?game='+encodeURIComponent(selected.gameId)+'&ply='+selected.ply}>Study original game at this position</a>
+ {#if solved||revealed}<p>Theme: {THEMES[selected.theme]||selected.theme}</p>{#key selected.id}<PuzzleLesson puzzle={selected}/>{/key}<a href={base+'/analysis?game='+encodeURIComponent(selected.gameId)+'&ply='+selected.ply}>Study original game at this position</a>
  {#if !graded}<p>How difficult was this review?</p><div class="controls">{#each ['again','hard','good','easy'] as g}<button disabled={saving||(!solved&&g!=='again')||((wrong>0||hints>0)&&(g==='good'||g==='easy'))} onclick={()=>grade(g as Grade)}>{g}</button>{/each}</div>{:else}<button onclick={next}>Next exercise</button>{/if}{/if}
  {:else}<p>Generate exercises from completed engine reports, then select one from the queue.</p>{/if}
  <p aria-live="polite">{message}</p></section>
