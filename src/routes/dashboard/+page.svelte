@@ -1,0 +1,42 @@
+<script lang="ts">
+ import {onMount} from 'svelte';
+ import {base} from '$app/paths';
+ import {loadDashboard} from '$lib/training-dashboard/load';
+ import {score} from '$lib/personal-explorer/index';
+ import type {Counts} from '$lib/personal-explorer/index';
+ import type {RatingDay} from '$lib/training-dashboard/model';
+ let data=$state.raw<Awaited<ReturnType<typeof loadDashboard>>|null>(null),busy=$state(false),error=$state(''),seriesKey=$state(''),alive=true;
+ let series=$derived(data?.ratings.find(s=>s.key===seriesKey)||data?.ratings[0]);
+ let days=$derived(series?.days.slice(-90)||[]);
+ let graph=$derived.by(()=>{if(!days.length)return null;const low=Math.floor(Math.min(...days.map(d=>d.min))/50)*50,high=Math.max(low+50,Math.ceil(Math.max(...days.map(d=>d.max))/50)*50);const start=Date.parse(days[0].date),end=Date.parse(days[days.length-1].date);const x=(d:RatingDay)=>days.length===1?190:42+((Date.parse(d.date)-start)/(end-start||1))*298;const y=(n:number)=>120-(n-low)/(high-low)*102;return {low,high,points:days.map(d=>x(d)+','+y(d.average)).join(' '),markers:days.map(d=>({x:x(d),y:y(d.average),d}))};});
+ onMount(()=>{void refresh();return ()=>{alive=false;};});
+ async function refresh(){if(busy)return;busy=true;error='';try{const result=await loadDashboard();if(alive){data=result;if(!result.ratings.some(s=>s.key===seriesKey))seriesKey=result.ratings[0]?.key||'';}}catch(e){if(alive)error=String(e);}finally{if(alive)busy=false;}}
+ function scoreText(c:Counts){const v=score(c);return v===null?'—':(v*100).toFixed(1)+'%';}
+ function pct(n:number,d:number){return d?(n/d*100).toFixed(1)+'%':'—';}
+</script>
+<svelte:head><title>Training dashboard | Chess Opening Trainer</title></svelte:head>
+<section class="wrap">
+ <div class="heading"><div><h1>Training dashboard</h1><p>Your saved games, review queue and improvement indicators in one place.</p></div><button onclick={refresh} disabled={busy}>{busy?'Refreshing…':'Refresh'}</button></div>
+ {#if error}<p role="alert">{error} <a href={base+'/accounts'}>Check saved accounts</a></p>{/if}
+ {#if data}
+ <p class="muted">Local data · {data.accounts} saved account identities · Snapshot {new Date(data.asOf).toLocaleString()}</p>
+ <div class="metrics">
+  <div class="metric"><span>Matching chess games</span><strong>{data.totals.games}</strong><small>{data.recent.games} in last 30 UTC dates</small></div>
+  <div class="metric"><span>Analyzed games</span><strong>{data.analyzed}</strong><small>{pct(data.analyzed,data.totals.games)} coverage</small></div>
+  <div class="metric"><span>Previously studied, due</span><strong>{data.plan.due}</strong><small>{data.plan.newCount} new exercises available</small></div>
+  <div class="metric"><span>Repertoire lines</span><strong>{data.lines}</strong><small>White and Black</small></div>
+ </div>
+ <div class="layout">
+  <section class="panel"><h2>Suggested training today</h2><p class="muted">Recommendations reflect your local data, not a claim about your skill level.</p>{#each data.plan.tasks as task}<a class="task" href={base+task.path}><strong>{task.label}</strong><span>{task.description}</span></a>{/each}</section>
+  <section class="panel"><h2>Game results</h2><table><thead><tr><th>Period</th><th>W / D / L</th><th>Score</th></tr></thead><tbody>{#each [{label:'All saved',c:data.totals},{label:'Last 30 UTC dates',c:data.recent}] as row}<tr><td>{row.label}</td><td>{row.c.wins} / {row.c.draws} / {row.c.losses}</td><td>{scoreText(row.c)}</td></tr>{/each}</tbody></table><p class="muted">Score = wins plus half of draws divided by finished games. Unfinished / unknown results excluded from score: {data.totals.unknown} all-time.</p><h2>Puzzle review progress</h2><p>{data.plan.reviewed} of {data.puzzles} current exercises reviewed · {data.reviewTotals.reviews} recorded reviews</p><p>{data.reviewTotals.solved} solved attempts ({pct(data.reviewTotals.solved,data.reviewTotals.reviews)}) · {data.reviewTotals.wrong} incorrect moves · {data.reviewTotals.hints} hints</p><p class="muted">Solved includes assisted attempts; this is not a rating estimate.</p></section>
+ </div>
+ <section class="panel"><h2>Rating history</h2><p class="muted">Observed PGN rating tags, grouped by platform, username and estimated time control. Ratings are not necessarily post-game ratings; daily averages avoid inventing an order for games without timestamps. Separate platforms and time controls are never combined.</p>
+ {#if series&&graph}<label>Rating series <select bind:value={seriesKey}>{#each data.ratings as s}<option value={s.key}>{s.source} · {s.username} · {s.speed} ({s.games} games)</option>{/each}</select></label><p><strong>{series.days[series.days.length-1].average}</strong> latest observed daily average · {series.days[series.days.length-1].date} · {series.days.length} observed dates</p>
+ <svg class="chart" viewBox="0 0 360 145" role="img" aria-label="Observed daily average rating over the last 90 recorded dates">
+ <line x1="42" x2="340" y1="18" y2="18" stroke="var(--border)"/><line x1="42" x2="340" y1="120" y2="120" stroke="var(--border)"/><text x="4" y="22">{graph.high}</text><text x="4" y="124">{graph.low}</text><polyline points={graph.points} fill="none" stroke="var(--accent)" stroke-width="2"/>{#each graph.markers as p}<circle cx={p.x} cy={p.y} r="2.2" fill="var(--accent)"><title>{p.d.date}: {p.d.average}</title></circle>{/each}<text x="42" y="140">{days[0].date}</text>{#if days.length>1}<text x="340" y="140" text-anchor="end">{days[days.length-1].date}</text>{/if}</svg>
+ <details><summary>Latest 15 observed dates</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Average</th><th>Range</th><th>Games</th></tr></thead><tbody>{#each series.days.slice(-15).reverse() as d}<tr><td>{d.date}</td><td>{d.average}</td><td>{d.min}–{d.max}</td><td>{d.games}</td></tr>{/each}</tbody></table></div></details>
+ {:else}<p>No dated online games with usable rating tags for your saved identities. <a href={base+'/my-games'}>Import games</a>.</p>{/if}
+ </section>
+ {:else if busy}<p>Loading your local training data…</p>{/if}
+</section>
+<style>.wrap{max-width:1150px;margin:auto;min-width:0}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.heading h1{margin:0}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.metric,.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;min-width:0}.metric{display:grid;gap:4px}.metric strong{font-size:28px}.metric span,.metric small,.muted{color:var(--text-dim);font-size:13px}.layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.panel h2{font-size:18px;margin:0 0 12px}.task{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--border);text-decoration:none}.task span{color:var(--text-dim);font-size:14px}.task:hover strong{text-decoration:underline}button,select{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;max-width:100%}button:disabled{opacity:.5}table{border-collapse:collapse;text-align:left;width:100%}td,th{padding:8px;border-bottom:1px solid var(--border)}.chart{width:100%;max-width:680px;display:block;margin:12px auto}.chart text{font-size:9px;fill:var(--text-dim)}.scroll{overflow:auto}a{color:var(--accent)}@media(max-width:760px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:minmax(0,1fr)}td,th{padding:5px}}</style>
