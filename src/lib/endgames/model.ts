@@ -11,8 +11,8 @@ export const exercises:Exercise[]=[
 export type Outcome='ongoing'|'success'|'failed'|'draw';
 export function outcome(c:Chess,e:Exercise,attempted:boolean,promoted=false):Outcome{
  if(c.isCheckmate())return c.turn()===(e.color==='white'?'w':'b')?'failed':e.goal==='promote'&&!promoted?'failed':'success';
- if(c.isDraw())return 'draw';
  if(e.goal==='promote'&&promoted)return 'success';
+ if(c.isDraw())return 'draw';
  if(e.goal==='mate-one'&&attempted)return 'failed';
  return 'ongoing';
 }
