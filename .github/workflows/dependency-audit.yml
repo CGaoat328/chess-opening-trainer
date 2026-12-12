@@ -30,3 +30,30 @@ jobs:
           name: dependency-audit
           path: audit/
           retention-days: 30
+  patch-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Prepare compatible dependency patch (no force)
+        run: |
+          mkdir -p audit-candidate
+          npm audit fix --package-lock-only --ignore-scripts || true
+          git diff -- package.json package-lock.json > audit-candidate/dependency.patch
+          cp package.json package-lock.json audit-candidate/
+          npm audit --package-lock-only --json > audit-candidate/all.json || true
+          npm audit --package-lock-only --omit=dev --json > audit-candidate/runtime.json || true
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-patch-candidate
+          path: audit-candidate/
+          retention-days: 30
