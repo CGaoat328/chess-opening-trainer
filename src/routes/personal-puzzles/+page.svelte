@@ -11,8 +11,8 @@
  import {parseAccounts,readAccounts,saveAccounts} from '$lib/personal-history/accounts';
  import {owner} from '$lib/personal-explorer/index';
  import {generatePuzzles,themeCounts,THEMES,type Puzzle} from '$lib/personal-puzzles/model';
- import {review,dueOrder,type Progress,type Grade} from '$lib/personal-puzzles/schedule';
- import {readProgress,saveProgress} from '$lib/personal-puzzles/storage';
+ import {dueOrder,type Progress,type Grade} from '$lib/personal-puzzles/schedule';
+ import {readProgress,recordReview} from '$lib/personal-puzzles/storage';
  import {focusQueue,focusCounts,type Focus} from '$lib/personal-puzzles/focus';
  import {numberedLine} from '$lib/trainer/explain';
  let accounts=$state(''),puzzles=$state.raw<Puzzle[]>([]),progress=$state.raw(new Map<string,Progress>()),theme=$state('all'),focus=$state<Focus>('all'),side=$state('both'),dueOnly=$state(true),loading=$state(false),saving=$state(false),message=$state(''),selected=$state<Puzzle|null>(null),wrong=$state(0),hints=$state(0),hint=$state(0),solved=$state(false),revealed=$state(false),graded=$state(false),revision=$state(0),promotion=$state<{from:Key;to:Key}|null>(null),clock=$state(0);
@@ -39,7 +39,7 @@
  function onMove(from:Key,to:Key){if(!selected||solved||revealed)return;const moves=position.moves({verbose:true}).filter(m=>m.from===from&&m.to===to);if(moves.some(m=>m.promotion)){promotion={from,to};revision++;return;}submit(from+to);}
  function showHint(){if(solved||revealed||hint>=2)return;hint++;hints++;}
  function reveal(){revealed=true;hint=2;promotion=null;revision++;message='Solution revealed. This attempt will be scheduled for retry.';}
- async function grade(value:Grade){if(!selected||graded||saving||(!solved&&!revealed))return;saving=true;const id=selected.id;try{const p=review(id,progress.get(id),value,{solved,wrong,hints});await saveProgress(p);if(!alive)return;progress=new Map(progress).set(id,p);clock=Date.now();graded=true;message='Review saved. Next due: '+new Date(p.due).toLocaleString();}catch(e){if(alive)message=String(e);}finally{if(alive)saving=false;}}
+ async function grade(value:Grade){if(!selected||graded||saving||(!solved&&!revealed))return;saving=true;const id=selected.id;try{const p=await recordReview({id:crypto.randomUUID(),puzzleId:id,at:Date.now(),grade:value,solved,wrong,hints});if(!alive)return;progress=new Map(progress).set(id,p);clock=Date.now();graded=true;message='Review saved. Next due: '+new Date(p.due).toLocaleString();}catch(e){if(alive)message=String(e);}finally{if(alive)saving=false;}}
 </script>
 <svelte:head><title>Personal puzzles | Chess Opening Trainer</title></svelte:head>
 <section class="wrap"><h1>Personal puzzles</h1><p>Retry positions from your own analyzed games. Exercises target the saved Stockfish recommendation, not necessarily a unique forced tactical solution.</p>
