@@ -1,0 +1,95 @@
+<script lang="ts">
+ import {onMount} from 'svelte';
+ import {base} from '$app/paths';
+ import {goto} from '$app/navigation';
+ import {Chess} from 'chess.js';
+ import type {Key} from 'chessground/types';
+ import type {DrawShape} from 'chessground/draw';
+ import Board from '$lib/board/Board.svelte';
+ import {engine,type EvalResult} from '$lib/engine/engine';
+ import {formatEval} from '$lib/trainer/classify';
+ import {terminalEval} from '$lib/terminal';
+ import {movesToPgn} from '$lib/pgn';
+ import {setPractice} from '$lib/practice';
+ import {setReviewRequest} from '$lib/review/handoff';
+ import {makeGame} from '$lib/personal-history/history';
+ import {saveGames} from '$lib/personal-history/storage';
+ import {createTree,addMove,selectNode,pathTo,playedMoves,fromPgn,pvSan,type Tree} from '$lib/analysis/tree';
+ import VariationNode from '$lib/analysis/VariationNode.svelte';
+
+ let tree=$state<Tree>(createTree()),orientation=$state<'white'|'black'>('white'),input=$state(''),notice=$state('');
+ let enabled=$state(false),arrows=$state(true),multiPv=$state(3),moveTime=$state(600),pending=$state(false),result=$state<EvalResult|null>(null),evalError=$state('');
+ let promotion=$state<{from:Key;to:Key}|null>(null),boardRevision=$state(0),loaded=$state(false);
+ let current=$derived(tree.nodes[tree.current]),fen=$derived(current.fen),path=$derived(pathTo(tree)),position=$derived(new Chess(fen));
+ let turn=$derived<'white'|'black'>(position.turn()==='w'?'white':'black');
+ let dests=$derived.by(()=>{const map=new Map<Key,Key[]>();for(const m of position.moves({verbose:true})){const from=m.from as Key,to=m.to as Key,list=map.get(from)||[];if(!list.includes(to))list.push(to);map.set(from,list);}return map;});
+ let lastMove=$derived<[Key,Key]|undefined>(current.uci?[current.uci.slice(0,2) as Key,current.uci.slice(2,4) as Key]:undefined);
+ let shapes=$derived<DrawShape[]>(arrows&&result?.bestUci?[{orig:result.bestUci.slice(0,2) as Key,dest:result.bestUci.slice(2,4) as Key,brush:'blue'}]:[]);
+ let lines=$derived(result?.lines.map(l=>({...l,san:pvSan(fen,l.pv)}))||[]);
+ let score=$derived(terminalEval(fen)||result);
+ let generation=0;
+ onMount(()=>{loaded=true;});
+ $effect(()=>{
+  const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
+  result=null;evalError='';pending=false;
+  if(!on||!loaded||terminalEval(boardFen))return;
+  pending=true;
+  const timer=setTimeout(async()=>{
+   try{const r=await engine.evaluate(boardFen,{movetimeMs:duration,multiPv:count});if(token===generation){result=r;pending=false;}}
+   catch(e){if(token===generation){evalError=String(e);pending=false;}}
+  },220);
+  return ()=>{clearTimeout(timer);generation++;};
+ });
+ function select(id:number){promotion=null;tree=selectNode(tree,id);notice='';}
+ function playUci(uci:string){try{tree=addMove(tree,uci);promotion=null;notice='';}catch(e){notice=String(e);promotion=null;boardRevision++;}}
+ function onMove(from:Key,to:Key){
+  const candidates=position.moves({verbose:true}).filter(m=>m.from===from&&m.to===to);
+  if(!candidates.length){boardRevision++;return;}
+  if(candidates.some(m=>m.promotion)){promotion={from,to};boardRevision++;return;}
+  playUci(from+to);
+ }
+ function back(){if(current.parent!==null)select(current.parent);}
+ function next(){if(current.children.length)select(current.children[0]);}
+ function end(){let n=current;while(n.children.length)n=tree.nodes[n.children[0]];select(n.id);}
+ function keys(e:KeyboardEvent){if(e.target instanceof HTMLElement&&(['INPUT','TEXTAREA','SELECT','BUTTON'].includes(e.target.tagName)||e.target.isContentEditable))return;switch(e.key){case 'ArrowLeft':e.preventDefault();back();break;case 'ArrowRight':e.preventDefault();next();break;case 'Home':e.preventDefault();select(0);break;case 'End':e.preventDefault();end();break;}}
+ function reset(){tree=createTree();promotion=null;notice='';boardRevision++;}
+ function load(){try{const raw=input.trim();if(!raw)throw Error('Paste a PGN or FEN first.');if(!raw.includes('\n')&&/^[prnbqkPRNBQK1-8]+(?:\/[prnbqkPRNBQK1-8]+){7}\s/.test(raw))tree=createTree(raw);else tree=fromPgn(raw);promotion=null;notice='Position loaded. PGN imports retain the main line.';boardRevision++;}catch(e){notice='Could not load position or game: '+String(e);}}
+ function pgn(){return movesToPgn(playedMoves(tree),{Event:'Analysis line',Result:'*'});}
+ function copy(text:string){navigator.clipboard.writeText(text).then(()=>notice='Copied to clipboard.').catch(e=>notice=String(e));}
+ function download(){const url=URL.createObjectURL(new Blob([pgn()],{type:'application/x-chess-pgn'}));const a=document.createElement('a');a.href=url;a.download='analysis-line.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ async function save(){if(!path.length||path.length===1){notice='Play at least one move before saving the current line.';return;}try{const count=await saveGames([await makeGame(pgn(),'pgn')]);notice=count?'Current line saved to My Games.':'This line is already in My Games.';}catch(e){notice=String(e);}}
+ function train(){setPractice({fen,label:'Analysis position',moves:playedMoves(tree)});void goto(base+'/train');}
+ function review(){const moves=playedMoves(tree);if(!moves.length)return;setReviewRequest({game:{white:{name:'White'},black:{name:'Black'},result:'*',speed:'analysis',pgn:pgn()},moves,orientation});void goto(base+'/review');}
+</script>
+<svelte:window onkeydown={keys}/>
+<svelte:head><title>Analysis Board | Chess Opening Trainer</title></svelte:head>
+<section class="wrap">
+ <header><h1>Analysis board</h1><p>Explore any legal move, compare variations, and study positions with local Stockfish.</p></header>
+ <div class="layout">
+  <section class="board-panel">
+   <div class="board-row">
+    {#key boardRevision}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} allowDrawing onUserMove={onMove}/></div>{/key}
+   </div>
+   <div class="controls center"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
+   <p class="muted">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':turn+' to move'+(position.isCheck()?' · Check':'')} · Right-click to draw arrows or mark squares. Use arrow keys to navigate.</p>
+   {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)playUci(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
+   <div class="controls"><button onclick={reset}>Reset board</button><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div>
+  </section>
+  <section class="side">
+   <div class="panel">
+    <div class="heading"><h2>Stockfish</h2><label class="toggle"><input type="checkbox" bind:checked={enabled}/> Live evaluation</label></div>
+    <div class="controls"><label>Lines <select bind:value={multiPv}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={5}>5</option></select></label><label>Search time <select bind:value={moveTime}><option value={300}>Quick</option><option value={600}>Normal</option><option value={1500}>Deep</option></select></label><label><input type="checkbox" bind:checked={arrows}/> Best move arrow</label></div>
+    {#if score}<p class="score">{formatEval(score)} <span>White perspective</span></p>{/if}
+    {#if pending}<p aria-live="polite">Analyzing position…</p>{/if}
+    {#if evalError}<p role="alert">{evalError}</p>{/if}
+    {#each lines as line}<div class="pv"><strong>{formatEval(line.score)}</strong><span>{line.san.join(' ')}</span><button disabled={!line.pv.length||!!promotion} onclick={()=>playUci(line.pv[0])}>Play</button></div>{/each}
+    {#if !enabled}<p class="muted">Enable evaluation to compare candidate moves.</p>{/if}
+   </div>
+   <div class="panel"><h2>Move tree</h2><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div><div class="controls"><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={download} disabled={path.length<2}>Download line</button><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div>
+   <div class="panel"><h2>Load PGN or FEN</h2><textarea bind:value={input} placeholder="Paste a game or position…" rows="4" aria-label="PGN or FEN"></textarea><div class="controls"><button onclick={load}>Load position / game</button><a href={base+'/my-games'}>My games</a></div><p aria-live="polite">{notice}</p></div>
+  </section>
+ </div>
+</section>
+<style>
+.wrap{max-width:1260px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}.board-panel,.side{min-width:0}.board-row{display:flex;justify-content:center}.board{width:100%;max-width:680px;position:relative}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}.controls,.heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.heading{justify-content:space-between}.center{justify-content:center;margin:12px 0}.muted{color:var(--text-dim);font-size:13px;line-height:1.5}h1{margin:8px 0}h2{font-size:18px;margin:6px 0 12px}button,select,textarea{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:7px 10px}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}textarea{width:100%;box-sizing:border-box;resize:vertical;margin-bottom:10px}.tree{max-height:320px;overflow:auto;margin:12px 0}.pv{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border)}.pv span{flex:1;min-width:0;overflow-wrap:anywhere}.score{font-size:24px;font-weight:700}.score span{font-size:12px;font-weight:400;color:var(--text-dim)}a{color:var(--accent)}label{font-size:13px}@media(max-width:800px){.layout{grid-template-columns:1fr}}
+</style>
