@@ -42,7 +42,7 @@ included — and you counter). Every move you make gets instant feedback.
 
 ### Local-first features
 
-- Full available public Chess.com and Lichess game history, incremental imports, PGN files, [English checkers PDN imports](docs/personal-trainer.md), saved public identities, deduplication, replay and PGN/PDN export.
+- Full available public Chess.com and Lichess game history, [incremental updates and interrupted import recovery](docs/sync.md), PGN files, [English checkers PDN imports](docs/personal-trainer.md), saved public identities, deduplication, replay and PGN/PDN export.
 - Local chess and checkers, including computer opponents, recording and saved games.
 - Analysis board with move tree, Stockfish, FEN/PGN, named theory, repertoire preparation, personal opening explorer and saved workspaces with position drawings and separate recovery drafts.
 - Bulk engine reports, mistake-derived exercises with optional continuations and alternative checks, spaced repetition, opening recall tracking, personalized curriculum, rating and opening statistics, training goals and study sessions.
@@ -64,7 +64,7 @@ npm run build      # static production build in build/
 npm run preview    # preview the build; set BASE_PATH at build time for a subpath
 ```
 
-Stack: SvelteKit + Svelte 5 (runes) with `adapter-static`, TypeScript,
+Stack: SvelteKit 3 + Svelte 5 (runes) with `adapter-static`, TypeScript,
 [chessground](https://github.com/lichess-org/chessground),
 [chess.js](https://github.com/jhlywa/chess.js),
 [stockfish](https://github.com/nmrugg/stockfish.js), Vitest.

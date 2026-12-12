@@ -71,3 +71,9 @@ The runtime npm audit found zero vulnerabilities. The full audit reported one hi
 The 2.x line ended at the installed Kit 2.70.4 in the registry checked on 12 December 2026. Its audit included Kit ranges through 3.1.0 and cookie below 0.7.0. An override for cookie alone would leave the framework advisories open. The candidate uses exact versions of Kit 3.5.2, adapter-static 4.0.1 and Svelte 5.60.2 with normal peer resolution. Both locked npm audits returned zero findings. No forced fixes, ignored advisories or runtime dependency changes.
 
 Migration checks cover the TypeScript parent config, browser flag, static route base and service worker. Kit 3 emits paths relative to the worker scope. Joining each to that scope preserves both root and subpath deployment. The supported compatibility alias for existing $lib imports emits a deprecation notice. Convert to package subpath imports before removing the alias in a future upgrade. The earlier major candidate workflow now tests the same pinned framework versions.
+
+## Phases 87–90 — local verification on 12 December 2026
+
+The final Node 24 run passed all 428 tests across 68 files with both benchmark flags enabled. Type checking reported zero errors and warnings. The Kit alias deprecation still appears during setup. Both root and Pages-path builds succeeded. A fresh npm ci and Pages build were exercised in an isolated checkout.
+
+Browser results came from separate local runs. Core and checkers passed 57 cases with three intentional WebKit skips after migration. Import and PWA acceptance passed eight cases on a clean candidate build. The simulated sync pilot exposed an illegal fetch receiver during authentication. Binding the default fetch to the global object fixed it. Both pilot projects passed on rerun. See [import measurements](library-benchmark.md) and [mobile acceptance boundaries](offline-pwa.md). The deployed site, real accounts and production database were untouched.

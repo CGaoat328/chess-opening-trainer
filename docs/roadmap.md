@@ -27,12 +27,12 @@ Historical CI run IDs in the feature notes describe earlier commits. Check the c
 - **87 — Handover.** Added contributor instructions and architecture decisions. This file is the active roadmap. Earlier numbered notes remain historical evidence.
 - **88 — Import scale.** Added [repeatable synthetic imports](library-benchmark.md) and browser storage checks.
 - **89 — Recovery.** [Resumable public history and PGN imports](sync.md) with committed batches. Live API behavior remains unverified.
-- **90 — Next.** Verify mobile offline operation.
+- **90 — PWA acceptance.** [Local installation and offline checks](offline-pwa.md) passed in desktop Chromium and mobile emulation. Physical iPhone acceptance remains open.
 
 ## Priorities after review
 
 1. **Release gates.** Recheck runtime audit, static output, both browser projects and offline upgrades. Complete physical iPhone Safari and Home Screen testing, including airplane mode, engine loading and backup recovery. See [release history](release-stabilization.md).
-2. **Import resilience.** Exercise interrupted and rate-limited history updates with authorized accounts, then measure browser storage and responsiveness on diverse long games. The [synthetic benchmark](library-benchmark.md) covers CPU processing only.
+2. **Import resilience.** Exercise interrupted and rate-limited history updates with authorized accounts, then measure browser storage and responsiveness on diverse long games. The [synthetic benchmark](library-benchmark.md) measures processing and sampled heap. Browser tests verify persistence separately.
 3. **Checkers decisions.** Specify repetition and no-progress rules, automatic versus claimed draws, and resume/undo behavior. Collect target PDN dialects and examples before extending beyond standard-start full paths. Decide how to handle variations and custom positions.
 4. **Cloud decisions.** Confirm owner scope, retention, deletion, quotas, cost limits and conflict policy for each additional record type. Verify the SQL isolation suite in an approved disposable project before enabling any live pilot. The mocked browser suite cannot verify database policies.
 

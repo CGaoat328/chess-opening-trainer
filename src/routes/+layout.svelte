@@ -31,6 +31,7 @@
 <svelte:head>
 	<link rel="icon" href={favicon} />
 	<link rel="manifest" href="{base}/manifest.webmanifest" />
+	<link rel="apple-touch-icon" sizes="180x180" href="{base}/trainer-180.png" />
 	<meta name="theme-color" content="#262421" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<title>OpenChessTrainer</title>
