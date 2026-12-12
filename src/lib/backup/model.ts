@@ -5,7 +5,8 @@ import type {Game} from '$lib/personal-history/history';
 import {VERSION,reportId,validReport,signature,type SavedReport} from '$lib/bulk-analysis/model';
 import type {Progress} from '$lib/personal-puzzles/schedule';
 import {decode as decodeTrainingLog,type TrainingLog} from '$lib/training-dashboard/training-log';
-export type Backup={format:'personal-chess-backup';version:1;createdAt:string;games:Game[];repertoire:Line[];reports:SavedReport[];progress:Progress[];accounts:string;trainingLog?:TrainingLog};
+import {decodeEvents,type DrillEvent} from '$lib/repertoire/mastery';
+export type Backup={format:'personal-chess-backup';version:1;createdAt:string;games:Game[];repertoire:Line[];reports:SavedReport[];progress:Progress[];accounts:string;trainingLog?:TrainingLog;drillEvents?:DrillEvent[]};
 const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const text=(x:unknown):x is string=>typeof x==='string';
 const number=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
@@ -35,6 +36,7 @@ export function decode(raw:string):Backup{
  }
  for(const p of b.progress){require(object(p)&&text(p.id)&&['due','interval','streak','reviews','solved','wrong','hints','lastReviewed'].every(k=>number(p[k])),'Invalid training progress');}
  if(b.trainingLog!==undefined){require(object(b.trainingLog),'Invalid training log');b.trainingLog=decodeTrainingLog(JSON.stringify(b.trainingLog));}
+ if(b.drillEvents!==undefined)b.drillEvents=decodeEvents(JSON.stringify(b.drillEvents));
  const backup=b as unknown as Backup;unique(backup.games,'game');unique(backup.repertoire,'repertoire');unique(backup.reports,'report');unique(backup.progress,'progress');return backup;
 }
 export function missing<T extends {id:string}>(incoming:T[],existing:T[]){const ids=new Set(existing.map(r=>r.id));return incoming.filter(r=>!ids.has(r.id));}
