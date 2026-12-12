@@ -60,7 +60,7 @@ export function branchAttempt(book:BranchBook,path:string[],uci:string,frequenci
  return advanceBranch(book,[...path,uci],frequencies,mode,random);
 }
 export function branchNotation(book:BranchBook,path:string[]){
- const c=new Chess(book.root.fen);for(const uci of path)c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});return c.pgn().replace(/\*$/,'').trim();
+ const c=new Chess(book.root.fen);for(const uci of path)c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});return c.history({verbose:true}).map((m,i)=>{const fields=m.before.split(' ');return (m.color==='w'?fields[5]+'. ':i===0?fields[5]+'… ':'')+m.san;}).join(' ');
 }
 export function branchBack(book:BranchBook,path:string[],floor:number){
  for(let i=path.length-1;i>=floor;i--){const n=followBranch(book,path.slice(0,i));if(n&&ownTurn(n,book.color))return path.slice(0,i);}

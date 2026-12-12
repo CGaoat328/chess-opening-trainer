@@ -37,7 +37,7 @@
   <button onclick={clear} disabled={busy||!ready}>{closed?'Clear finished plan':'Discard plan'}</button>
  {:else}
   <p class="muted">A suggested queue from verified positions and due repertoire drills. Minutes are planning estimates, not a timer.</p>
-  <div class="fields"><label>Available time <select bind:value={duration}>{#each DURATIONS as d}<option value={d}>{d} minutes</option>{/each}</select></label><label>Training focus <select bind:value={focus}>{#each FOCUSES as f}<option value={f}>{f==='balanced'?'Balanced':f==='openings'?'Openings':f==='tactics'?'Tactics / decisions':'Endgames'}</option>{/each}</select></label></div>
+  <div class="fields"><label>Available time <select aria-label="Available time" bind:value={duration}>{#each DURATIONS as d}<option value={d}>{d} minutes</option>{/each}</select></label><label>Training focus <select aria-label="Training focus" bind:value={focus}>{#each FOCUSES as f}<option value={f}>{f==='balanced'?'Balanced':f==='openings'?'Openings':f==='tactics'?'Tactics / decisions':'Endgames'}</option>{/each}</select></label></div>
   <p>{plan.tasks.length} suggested activities · approximately {plan.used} of {duration} minutes · {plan.personal} from your own training data</p>
   {#each plan.tasks as task (task.id)}<div class="task"><strong>{task.title}</strong><span>{task.category} · about {task.minutes} min · {task.reason}</span>{#if task.evidence}<a href={base+task.evidence}>Inspect source game (may reveal solution)</a>{/if}</div>{:else}<p>No due exercises in this focus. Try another focus or add more games and analysis.</p>{/each}
   {#if plan.remaining>0}<p class="muted">{plan.remaining} minutes unallocated. The plan does not invent additional personal exercises.</p>{/if}

@@ -476,7 +476,7 @@ test('branch practice accepts an alternative saved move without writing exact re
  await page.getByRole('button',{name:'Practise all prepared branches from here'}).click();
  await expect(page.getByRole('heading',{name:'Branch repertoire practice'})).toBeVisible();
  await move(page,'e2','e4');await move(page,'g1','f3');
- await expect(page.getByText('Prepared branch complete.',{exact:true}).first()).toBeVisible();
+ await expect(page.getByText('Prepared branch complete.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Return to exact-line practice'}).click();
  await expect(page.getByText('0 clean / 0 completed drills · 0 consecutive clean')).toBeVisible();
 });

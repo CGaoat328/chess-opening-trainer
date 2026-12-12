@@ -33,7 +33,7 @@
   }catch(e){if(token===generation)error=String(e);}finally{db?.close();if(token===generation)loading=false;}
  }
  function cancel(){generation++;loading=false;notice='Frequency scan cancelled; previous counts retained.';}
- function submit(uci:string){if(!book||!current||done||loading)return;promotion=null;hint=false;const next=branchAttempt(book,path,uci,frequencies,mode);if(next){path=next;notice=followBranch(book,path)?.children.size?'Prepared move accepted.':'Prepared branch complete.';}else{wrong++;notice='Not a prepared continuation for this move sequence. Retry or request a hint.';}revision++;}
+ function submit(uci:string){if(!book||!current||done||loading)return;promotion=null;hint=false;const next=branchAttempt(book,path,uci,frequencies,mode);if(next){path=next;notice=followBranch(book,path)?.children.size?'Prepared move accepted.':'Reached the end of the saved branch.';}else{wrong++;notice='Not a prepared continuation for this move sequence. Retry or request a hint.';}revision++;}
  function move(from:Key,to:Key){if(position.moves({verbose:true}).some(m=>m.from===from&&m.to===to&&m.promotion)){promotion={from,to};revision++;return;}submit(from+to);}
  function back(){if(!book)return;const next=branchBack(book,path,floor);if(next.length===path.length)return;path=next;backtracks++;hint=false;promotion=null;revision++;notice='Retry this decision.';}
 </script>
@@ -42,7 +42,7 @@
  <p>Play as {side}. Accepts any saved continuation sharing the played move sequence. This unscored mode does not award exact-line recall or complete a daily-plan task.</p>
  {#if error}<p role="alert">{error}</p>{/if}
  {#if book&&current&&book.lineCount}
-  <div class="controls"><label>Opponent replies <select bind:value={mode} disabled={loading}><option value="common">Most frequent prepared reply</option><option value="varied">Vary prepared replies</option></select></label><button onclick={loadFrequency} disabled={loading||root!==DEFAULT_POSITION}>Load personal reply frequency</button>{#if loading}<button onclick={cancel}>Cancel scan</button>{/if}<button onclick={reset} disabled={loading}>Restart branch</button></div>
+  <div class="controls"><label>Opponent replies <select aria-label="Opponent replies" bind:value={mode} disabled={loading}><option value="common">Most frequent prepared reply</option><option value="varied">Vary prepared replies</option></select></label><button onclick={loadFrequency} disabled={loading||root!==DEFAULT_POSITION}>Load personal reply frequency</button>{#if loading}<button onclick={cancel}>Cancel scan</button>{/if}<button onclick={reset} disabled={loading}>Restart branch</button></div>
   <p class="muted">{book.lineCount} saved lines share this root. Common mode uses observed counts when loaded, stable order otherwise. Varied mode samples prepared choices uniformly.</p>
   <div class="board">{#key revision}<Board {fen} orientation={side} turnColor={turn} {dests} movableColor={!done&&!loading&&!promotion&&ownTurn(current,side)?side:undefined} {shapes} check={position.isCheck()} allowDrawing onUserMove={move}/>{/key}</div>
   <Explore {root} moves={path} {fen} {side}/>
