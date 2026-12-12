@@ -17,6 +17,7 @@
 			them — with instant feedback on every move. Record local chess and checkers games, import your full available Chess.com or Lichess history, and review chess games with local Stockfish. Free and open-source; game records are stored on this device.
 		</p>
 
+		<p><a class="start" href={base+'/dashboard'}>Open training dashboard</a></p>
 		<div class="groups">{#each navigation as group}<section class="group"><h2>{group.name}</h2>{#each group.links as link}<a class="dashboard-link" href={base+link.path}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
 
 		<div class="bmc-row">
