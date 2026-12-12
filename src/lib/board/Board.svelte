@@ -4,6 +4,7 @@
 	import 'chessground/assets/chessground.cburnett.css';
 	import './board-theme.css';
 	import { preferences, boardOptions } from './preferences';
+	import { drawingBrushes } from './interaction';
 	import { untrack } from 'svelte';
 	import { Chessground } from 'chessground';
 	import type { Api } from 'chessground/api';
@@ -21,6 +22,8 @@
 		/** Which color the user may move; undefined disables moving. */
 		movableColor?: 'white' | 'black';
 		lastMove?: [Key, Key];
+		/** Guided lessons may explicitly show legal destinations. */
+		showLegalMoves?: boolean;
 		check?: boolean;
 		shapes?: DrawShape[];
 		allowDrawing?: boolean;
@@ -34,6 +37,7 @@
 		dests,
 		movableColor,
 		lastMove,
+		showLegalMoves,
 		check = false,
 		shapes = [],
 		allowDrawing = false,
@@ -49,7 +53,7 @@
 			fen,
 			turnColor,
 			orientation,
-			lastMove,
+			lastMove: lastMove ?? [],
 			check,
 			...boardOptions($preferences),
 			// Accept synthetic (non-isTrusted) events so automated e2e tests can move pieces.
@@ -58,7 +62,7 @@
 				free: false,
 				color: movableColor,
 				dests: movableColor ? (dests ?? new Map()) : new Map(),
-				showDests: $preferences.legalMoves,
+				showDests: showLegalMoves ?? $preferences.legalMoves,
 				events: { after: (orig, dest) => onUserMove?.(orig as Key, dest as Key) }
 			},
 			premovable: { enabled: false },
@@ -66,12 +70,7 @@
 				enabled: allowDrawing && $preferences.drawing,
 				autoShapes: shapes,
 				// Brighter than chessground defaults — the stock green vanishes on green squares.
-				brushes: {
-					green: { key: 'g', color: '#a3e048', opacity: 1, lineWidth: 10 },
-					blue: { key: 'b', color: '#4da6ff', opacity: 0.95, lineWidth: 10 },
-					red: { key: 'r', color: '#882020', opacity: 1, lineWidth: 10 },
-					yellow: { key: 'y', color: '#e68f00', opacity: 1, lineWidth: 10 }
-				}
+				brushes: drawingBrushes
 			}
 		};
 	}
