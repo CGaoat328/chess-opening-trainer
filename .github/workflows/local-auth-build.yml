@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/local-auth-build.yml'
       - 'src/lib/sync/**'
+      - 'scripts/local-auth-preview.py'
+      - 'docs/local-auth-test.md'
 permissions:
   contents: read
 jobs:
@@ -36,6 +38,17 @@ jobs:
           cp -R build local-auth-preview/build
           cp scripts/local-auth-preview.py local-auth-preview/
           cp docs/local-auth-test.md local-auth-preview/README.md
+      - name: Verify packaged preview routes
+        run: |
+          cd local-auth-preview
+          BROWSER=true python3 local-auth-preview.py > /tmp/auth-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --retry 5 --retry-connrefused --retry-delay 1 -fsSL http://127.0.0.1:4179/ -o /tmp/root.html
+          curl -fsSL http://127.0.0.1:4179/settings -o /tmp/settings.html
+          curl -fsSL http://127.0.0.1:4179/settings/ -o /tmp/settings-slash.html
+          cmp /tmp/settings.html /tmp/settings-slash.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4179/does-not-exist-test)" = 404
       - uses: actions/upload-artifact@v4
         with:
           name: local-auth-preview
