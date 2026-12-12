@@ -1,0 +1,11 @@
+import {describe,it,expect} from 'vitest';
+import {indexLibrary,filterLibrary,libraryYears,groupedOrder,groupLabel,validDate,defaults} from './library';
+import type {Game} from './history';
+const g=(id:string,extra:Partial<Game>={}):Game=>({id,source:'chess.com',pgn:'[TimeControl "600+5"]\n[Event "Rated game"]',white:'Me',black:'Other',result:'1-0',date:'2026.01.02',opening:'Scotch',eco:'C45',url:'',importedAt:1,...extra});
+const rows=indexLibrary([g('a'),g('b',{white:'Other',black:'Me',result:'1-0',date:'2025.12.31',opening:'Caro-Kann',source:'lichess'}),g('c',{white:'Me',black:'Second',date:'2026.02.30'}),g('d',{source:'local',variant:'checkers',white:'Friend',black:'Guest',date:'',opening:'',eco:'',pgn:''})],[{source:'any',username:'Me'},{source:'any',username:'Second'}]);
+describe('library filters',()=>{
+ it('combines side, result, platform, search and speed using saved identities',()=>{expect(filterLibrary(rows,{...defaults,side:'black',result:'loss',source:'lichess',speed:'rapid',query:'other caro'}).map(r=>r.game.id)).toEqual(['b']);});
+ it('does not assign results to ambiguous or unmatched identities',()=>{expect(filterLibrary(rows,{...defaults,result:'unassigned'}).map(r=>r.game.id)).toEqual(['c','d']);expect(filterLibrary(rows,{...defaults,kind:'checkers',speed:'unknown'}).map(r=>r.game.id)).toEqual(['d']);});
+ it('sorts known dates first and keeps unknown dates visible',()=>{expect(filterLibrary(rows,defaults).map(r=>r.game.id)).toEqual(['a','b','c','d']);expect(filterLibrary(rows,{...defaults,sort:'oldest'}).map(r=>r.game.id)).toEqual(['b','a','c','d']);expect(libraryYears(rows)).toEqual(['2026','2025']);expect(validDate('2024.02.29')).toBe('2024-02-29');expect(validDate('2026.02.30')).toBe('');});
+ it('groups repeated labels contiguously without duplicating records',()=>{const ordered=groupedOrder([rows[0],rows[1],rows[2],rows[3]],'source');expect(ordered.map(r=>r.game.id)).toEqual(['a','c','b','d']);expect(ordered.map(r=>groupLabel(r,'source'))).toEqual(['chess.com','chess.com','lichess','local']);});
+});
