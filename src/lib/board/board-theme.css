@@ -18,6 +18,8 @@ cg-board {
 	left: 0;
 	bottom: 3px;
 	right: auto;
+	transform: none;
+	margin: 0;
 	width: 100%;
 	overflow: hidden;
 	height: 12px;
