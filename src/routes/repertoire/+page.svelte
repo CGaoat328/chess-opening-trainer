@@ -8,6 +8,8 @@
  import type {DrawShape} from 'chessground/draw';
  import {legalDestinations} from '$lib/board/interaction';
  import Board from '$lib/board/Board.svelte';
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ let distance=$state(false);
  import {listLines,saveLine,deleteLine} from '$lib/repertoire/storage';
  import {fingerprint,mastery,readEvents,type DrillEvent} from '$lib/repertoire/mastery';
  import {parseLine,advanceOpponent,previousDecision,attempt,type Line,type Color,type ParsedLine} from '$lib/repertoire/model';
@@ -51,7 +53,7 @@
 </script>
 <svelte:head><title>My Repertoire | Chess Opening Trainer</title></svelte:head>
 <section class="wrap">
- <h1>My repertoire</h1><p>Save your preferred opening lines, notes and responses. Practise your chosen side while the app plays the recorded opponent replies.</p>
+ <h1>My repertoire</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance repertoire mode'}</button><p>Save your preferred opening lines, notes and responses. Practise your chosen side while the app plays the recorded opponent replies.</p>
  {#if draftError}<p role="alert">{draftError}</p>{/if}
  {#if paused&&(!drill||paused.id!==attemptId)}<div class="recall"><p>Paused drill in this tab: {lines.find(l=>l.id===paused?.lineId)?.name||'Unavailable line'} · {paused.ply} plies reached.</p><div class="controls"><button onclick={resume} disabled={recording}>Resume paused drill</button><button onclick={discardDraft} disabled={recording}>Discard paused drill</button></div></div>{/if}
  <div class="layout">
@@ -65,7 +67,7 @@
    {:else}<h2>{selected?.name||'Study and practice'}</h2>
    {#if selected&&parsed}<p>Play as {selected.color} · {parsed.steps.length} half-moves</p>
    {#if currentStats}<div class="recall"><strong>{currentStats.status}</strong><p>{currentStats.clean} clean / {currentStats.attempts} completed drills · {currentStats.streak} consecutive clean</p><p>{!currentStats.last?'Not yet practised':currentStats.due<=clock?'Due for practice':'Next suggested review: '+new Date(currentStats.due).toLocaleString()}</p></div>{/if}
-   <div class="board">{#key revision}<Board {fen} orientation={selected.color} turnColor={turn} {dests} movableColor={drill&&step&&!promotion&&!recording&&finishedAt===null?selected.color:undefined} {shapes} check={position.isCheck()} allowDrawing onUserMove={onMove}/>{/key}</div><Explore root={parsed.start} moves={parsed.steps.slice(0,ply).map(m=>m.uci)} fen={fen} side={selected.color}/>
+   <div class="board">{#key revision}<Board {fen} orientation={selected.color} turnColor={turn} {dests} movableColor={drill&&step&&!promotion&&!recording&&finishedAt===null?selected.color:undefined} {shapes} check={position.isCheck()} allowDrawing onUserMove={onMove}/>{/key}</div><Explore root={parsed.start} moves={parsed.steps.slice(0,ply).map(m=>m.uci)} fen={fen} side={selected.color}/>{#if distance}<DistanceControls {fen} orientation={selected.color} contextKey={selected.id+':'+attemptId+':'+revision} enabled={!!drill&&!!step&&!promotion&&!recording&&finishedAt===null} {message} onMove={submit} actions={[{id:'hint',label:'Request prepared hint',enabled:!!drill&&!!step&&!hint&&!recording&&finishedAt===null,run:requestHint},{id:'previous',label:'Previous position',enabled:!!parsed&&ply>0&&!recording&&(!drill||finishedAt===null),run:back},{id:'next',label:'Next study position',enabled:!!parsed&&!drill&&ply<parsed.steps.length,run:next},{id:'start',label:'Start prepared drill',enabled:!!parsed&&!drill&&!recording,run:start}]}/>{/if}
    <div class="controls"><button onclick={back} disabled={!ply||recording||drill&&finishedAt!==null}>Back</button>{#if drill}<button onclick={requestHint} disabled={!step||recording}>Hint</button><button onclick={start} disabled={recording}>Restart drill</button><button onclick={stop} disabled={recording}>Study mode</button>{#if finishedAt!==null&&!recorded&&!recording}<button onclick={saveCompletion}>Retry saving completion</button>{/if}{:else}<button onclick={next} disabled={ply===parsed.steps.length}>Next</button><button onclick={start}>Practise this line</button>{/if}<span>{ply} / {parsed.steps.length}</span></div>
    <p class="muted">Position reached: {notation(parsed,ply)||'Starting position'}</p>
    <button onclick={()=>{if(!selected||!parsed||recording)return;checkpoint();branch={side:selected.color,root:parsed.start,prefix:parsed.steps.slice(0,ply).map(m=>m.uci)};}} disabled={recording}>Practise all prepared branches from here</button>

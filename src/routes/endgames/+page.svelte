@@ -4,6 +4,8 @@
  import {Chess} from 'chess.js';
  import {legalDestinations} from '$lib/board/interaction';
  import Board from '$lib/board/Board.svelte';
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ let distance=$state(false);
  import {engine} from '$lib/engine/engine';
  import type {Key} from 'chessground/types';
  import type {DrawShape} from 'chessground/draw';
@@ -29,9 +31,9 @@
  function hint(){if(busy||status!=='ongoing'||turn!==chosen.color)return;hints++;if(chosen.goal==='mate-one'){const u=matingMoves(fen)[0];if(u)shapes=[{orig:u.slice(0,2) as Key,dest:u.slice(2,4) as Key,brush:'green'}];}message=chosen.tip;}
 </script>
 <svelte:head><title>Endgame practice | Chess Opening Trainer</title></svelte:head>
-<section class="wrap"><h1>Endgame practice</h1><p>Practise basic checkmates and converting simple positions. Mate-in-one exercises accept every legal checkmate; conversion uses local Stockfish as defender, not a perfect tablebase.</p>
+<section class="wrap"><h1>Endgame practice</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance endgame mode'}</button><p>Practise basic checkmates and converting simple positions. Mate-in-one exercises accept every legal checkmate; conversion uses local Stockfish as defender, not a perfect tablebase.</p>
  <div class="layout"><section class="panel"><label>Exercise <select aria-label="Endgame exercise" value={chosen.id} onchange={e=>choose(e.currentTarget.value)}>{#each exercises as e}<option value={e.id}>{e.name}</option>{/each}</select></label>
- <h2>{chosen.name}</h2><div class="board">{#key revision}<Board allowDrawing {fen} orientation={chosen.color} turnColor={turn} {dests} movableColor={!busy&&!promotion&&status==='ongoing'&&turn===chosen.color?chosen.color:undefined} check={position.isCheck()} {shapes} onUserMove={move}/>{/key}</div><Explore fen={fen} side={chosen.color}/>
+ <h2>{chosen.name}</h2><div class="board">{#key revision}<Board allowDrawing {fen} orientation={chosen.color} turnColor={turn} {dests} movableColor={!busy&&!promotion&&status==='ongoing'&&turn===chosen.color?chosen.color:undefined} check={position.isCheck()} {shapes} onUserMove={move}/>{/key}</div><Explore fen={fen} side={chosen.color}/>{#if distance}<DistanceControls {fen} orientation={chosen.color} contextKey={chosen.id+':'+revision} enabled={!busy&&!promotion&&status==='ongoing'&&turn===chosen.color} {message} onMove={submit} actions={[{id:'hint',label:'Request endgame hint',enabled:!busy&&status==='ongoing'&&turn===chosen.color,run:hint},{id:'start',label:'Restart exercise',enabled:!busy,run:()=>{if(status!=='ongoing'||confirm('Restart this exercise?'))reset(chosen);}}]}/>{/if}
  {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}
  <div class="controls"><button onclick={hint} disabled={busy||status!=='ongoing'||turn!==chosen.color}>Hint</button><button onclick={()=>reset(chosen)}>Restart exercise</button>{#if error}<button onclick={reply} disabled={busy}>Retry defender</button>{/if}</div><p aria-live="polite">{message}</p>{#if error}<p role="alert">{error}</p>{/if}</section>
  <section class="panel"><h2>Session practice</h2><p>{successes} completed / {attempts} finished attempts · {hints} hints this attempt</p><p>Session results are not stored after leaving this page.</p><h3>Moves</h3><p>{moves.join(' ')||'No moves yet'}</p><p class="muted">Try to win without hints. Restarting abandons the current attempt; the exercise does not impose an arbitrary move limit. Chess draw rules apply.</p></section></div>
