@@ -48,11 +48,12 @@
   result=null;evalError='';pending=false;
   if(!on||!loaded||terminalEval(boardFen))return;
   pending=true;
+  const controller=new AbortController();
   const timer=setTimeout(async()=>{
-   try{const r=await engine.evaluate(boardFen,{movetimeMs:duration,multiPv:count});if(token===generation){result=r;pending=false;}}
+   try{const r=await engine.evaluate(boardFen,{movetimeMs:duration,multiPv:count,signal:controller.signal});if(token===generation){result=r;pending=false;}}
    catch(e){if(token===generation){evalError=String(e);pending=false;}}
   },220);
-  return ()=>{clearTimeout(timer);generation++;};
+  return ()=>{controller.abort();clearTimeout(timer);generation++;};
  });
  function select(id:number){promotion=null;tree=selectNode(tree,id);notice='';}
  function playUci(uci:string){try{tree=addMove(tree,uci);promotion=null;notice='';}catch(e){notice=String(e);promotion=null;boardRevision++;}}
