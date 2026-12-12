@@ -1,0 +1,32 @@
+name: Dependency security audit
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Audit locked dependencies
+        shell: bash
+        run: |
+          mkdir -p audit
+          npm audit --package-lock-only --json > audit/all.json || true
+          npm audit --package-lock-only --omit=dev --json > audit/runtime.json || true
+          node scripts/audit-summary.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit
+          path: audit/
+          retention-days: 30
