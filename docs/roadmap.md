@@ -247,3 +247,10 @@ Added explicit read-only inspection of a pending repertoire mutation against its
 ### Phase 112 — safer backup transfers (candidate)
 
 Added an optional read-only preflight merge preview to Backup & Restore. The same planner drives preview and committed restore: counts new records, retained IDs, orphan/incompatible reports, conflicting study sessions and settings actions. Restore revalidates and recalculates against a fresh snapshot. Existing IDs remain unchanged; no new schema or cloud upload. Local settings edits reject changes observed during preparation. Added domain and browser tests; integrated CI required. See [restore](restore.md#phase-112--preflight-merge-preview).
+
+
+### Phase 112–113 — backup preview fix and local startup (candidate)
+
+Corrected the explicit boolean type in the coordinated backup preview callback after candidate b2693ac failed three workflows at Svelte type checking. Both dependency audits in the failed security workflow reported zero vulnerabilities; rerun the complete gates before calling the candidate verified.
+
+Added room:start: one command rebuilds the local-first root-path application with cloud pilot configuration disabled and launches the existing companion. Loopback is the default; trusted LAN and private game persistence require explicit flags. Validates arguments, requires Node 24 and installed locked dependencies, and stops on build failure. Existing direct room:lan remains available. Added parser tests and a Windows CI build/start/HTTP smoke job. See [startup documentation](shared-tv-rooms.md#phase-113--one-command-local-startup). This is not an installer, service, firewall configurator or deployment; physical network acceptance and final integrated CI remain outstanding.
