@@ -314,6 +314,7 @@ export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&
    case 'challenge-reveal':{
     if(role!=='host'||s.challenge?.status!=='collecting')throw Error('Only the host can reveal guesses.');const c=this.challengeExercise?new Chess(this.challengeExercise.fen):roomPosition(s.tree),expected=this.expected?c.move({from:this.expected.slice(0,2),to:this.expected.slice(2,4),promotion:this.expected[4]}).san:undefined;
     s.challenge={...s.challenge,status:'revealed',...(expected?{expected}:{}),answers:[...this.guesses.values()].map(g=>({name:g.name,san:g.san,...(this.expected?{correct:g.uci===this.expected}:{})}))};
+    delete s.challenge.hintAvailable;
     this.groupHistory=recordGroupRound(this.groupHistory,{id:s.challenge.id,scored:!!this.expected,hinted:!!s.challenge.hintFrom,participants:this.guests.map(g=>g.name),answers:[...this.guesses.values()].map(g=>({name:g.name,afterHint:g.afterHint,...(this.expected?{correct:g.uci===this.expected}:{})}))});break;
    }
    case 'group-results-reset':if(role!=='host'||s.mode!=='study'||s.challenge)throw Error('Only the host can reset group results between challenges.');this.groupHistory=emptyGroupHistory();break;
