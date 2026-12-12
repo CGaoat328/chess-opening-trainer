@@ -59,3 +59,18 @@ export function readSharedExerciseQueue(text:string):SharedExerciseQueue{
  if(new TextEncoder().encode(text).length>SHARED_QUEUE_MAX_BYTES)throw Error('Shared exercise queue exceeds the transfer limit.');
  return validateSharedExerciseQueue(JSON.parse(text));
 }
+
+
+/** Each round follows the recorded recommendation and opponent reply,
+ * irrespective of the guests' previous guesses. No personal grading. */
+export function sharePersonalContinuation(p:Pick<Puzzle,'fen'|'best'|'pv'|'color'>):SharedExerciseQueue{
+ const steps=solution(p,'continuation'),exercises:SharedExercise[]=[],seen=new Set<string>();
+ for(let i=0;i<steps.length;i+=2){
+  const fen=i===0?p.fen:steps[i-1].fen;
+  const exercise=validateSharedExercise({version:1,fen,expected:steps[i].uci,prompt:'Find the next recorded move',orientation:p.color});
+  const key=exercise.fen.split(' ').slice(0,4).join(' ');
+  if(seen.has(key))throw Error('This continuation revisits a position; use a single-move exercise instead.');
+  seen.add(key);exercises.push(exercise);
+ }
+ return validateSharedExerciseQueue({version:1,kind:'oct-shared-exercise-queue',exercises});
+}
