@@ -35,6 +35,7 @@
 		</a>
 		<nav>
 			<a href="{base}/train" class:active={page.url.pathname.startsWith(`${base}/train`)}>Train</a>
+			<a href="{base}/personal-puzzles" class:active={page.url.pathname.startsWith(`${base}/personal-puzzles`)}>Personal Puzzles</a>
 			<a href="{base}/bulk-analysis" class:active={page.url.pathname.startsWith(`${base}/bulk-analysis`)}>Insights</a>
 			<a href="{base}/personal-explorer" class:active={page.url.pathname.startsWith(`${base}/personal-explorer`)}>Personal Explorer</a>
 			<a href="{base}/repertoire" class:active={page.url.pathname.startsWith(`${base}/repertoire`)}>Repertoire</a>
