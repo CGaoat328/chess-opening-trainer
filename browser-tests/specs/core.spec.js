@@ -194,3 +194,17 @@ test('cached app survives disconnected origin and retains offline moves',async({
   await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
  }finally{await request.post(control,{headers:{'x-test-offline':'false'}});}
 });
+
+test('portable board preferences preserve local settings unless explicitly replaced',async({page,context})=>{
+ await go(page,'settings');await page.getByLabel('Board palette').selectOption('blue');await page.getByRole('button',{name:'Save settings'}).click();
+ await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const file=await (await pending).path();
+ const other=await context.browser().newContext({acceptDownloads:true});
+ try{
+  const p=await other.newPage();await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(/Board preferences restored/)).toBeVisible();
+  await go(p,'settings');await expect(p.getByLabel('Board palette')).toHaveValue('blue');await p.getByLabel('Board palette').selectOption('brown');await p.getByRole('button',{name:'Save settings'}).click();
+  await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(/Existing board preferences kept/)).toBeVisible();
+  await go(p,'settings');await expect(p.getByLabel('Board palette')).toHaveValue('brown');
+  await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByLabel('Replace my existing board preferences').check();await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(/Board preferences restored/)).toBeVisible();
+  await go(p,'settings');await expect(p.getByLabel('Board palette')).toHaveValue('blue');
+ }finally{await other.close();}
+});
