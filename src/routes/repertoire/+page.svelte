@@ -3,6 +3,7 @@
  import BranchPractice from '$lib/repertoire/BranchPractice.svelte';
  import {onMount} from 'svelte';
  import {base} from '$lib/base';
+ import {shareOpeningDrill} from '$lib/rooms/shared-opening';
  import {Chess} from 'chess.js';
  import type {Key} from 'chessground/types';
  import type {DrawShape} from 'chessground/draw';
@@ -49,6 +50,7 @@
  function onMove(from:Key,to:Key){if(!drill||!step)return;const moves=position.moves({verbose:true}).filter(m=>m.from===from&&m.to===to);if(moves.some(m=>m.promotion)){promotion={from,to};revision++;return;}submit(from+to);}
  function back(){if(!parsed||!selected||recording||drill&&finishedAt!==null)return;if(drill)backtracks++;promotion=null;hint=false;ply=drill?previousDecision(parsed,ply,selected.color):Math.max(0,ply-1);revision++;message=drill?'Try this position again.':'';checkpoint();}
  function next(){if(!parsed||drill)return;ply=Math.min(parsed.steps.length,ply+1);hint=false;revision++;}
+ function exportGroupOpening(){if(!selected||recording)return;try{const pack=shareOpeningDrill(selected),url=URL.createObjectURL(new Blob([JSON.stringify(pack)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='oct-group-opening.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message='Exported '+pack.exercises.length+' distinct prepared positions. Keep this answer-containing file with the group host.';}catch(e){message=String(e);}}
  function download(){const text=visible.map(l=>l.pgn).join('\n\n');const url=URL.createObjectURL(new Blob([text],{type:'application/x-chess-pgn'}));const a=document.createElement('a');a.href=url;a.download='repertoire.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 </script>
 <svelte:head><title>My Repertoire | Chess Opening Trainer</title></svelte:head>
@@ -65,7 +67,7 @@
   <section class="panel">
    {#if branch}<button onclick={()=>branch=null}>Return to exact-line practice</button><BranchPractice {lines} side={branch.side} root={branch.root} prefix={branch.prefix}/>
    {:else}<h2>{selected?.name||'Study and practice'}</h2>
-   {#if selected&&parsed}<p>Play as {selected.color} · {parsed.steps.length} half-moves</p>
+   {#if selected&&parsed}<p>Play as {selected.color} · {parsed.steps.length} half-moves</p><details><summary>Group opening recall</summary><p>Export this exact prepared line as ordered decisions for a shared TV room. The next exercise includes the recorded opponent reply; other repertoire moves may be equally valid. Private notes and recall history are excluded.</p><button disabled={recording} onclick={exportGroupOpening}>Export group opening drill</button><a href={base+'/rooms'} target="_blank" rel="noopener">Open shared rooms</a></details>
    {#if currentStats}<div class="recall"><strong>{currentStats.status}</strong><p>{currentStats.clean} clean / {currentStats.attempts} completed drills · {currentStats.streak} consecutive clean</p><p>{!currentStats.last?'Not yet practised':currentStats.due<=clock?'Due for practice':'Next suggested review: '+new Date(currentStats.due).toLocaleString()}</p></div>{/if}
    <div class="board">{#key revision}<Board {fen} orientation={selected.color} turnColor={turn} {dests} movableColor={drill&&step&&!promotion&&!recording&&finishedAt===null?selected.color:undefined} {shapes} check={position.isCheck()} allowDrawing onUserMove={onMove}/>{/key}</div><Explore root={parsed.start} moves={parsed.steps.slice(0,ply).map(m=>m.uci)} fen={fen} side={selected.color}/>{#if distance}<DistanceControls {fen} orientation={selected.color} contextKey={selected.id+':'+attemptId+':'+revision} enabled={!!drill&&!!step&&!promotion&&!recording&&finishedAt===null} {message} onMove={submit} actions={[{id:'hint',label:'Request prepared hint',enabled:!!drill&&!!step&&!hint&&!recording&&finishedAt===null,run:requestHint},{id:'previous',label:'Previous position',enabled:!!parsed&&ply>0&&!recording&&(!drill||finishedAt===null),run:back},{id:'next',label:'Next study position',enabled:!!parsed&&!drill&&ply<parsed.steps.length,run:next},{id:'start',label:'Start prepared drill',enabled:!!parsed&&!drill&&!recording,run:start}]}/>{/if}
    <div class="controls"><button onclick={back} disabled={!ply||recording||drill&&finishedAt!==null}>Back</button>{#if drill}<button onclick={requestHint} disabled={!step||recording}>Hint</button><button onclick={start} disabled={recording}>Restart drill</button><button onclick={stop} disabled={recording}>Study mode</button>{#if finishedAt!==null&&!recorded&&!recording}<button onclick={saveCompletion}>Retry saving completion</button>{/if}{:else}<button onclick={next} disabled={ply===parsed.steps.length}>Next</button><button onclick={start}>Practise this line</button>{/if}<span>{ply} / {parsed.steps.length}</span></div>
