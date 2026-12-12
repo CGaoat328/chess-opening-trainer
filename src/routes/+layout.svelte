@@ -112,14 +112,7 @@
 		font-weight: 600;
 	}
 
-	nav a:hover,
-	nav a.active {
-		color: var(--text);
-	}
-
-	nav a.active {
-		color: var(--accent);
-	}
+	nav a:hover { color: var(--text); }
 
 	.iconbtn {
 		margin-left: auto;
