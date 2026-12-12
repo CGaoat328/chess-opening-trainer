@@ -129,7 +129,7 @@ test('repertoire recall persists and counts hinted drills separately',async({pag
  await move(page,'g1','f3');await expect(page.getByText(/Line completed/)).toBeVisible();
  await expect(page.getByText('1 clean / 1 completed drills · 1 consecutive clean')).toBeVisible();
  await page.reload();
- await page.getByRole('button',{name:/Recall test/}).click();
+ await page.getByRole('button',{name:/^Recall test/}).click();
  await expect(page.getByText('1 clean / 1 completed drills · 1 consecutive clean')).toBeVisible();
  await page.getByRole('button',{name:'Practise this line'}).click();
  await page.getByRole('button',{name:'Hint',exact:true}).click();
@@ -144,4 +144,32 @@ test('personal puzzle practice focus exposes targeted queues',async({page})=>{
   await focus.selectOption(value);await expect(focus).toHaveValue(value);
  }
  await expect(page.getByText('No exercises match these filters.')).toBeVisible();
+});
+
+test('dashboard opens a due repertoire line and backup transfers recall',async({page,context})=>{
+ await go(page,'repertoire');
+ await page.getByLabel('Name',{exact:true}).fill('Curriculum line');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 *');
+ await page.getByRole('button',{name:'Save line',exact:true}).click();
+ await go(page,'dashboard');
+ await expect(page.getByText('1 of 1 lines due or unpractised')).toBeVisible();
+ await page.getByRole('link',{name:/Curriculum line/}).click();
+ await expect(page.getByRole('heading',{name:'Curriculum line',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Practise this line'}).click();
+ await move(page,'e2','e4');
+ await expect(page.getByText('1 clean / 1 completed drills · 1 consecutive clean')).toBeVisible();
+ await go(page,'backup');
+ const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();
+ const file=await (await pending).path();
+ const other=await context.browser().newContext({acceptDownloads:true});
+ try{
+  const p=await other.newPage();await go(p,'backup');
+  for(const n of [1,0]){
+   await p.locator('input[type=file]').setInputFiles(file);
+   await p.getByRole('button',{name:'Merge into this device'}).click();
+   await expect(p.getByText(new RegExp('and '+n+' repertoire drills'))).toBeVisible();
+  }
+  await go(p,'repertoire');await p.getByRole('button',{name:/^Curriculum line/}).click();
+  await expect(p.getByText('1 clean / 1 completed drills · 1 consecutive clean')).toBeVisible();
+ }finally{await other.close();}
 });
