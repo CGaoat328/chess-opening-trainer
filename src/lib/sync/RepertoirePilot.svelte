@@ -8,17 +8,18 @@
  import type {Pending} from './outbox';
  import type {Snapshot,Value} from './protocol';
  let {config,userId,credentials}:{config:CloudConfig;userId:string;credentials:()=>Session|null}=$props();
- const scope=origin(config)+'|'+userId;
+ // Parent keys this component by authenticated user; capture the scope only inside actions.
+ function scope(){return origin(config)+'|'+userId;}
  let lines=$state.raw<Line[]>([]),remote=$state.raw<Snapshot[]>([]),pending=$state.raw<Pending[]>([]),selected=$state(''),busy=$state(false),message=$state(''),cursor=$state<string|null>(null),alive=true;
- async function refresh(){const data=await pilotState(scope);if(alive){remote=data.remote;pending=data.pending;lines=listLines();}}
+ async function refresh(){const data=await pilotState(scope());if(alive){remote=data.remote;pending=data.pending;lines=listLines();}}
  onMount(()=>{refresh().catch(e=>message=String(e));return()=>{alive=false;};});
  function title(id:string,value:Value){try{return decodeLine(id,value)?.name??'Deleted record';}catch{return 'Invalid record';}}
  function describe(id:string,value:Value){try{const l=decodeLine(id,value);return l?l.name+' · '+l.color+'\n'+l.pgn+'\n'+l.notes:'Deleted record';}catch{return 'Invalid record';}}
  async function action(fn:()=>Promise<string>){if(busy)return;busy=true;try{const msg=await fn();await refresh();if(alive)message=msg;}catch(e){if(alive){message=String(e);try{await refresh();}catch{}}}finally{if(alive)busy=false;}}
- function stageSelected(){void action(async()=>{const l=lines.find(x=>x.id===selected);if(!l)throw Error('Choose a local repertoire line');const old=remote.find(x=>x.id===l.id);if(!confirm('Queue this line, including its notes, for this cloud account? The next explicit sync will upload it.'))return 'Cancelled.';return await queueLine(scope,l,old?.revision??0)?'Line queued.':'No change to queue.';});}
+ function stageSelected(){void action(async()=>{const l=lines.find(x=>x.id===selected);if(!l)throw Error('Choose a local repertoire line');const old=remote.find(x=>x.id===l.id);if(!confirm('Queue this line, including its notes, for this cloud account? The next explicit sync will upload it.'))return 'Cancelled.';return await queueLine(scope(),l,old?.revision??0)?'Line queued.':'No change to queue.';});}
  function synchronize(){void action(async()=>{const c=credentials();if(!c||c.userId!==userId)throw Error('Sign in again');const guardedFetch:typeof fetch=(input,init)=>{if(!alive||credentials()?.accessToken!==c.accessToken)throw Error('Session ended; sync stopped');return fetch(input,init);};const t=await connectTransport(config,c.accessToken,userId,guardedFetch);const r=await syncPilot(t,cursor);cursor=r.cursor;return r.error?'Sync interrupted: '+r.error:'Sync complete: '+r.applied+' uploaded, '+r.pulled+' downloaded, '+r.conflicts.length+' new conflicts.'+(r.more?' Continue download to retrieve more.':'');});}
- function remove(r:Snapshot){void action(async()=>{if(!confirm('Queue deletion of this cloud copy? Your local repertoire is unchanged.'))return 'Cancelled.';await queueDeletion(scope,r.id,r.revision);return 'Cloud deletion queued.';});}
- function resolve(p:Pending,choice:'local'|'remote'){void action(async()=>{if(!confirm('Use the '+choice+' version in the cloud pilot?'))return 'Cancelled.';return await resolvePilot(scope,p,choice)?'Conflict resolved in pilot.':'Conflict changed; refresh and inspect again.';});}
+ function remove(r:Snapshot){void action(async()=>{if(!confirm('Queue deletion of this cloud copy? Your local repertoire is unchanged.'))return 'Cancelled.';await queueDeletion(scope(),r.id,r.revision);return 'Cloud deletion queued.';});}
+ function resolve(p:Pending,choice:'local'|'remote'){void action(async()=>{if(!confirm('Use the '+choice+' version in the cloud pilot?'))return 'Cancelled.';return await resolvePilot(scope(),p,choice)?'Conflict resolved in pilot.':'Conflict changed; refresh and inspect again.';});}
  function copy(r:Snapshot){void action(async()=>{saveLine(copyToLibrary(r));return 'Independent copy saved to local repertoire.';});}
 </script>
 <section class="pilot"><h3>Repertoire sync pilot</h3><p>Development only. Explicitly queue selected lines, then sync. Remote records are isolated by account and never automatically modify your existing repertoire. Cloud data includes notes and is not end-to-end encrypted.</p>
