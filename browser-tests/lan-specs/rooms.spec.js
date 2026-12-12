@@ -60,3 +60,32 @@ test('guest private variation remains separate until host accepts',async({page,b
 test('presenter phone changes TV layout without host privileges',async({page,browser})=>{
  const contexts=[];try{await create(page,'study','1. e4 e5 (1... c5) *');const p=await guest(browser,page,'presenter',contexts);await expect(p.getByText(/Revision 0 · presenter/)).toBeVisible();await expect(p.getByRole('button',{name:'Close room',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'TV presentation',exact:true}).click();await p.getByLabel('Compare position A').selectOption('2');await p.getByLabel('Compare position B').selectOption('3');await p.getByRole('button',{name:'Compare on TV'}).click();await expect(page.getByRole('heading',{name:'Variation 2 · e5'})).toBeVisible();await expect(page.getByRole('heading',{name:'Variation 3 · c5'})).toBeVisible();await p.getByRole('button',{name:'Board and notation on TV'}).click();await expect(page.getByRole('heading',{name:'Played line'})).toBeVisible();}finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+
+test('lost LAN command response retries the same receipt without replaying a move',async({page,browser})=>{
+ const contexts=[];try{
+  await create(page,'play');const white=await guest(browser,page,'white',contexts);
+  await expect(white.getByText(/Revision 0 · white/)).toBeVisible();
+  await white.getByRole('button',{name:'Hide phone board'}).click();
+  const sent=[];
+  await white.route('**/room-api',async route=>{
+   const body=route.request().postDataJSON();
+   if(body?.op!=='command'){await route.continue();return;}
+   sent.push(body.command);
+   if(sent.length===1){
+    const response=await route.fetch();
+    expect(response.status()).toBe(200);
+    await response.dispose();
+    await route.abort('failed');
+    return;
+   }
+   await route.continue();
+  });
+  await command(white,'e4');
+  await expect(white.getByText('Command accepted.',{exact:true})).toBeVisible();
+  await expect(page.getByText(/Revision 1 · host/)).toBeVisible();
+  expect(sent).toHaveLength(2);expect(sent[1]).toEqual(sent[0]);
+  await expect(page.getByRole('button',{name:'1. e4 (from 0)',exact:true})).toBeVisible();
+  await page.reload();await expect(page.getByText(/Revision 1 · host/)).toBeVisible();
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
