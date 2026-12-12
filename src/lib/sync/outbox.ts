@@ -43,9 +43,9 @@ export const indexedOutbox:Outbox={
 export async function acknowledged(scope:string,m:Mutation):Promise<Snapshot|undefined>{
  const key=validate(scope,m);return tx<Snapshot|undefined>('readonly',(_s,set,a)=>{const q=a.get([scope,key]);q.onsuccess=()=>set((q.result as Acknowledged|undefined)?.snapshot);});
 }
-// Resolve only the exact persisted conflict. Remote selection returns a snapshot
-// to the caller; it does NOT modify the chess library. The future adapter must
-// durably apply it before clearing the pending local mutation.
+// Rebase only the exact persisted conflict with a fresh operation ID.
+// Remote selection is intentionally not implemented: an adapter must durably
+// apply the chosen remote record before clearing the pending local mutation.
 export async function rebaseLocal(scope:string,m:Mutation,remote:Snapshot,newOperationId:string){
  const key=validate(scope,m),next={...m,baseRevision:remote.revision,operationId:newOperationId};
  validate(scope,next);
