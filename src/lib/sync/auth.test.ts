@@ -20,3 +20,18 @@ it('calls the default browser fetch with the global receiver',async()=>{
   expect(request).toHaveBeenCalledOnce();
  }finally{vi.unstubAllGlobals();}
 });
+
+it('cannot revive an account when identity verification completes after sign-out',async()=>{
+ let release!:(r:Response)=>void;
+ const pending=new Promise<Response>(resolve=>release=resolve);
+ const fetcher=vi.fn<typeof fetch>()
+  .mockResolvedValueOnce(Response.json({access_token:'test',user:{id:'one'},expires_in:60}))
+  .mockReturnValueOnce(pending);
+ const auth=new AuthSession(config,fetcher);
+ const signing=auth.verify('test@example.com','123456');
+ await vi.waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(2));
+ await auth.signOut();
+ release(Response.json({id:'one'}));
+ await expect(signing).rejects.toThrow('cancelled');
+ expect(auth.credentials()).toBeNull();
+});
