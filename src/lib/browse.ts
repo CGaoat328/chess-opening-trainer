@@ -25,5 +25,5 @@ export function positionAt(moves: PlayedMove[], ply: number): BrowsePosition {
 /** True when a keyboard event targets a form field, so board nav should stay out of the way. */
 export function isTypingTarget(e: Event): boolean {
 	const t = e.target as HTMLElement | null;
-	return !!t && ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName);
+	return !!t && (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(t.tagName)||t.isContentEditable);
 }
