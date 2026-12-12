@@ -8,6 +8,7 @@
  import type {RatingDay} from '$lib/training-dashboard/model';
  import {DIMENSIONS,type Dimension} from '$lib/training-dashboard/performance';
  import DailyPractice from '$lib/training-dashboard/DailyPractice.svelte';
+ import ProgressTrends from '$lib/training-dashboard/ProgressTrends.svelte';
  let dimension=$state<Dimension>('account');
  let showAllGroups=$state(false);
  let data=$state.raw<Awaited<ReturnType<typeof loadDashboard>>|null>(null),busy=$state(false),error=$state(''),seriesKey=$state(''),alive=true;
@@ -59,6 +60,7 @@
  </section>
  <section class="panel"><h2>Training performance over time</h2><p class="muted">Exact puzzle review events are recorded from this version forward. Older aggregate counts cannot tell which attempts were assisted. Opening figures include completed drills from all saved historical line versions.</p><div class="scroll"><table><thead><tr><th>Period</th><th>Puzzle reviews</th><th>Clean solves</th><th>Assisted solves</th><th>Unsolved</th><th>Clean opening drills</th></tr></thead><tbody>{#each data.analytics.periods as p}<tr><td>{p.label}</td><td>{p.reviews}</td><td>{p.clean} ({pct(p.clean,p.reviews)})</td><td>{p.assisted}</td><td>{p.unsolved}</td><td>{data.recallError?'Unavailable':p.cleanDrills+' / '+p.drills}</td></tr>{/each}</tbody></table></div><p class="muted">These are observed practice results, not proof that training caused a rating change.</p>
  <h3>Results by opening</h3><p class="muted">Opening names or ECO codes from imported game tags, grouped by account, platform, estimated speed and side. Up to 100 most-played groups; small samples are not reliable estimates.</p><div class="scroll"><table><thead><tr><th>Opening</th><th>Account / speed</th><th>Side</th><th>Games</th><th>W / D / L</th><th>Score</th></tr></thead><tbody>{#each data.analytics.openings as o}<tr><td>{o.opening}</td><td>{o.source} · {o.username} · {o.speed}</td><td>{o.color}</td><td>{o.games}</td><td>{o.wins} / {o.draws} / {o.losses}</td><td>{scoreText(o)}</td></tr>{:else}<tr><td colspan="6">No matched games yet.</td></tr>{/each}</tbody></table></div></section>
+ <ProgressTrends data={data.trends} recallError={data.recallError}/>
  <section class="panel"><h2>Rating history</h2><p class="muted">Observed PGN rating tags, grouped by platform, username and estimated time control. Ratings are not necessarily post-game ratings; daily averages avoid inventing an order for games without timestamps. Separate platforms and time controls are never combined.</p>
  {#if series&&graph}<label>Rating series <select bind:value={seriesKey}>{#each data.ratings as s}<option value={s.key}>{s.source} · {s.username} · {s.speed} ({s.games} games)</option>{/each}</select></label><p><strong>{series.days[series.days.length-1].average}</strong> latest observed daily average · {series.days[series.days.length-1].date} · {series.days.length} observed dates</p>
  <svg class="chart" viewBox="0 0 360 145" role="img" aria-label="Observed daily average rating over the last 90 recorded dates">

@@ -49,9 +49,9 @@ export function opponentEdge(n:BranchNode,frequencies:Frequencies,mode:'common'|
  return options[Math.min(options.length-1,Math.max(0,Math.floor(random()*options.length)))];
 }
 export function advanceBranch(book:BranchBook,path:string[],frequencies:Frequencies,mode:'common'|'varied',random=Math.random){
- const next=[...path];let n=followBranch(book,next);if(!n)throw Error('Position is outside the prepared move sequence.');
+ const next=[...path],start=followBranch(book,next);if(!start)throw Error('Position is outside the prepared move sequence.');let n:BranchNode=start;
  while(!ownTurn(n,book.color)&&n.children.size){
-  const edge=opponentEdge(n,frequencies,mode,random)!;next.push(edge.uci);n=edge.next;
+  const edge:BranchEdge=opponentEdge(n,frequencies,mode,random)!;next.push(edge.uci);n=edge.next;
  }
  return next;
 }
