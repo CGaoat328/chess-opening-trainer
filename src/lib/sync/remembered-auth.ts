@@ -16,7 +16,7 @@ export class RememberedAuth{
  constructor(private auth:AuthSession,config:CloudConfig,private storage:StoragePort,private lock:Lock,private uuid=()=>crypto.randomUUID()){this.key='oct.auth.v1:'+origin(config);}
  private read(){return decodeRemembered(this.storage.getItem(this.key));}
  hasRemembered(){return this.storage.getItem(this.key)!==null;}
- private check(){if(this.activeId!==null){try{if(this.read()?.id!==this.activeId){this.auth.clear();this.activeId=null;this.stopped=true;}}catch{this.auth.clear();this.activeId=null;this.stopped=true;}}}
+ private check(){if(this.activeId!==null){try{if(this.read()?.id!==this.activeId){this.auth.clear();this.stopped=true;}}catch{this.auth.clear();this.activeId=null;this.stopped=true;}}}
  info(){this.check();return this.auth.info();}
  credentials(){this.check();return this.auth.credentials();}
  requestCode(email:string){return this.auth.requestCode(email);}
