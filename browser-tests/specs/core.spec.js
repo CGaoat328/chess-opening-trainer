@@ -251,7 +251,7 @@ test('beginner lessons guide legal moves and special moves without an engine',as
  await page.getByRole('button',{name:/10\. Pawn promotion/}).click();await move(page,'e7','e8');await page.getByRole('button',{name:'Q',exact:true}).click();await expect(page.getByText('5 / 11 completed this session.',{exact:false})).toBeVisible();
 });
 test('shared local chess board retains saved games and orientation controls',async({page})=>{
- await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('black to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Flip board'}).click();await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);await page.getByRole('button',{name:'Undo turn'}).click();await expect(page.getByText('white to move',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('white to move',{exact:true})).toBeVisible();
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('black to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Flip board'}).click();await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);await page.getByRole('button',{name:'Undo turn'}).click();await expect(page.getByText('white to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('white to move',{exact:true})).toBeVisible();
 });
 
 test('analysis notation branches and position annotations survive workspace and backup',async({page,context})=>{
@@ -267,7 +267,7 @@ test('analysis notation branches and position annotations survive workspace and 
 test('desktop analysis right-click circle stays with its position',async({page})=>{
  test.skip(test.info().project.name!=='desktop-chromium','Physical mouse drawing requires desktop');
  await go(page,'analysis');const board=page.locator('cg-board').first();await expect(board).toBeVisible();await board.scrollIntoViewIfNeeded();const b=await board.boundingBox();if(!b)throw Error('Missing board');
- await page.mouse.move(b.x+b.width*4.5/8,b.y+b.height*6.5/8);await page.mouse.down({button:'right'});await page.mouse.up({button:'right'});await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
+ await board.evaluate(el=>{const r=el.getBoundingClientRect(),y=r.top+r.height*6.5/8;if(y<12||y>innerHeight-12)window.scrollBy(0,y-innerHeight/2);});const rect=await board.boundingBox();if(!rect)throw Error('Missing board after scroll');await page.mouse.move(rect.x+rect.width*4.5/8,rect.y+rect.height*6.5/8);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));await page.mouse.down({button:'right'});await page.mouse.up({button:'right'});await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  await move(page,'e2','e4');await expect(page.getByText('Position annotations (0)',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Start position',exact:true}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
 });
 
