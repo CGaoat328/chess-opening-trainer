@@ -18,8 +18,8 @@
  function reset(){tree=createTree();selected=null;promotion=null;notice='';boardRevision++;}
  function play(uci:string){try{tree=addMove(tree,uci);promotion=null;notice='';}catch(e){notice=String(e);promotion=null;}boardRevision++;}
  function move(from:Key,to:Key){const options=position.moves({verbose:true}).filter(m=>m.from===from&&m.to===to);if(options.some(m=>m.promotion)){promotion={from,to};boardRevision++;return;}play(from+to);}
- let analysisHref=$derived(base+'/analysis?prep='+encodeURIComponent(path.slice(1).map(n=>n.uci).join(' '))+'&side='+orientation);
  let orientation=$state<'white'|'black'>('white');
+ let analysisHref=$derived(base+'/analysis?prep='+encodeURIComponent(path.slice(1).map(n=>n.uci).join(' '))+'&side='+orientation);
  function load(){loading=true;error='';loadCatalogue().then(c=>catalogue=c).catch(e=>error=String(e)).finally(()=>loading=false);}
  onMount(load);
  function choose(e:Opening){try{const t=fromPgn(e.pgn);selected=e;tree=selectNode(t,t.nodes.length-1);promotion=null;notice='';boardRevision++;}catch(err){notice=String(err);}}
@@ -53,12 +53,12 @@
    <h3>Named continuations</h3>
    {#if continuations.length}<p class="muted">Choose a move or play directly on the board. Counts are catalogue lines, not popularity or evaluation.</p><div class="continuations">{#each continuations as m}<button disabled={!!promotion} onclick={()=>play(m.uci)}><strong>{m.san}</strong><span>{m.openings} {m.openings===1?'line':'lines'}</span></button>{/each}</div>{:else}<p class="muted">No further named catalogue moves here. You can still play any legal move.</p>{/if}
    {#if notice}<p role="alert">{notice}</p>{/if}
-   <div class="controls"><a class="action" href={analysisHref}>Analyze current line</a></div>
+   <div class="controls">{#if path.length<=41}<a class="action" href={analysisHref}>Analyze current line</a>{:else}<p class="muted">Analysis handoff supports up to 40 half-moves. Go back to an earlier position to transfer the line.</p>{/if}</div>
    <p class="muted">Source: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noreferrer">Lichess opening names (CC0)</a>. Example lines describe named openings, not necessarily the strongest moves or most popular replies.</p>
   </div>
  </div>
  {/if}
 </section>
 <style>
-.wrap{max-width:1260px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;min-width:0}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.quick{margin-top:10px}.list{display:grid;gap:6px;max-height:580px;overflow:auto;margin:12px 0}.entry{display:grid;text-align:left;gap:4px;min-width:0}.entry span,.muted{font-size:13px;color:var(--text-dim)}.entry.active{border-color:var(--accent)}button,input,select,.action{font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised);color:var(--text);max-width:100%}button,.action{cursor:pointer}button:disabled{opacity:.45;cursor:default}.action{color:var(--accent);text-decoration:none}.board{width:100%;max-width:560px;margin:auto}.moves{line-height:1.6}.continuations{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.continuations button{display:grid;gap:2px;min-width:76px;text-align:left}.continuations span{font-size:12px;color:var(--text-dim)}.controls button.active{border-color:var(--accent)}a{color:var(--accent)}@media(max-width:760px){.layout{grid-template-columns:1fr}.list{max-height:300px}}
+.wrap{max-width:1260px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;min-width:0}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.quick{margin-top:10px}.list{display:grid;gap:6px;max-height:580px;overflow:auto;margin:12px 0}.entry{display:grid;text-align:left;gap:4px;min-width:0}.entry span,.muted{font-size:13px;color:var(--text-dim)}.entry.active{border-color:var(--accent)}button,input,select,.action{font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised);color:var(--text);max-width:100%}button,.action{cursor:pointer}button:disabled{opacity:.45;cursor:default}.action{color:var(--accent);text-decoration:none}.board{width:100%;max-width:560px;margin:auto}.moves{line-height:1.6}.continuations{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.continuations button{display:grid;gap:2px;min-width:76px;text-align:left}.continuations span{font-size:12px;color:var(--text-dim)}.controls button.active{border-color:var(--accent)}a{color:var(--accent)}@media(max-width:760px){.layout{grid-template-columns:1fr}.detail{grid-row:1}.list{max-height:300px}}
 </style>
