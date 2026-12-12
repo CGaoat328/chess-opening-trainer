@@ -8,7 +8,7 @@ async function move(page,from,to){
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
  for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','train','review']){
-  await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>({overflow:document.documentElement.scrollWidth-window.innerWidth,wide:[...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>window.innerWidth+2&&getComputedStyle(e).position!=='absolute').slice(0,8).map(e=>e.tagName+'.'+e.className)})),{message:'Horizontal overflow on '+path}).toMatchObject({overflow:expect.toBeLessThanOrEqual(2)});
+  await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2);
  }
 });
 test('analysis legal moves and branching variation tree',async({page})=>{
