@@ -171,3 +171,7 @@ Optional bounded voice sessions use repeated one-shot recognition, explicit cons
 ### Phase 105 — presenter and opening laboratory refinement
 
 Separate presenter invitation controls TV layout and orientation, including notation, analysis and side-by-side study positions. It cannot move in competitive play or receive host tokens. Study PGN import retains explicit annotated variations while removing headers; annotated export and workspace save are explicit. Host branch promotion/deletion reindexes metadata through existing study logic, disallows pending proposals and increments tree generation to invalidate old private drafts. Study editors may deliberately extend an available engine line. Bot tests can reset to the original seed with distinct game epoch IDs. No clock/tournament adjudication or public hosting enabled. CI required.
+
+### Release stabilization
+
+The prior collaborative build passed 112 Pages browser tests; its LAN suite passed eight and failed the last two WebKit scenarios at room creation after reaching the companion's eight-room limit. The suite now explicitly closes each room; the server reuses closed-room capacity only when required, retaining the current limit and never evicting active rooms. A unit/integration assertion covers the full-capacity path. Also corrected the opening trainer's nullable status text, selected imported PGN main-line end, compare layout mark toggling, and stale spoken-feedback completion callbacks. All changes require candidate CI.

@@ -96,7 +96,7 @@ export class Room {
   const annotated=mode==='study'&&seed&&seed.split(/\s+/)[0].split('/').length!==8?parseStudy(seed):null;
   if(seed&&!annotated){if(seed.split(/\s+/)[0].split('/').length===8)c.load(seed);else c.loadPgn(seed);}
   const history=c.history({verbose:true});if(history.length>512)throw Error('Opening seed exceeds move limit.');let tree=createTree(history[0]?.before||c.fen());for(const m of history)tree=addMove(tree,m.from+m.to+(m.promotion||''));
-  if(annotated){if(annotated.tree.nodes.length>2048||Object.values(annotated.annotations).reduce((n,m)=>n+m.length,0)>2000||Object.values(annotated.comments).reduce((n,t)=>n+t.length,0)>50000)throw Error('Study exceeds room limit.');tree=annotated.tree;delete tree.headers;}
+  if(annotated){if(annotated.tree.nodes.length>2048||Object.values(annotated.annotations).reduce((n,m)=>n+m.length,0)>2000||Object.values(annotated.comments).reduce((n,t)=>n+t.length,0)>50000)throw Error('Study exceeds room limit.');tree=annotated.tree;delete tree.headers;while(tree.nodes[tree.current].children.length)tree=selectNode(tree,tree.nodes[tree.current].children[0]);}
   this.seedTree=structuredClone(tree);
   if(mode==='bot'&&c.isGameOver())throw Error('Choose a playable bot starting position.');
   this.id=randomId();this.hostToken=randomId();this.createdAt=now;this.lastHost=now;

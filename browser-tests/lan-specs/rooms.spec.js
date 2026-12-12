@@ -1,5 +1,12 @@
 import {test,expect} from '@playwright/test';
 const url='http://127.0.0.1:4180/rooms';
+// Release the authoritative room after every scenario, including failures.
+// Closing retains its result until capacity is needed; no production limit increase.
+test.afterEach(async({page})=>{
+ if(page.isClosed())return;
+ for(const label of ['Exit TV presentation','Exit board-only display']){const button=page.getByRole('button',{name:label,exact:true});if(await button.isVisible())await button.click();}
+ const close=page.getByRole('button',{name:'Close room',exact:true});if(await close.isVisible()&&await close.isEnabled()){page.once('dialog',d=>d.accept());await close.click();await expect(page.getByText(/Room closed · Revision/)).toBeVisible();}
+});
 async function create(page,mode,seed){
  await page.goto(url);await page.getByLabel('Room activity').selectOption(mode);
  if(seed)await page.getByLabel('Optional opening PGN or FEN').fill(seed);

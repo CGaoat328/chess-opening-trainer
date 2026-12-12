@@ -34,7 +34,8 @@ export function createLanServer(options:Options){
     for(const [id,r] of rooms)if(r.expired)rooms.delete(id);
     const payload=await body(req);
     if(payload.op==='create'){
-     if(rooms.size>=(options.maxRooms??8)){json(res,429,{ok:false,error:'Room limit reached; restart the companion after saving games.'});return;}
+     if(rooms.size>=(options.maxRooms??8)){const ended=[...rooms].find(([,room])=>room.closed);if(ended)rooms.delete(ended[0]);}
+     if(rooms.size>=(options.maxRooms??8)){json(res,429,{ok:false,error:'Room limit reached. Save and close an existing room first.'});return;}
      if(payload.mode!=='play'&&payload.mode!=='study'&&payload.mode!=='bot'&&payload.mode!=='checkers'){json(res,400,{ok:false,error:'Invalid room mode.'});return;}
      if(payload.settings!==undefined&&(!payload.settings||typeof payload.settings!=='object'||Array.isArray(payload.settings)))throw Error('Invalid room settings.');
      const room=new Room(payload.mode as RoomMode,now,(payload.settings??{}) as RoomSettings);rooms.set(room.id,room);json(res,201,{ok:true,access:{roomId:room.id,token:room.hostToken}});return;
