@@ -37,3 +37,9 @@ describe('authoritative shared room',()=>{
   expect(r.read(a.white!,1001).snapshot.result).toBe('1/2-1/2');expect(()=>r.apply(a.white!,cmd(8,{kind:'move',uci:'e2e4'}),1001)).toThrow('not permitted');
  });
 });
+
+
+describe('opening laboratory rooms',()=>{
+ it('seeds a separate bot test and gives only the chosen human seat access',()=>{const r=new Room('bot',1000,{seed:'1. e4 e5 2. Nf3 *',humanColor:'white'}),v=r.read(r.hostToken,1000);expect(v.invites!.black).toBeUndefined();expect(roomPosition(v.snapshot.tree).history()).toEqual(['e4','e5','Nf3']);expect(()=>r.apply(v.invites!.white!,cmd(0,{kind:'move',uci:'b8c6'}),1001)).toThrow('not permitted');expect(r.apply(r.hostToken,cmd(0,{kind:'move',uci:'b8c6'}),1001).snapshot.revision).toBe(1);expect(()=>r.apply(r.hostToken,cmd(1,{kind:'engine',enabled:true}),1001)).toThrow();});
+ it('shares host-validated study lines, clears stale evaluation and rejects engine commands in play',()=>{const r=new Room('study',1000),e=r.read(r.hostToken,1000).invites!.editor!;r.apply(e,cmd(0,{kind:'engine',enabled:true}),1001);expect(()=>r.apply(e,cmd(1,{kind:'evaluation',lines:[{cp:20,pv:['e2e4']}]}),1001)).toThrow('host');expect(()=>r.apply(r.hostToken,cmd(1,{kind:'evaluation',lines:[{cp:20,pv:['e2e5']}]}),1001)).toThrow();expect(r.apply(r.hostToken,cmd(1,{kind:'evaluation',lines:[{cp:20,pv:['e2e4']}]}),1001).snapshot.evaluation).toHaveLength(1);expect(r.apply(e,cmd(2,{kind:'move',uci:'d2d4'}),1001).snapshot.evaluation).toBeUndefined();});
+});

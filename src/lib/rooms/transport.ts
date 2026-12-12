@@ -1,5 +1,5 @@
 import {randomId} from './id';
-import {Room,validAccess,type Access,type RoomMode,type RoomView,type Command} from './protocol';
+import {Room,validAccess,type Access,type RoomMode,type RoomSettings,type RoomView,type Command} from './protocol';
 export type TransportKind='tabs'|'lan';
 type Request={op:'read'|'command';access:Access;command?:Command};
 type Response={ok:true;view:RoomView}|{ok:false;error:string};
@@ -15,8 +15,8 @@ export function serveRequest(room:Room,request:unknown):Response{
  }catch(e){return {ok:false,error:e instanceof Error?e.message:String(e)};}
 }
 function unwrap(r:Response){if(!r.ok)throw Error(r.error);return r.view;}
-export function createTabRoom(mode:RoomMode){
- const room=new Room(mode),access={roomId:room.id,token:room.hostToken},channel=new BroadcastChannel('oct-room-v1:'+room.id);
+export function createTabRoom(mode:RoomMode,settings:RoomSettings={}){
+ const room=new Room(mode,Date.now(),settings),access={roomId:room.id,token:room.hostToken},channel=new BroadcastChannel('oct-room-v1:'+room.id);
  channel.onmessage=e=>{const m=e.data;if(m?.type!=='request'||typeof m.requestId!=='string')return;channel.postMessage({type:'response',requestId:m.requestId,response:serveRequest(room,m.request)});};
  const client:RoomClient={read:async()=>room.read(access.token),send:async c=>room.apply(access.token,c),close:()=>channel.close()};
  return {access,client};
@@ -33,7 +33,7 @@ async function lanPost<T>(payload:unknown):Promise<T>{
  if(!res.headers.get('Content-Type')?.includes('application/json'))throw Error('LAN room host is unavailable. Start the optional LAN companion.');
  const data=await res.json();if(!res.ok||data.ok===false)throw Error(data.error||'Room request failed.');return data as T;
 }
-export async function createLanRoom(mode:RoomMode){const r=await lanPost<{access:Access}>({op:'create',mode});return {access:r.access,client:connectLanRoom(r.access)};}
+export async function createLanRoom(mode:RoomMode,settings:RoomSettings={}){const r=await lanPost<{access:Access}>({op:'create',mode,settings});return {access:r.access,client:connectLanRoom(r.access)};}
 export function connectLanRoom(access:Access):RoomClient{return {read:async()=>unwrap(await lanPost<Response>({op:'read',access})),send:async command=>unwrap(await lanPost<Response>({op:'command',access,command})),close:()=>{}};}
 export function inviteUrl(kind:TransportKind,access:Access,origin:string,path:string){return origin+path+'#'+new URLSearchParams({transport:kind,room:access.roomId,token:access.token});}
 export function readInvite(hash:string):{kind:TransportKind;access:Access}|null{

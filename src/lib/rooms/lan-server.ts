@@ -2,7 +2,7 @@ import {createServer,type IncomingMessage,type ServerResponse} from 'node:http';
 import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
-import {Room,validAccess,type RoomMode} from './protocol';
+import {Room,validAccess,type RoomMode,type RoomSettings} from './protocol';
 import {serveRequest} from './transport';
 const MIME:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.wasm':'application/wasm','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
 type Options={directory:string;allowedHosts:readonly string[];maxRooms?:number};
@@ -35,8 +35,9 @@ export function createLanServer(options:Options){
     const payload=await body(req);
     if(payload.op==='create'){
      if(rooms.size>=(options.maxRooms??8)){json(res,429,{ok:false,error:'Room limit reached; restart the companion after saving games.'});return;}
-     if(payload.mode!=='play'&&payload.mode!=='study'){json(res,400,{ok:false,error:'Invalid room mode.'});return;}
-     const room=new Room(payload.mode as RoomMode);rooms.set(room.id,room);json(res,201,{ok:true,access:{roomId:room.id,token:room.hostToken}});return;
+     if(payload.mode!=='play'&&payload.mode!=='study'&&payload.mode!=='bot'){json(res,400,{ok:false,error:'Invalid room mode.'});return;}
+     if(payload.settings!==undefined&&(!payload.settings||typeof payload.settings!=='object'||Array.isArray(payload.settings)))throw Error('Invalid room settings.');
+     const room=new Room(payload.mode as RoomMode,now,(payload.settings??{}) as RoomSettings);rooms.set(room.id,room);json(res,201,{ok:true,access:{roomId:room.id,token:room.hostToken}});return;
     }
     if(!validAccess(payload.access)){json(res,400,{ok:false,error:'Invalid room access.'});return;}
     const room=rooms.get(payload.access.roomId);
