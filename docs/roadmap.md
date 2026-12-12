@@ -149,3 +149,7 @@ Room activity now includes two-player English checkers, using existing mandatory
 ### Phase 105 — initial shared-room release acceptance
 
 Extended browser workflow with an independent-profile LAN suite against the real companion on loopback, using a separate root-path build after the existing Pages tests. Four scenarios cover chess controllers and host reload, private challenge projection/reveal and workspace save, bot response without shared engine evaluation, and checkers draw/duplicate PDN save. Existing test assertions remain. Release remains gated on all CI, real devices, pairing/security review and explicit merge authorization; hosted relay and QR pairing are not complete.
+
+### Phase 105 — local QR invitations
+
+LAN host can display a QR code for an explicitly selected seat or challenge guest. The local fixed-version byte encoder has bounded ASCII capacity, Reed–Solomon parity, format/version data and mask selection. All eight matrices matched independently generated reference matrices for a synthetic invitation. No role URL or token goes to an external QR service. Manual links remain fallback; scanning from a physical TV/phone is not yet tested. The preceding checkers commit passed app validation, audit, benchmark and major-dependency checks; remaining workflows and the expanded LAN suite must finish.

@@ -108,3 +108,7 @@ A study host can invite up to eight named-by-index guest controllers, set a prom
 Two-player English checkers uses the same room authority and invitation protocol, black first, complete mandatory capture sequences, explicit draw offers/claims, and local completed PDN save. The phone can tap pieces or type a complete numbered move; the TV renders the shared position. Checkers orientation remains fixed, and bot checkers and controller remapping remain future work. No public service or physical acceptance claim.
 
 The Phase 105 browser workflow now exercises actual loopback HTTP companion connections from independent browser profiles. Physical Wi-Fi, TV and device validation remain separate requirements. Invite links are still manual rather than locally generated QR codes; no hosted relay is enabled.
+
+### QR pairing checkpoint
+
+LAN invitations now have an explicit Show QR button for each seat/guest. The code is generated locally (no remote QR provider), includes the same fragment-based invitation URL, and can be hidden after joining. Room role tokens remain bearer credentials; only show the appropriate QR to the intended guest. The encoder accepts ASCII URLs up to 271 bytes; longer links fall back to manual copy. Independent reference matrix tests are included; actual camera scanning on a television remains a physical-device check.

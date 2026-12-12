@@ -14,7 +14,7 @@ async function command(page,text){
 }
 test('independent browser profiles control a shared chess game and recover the host link',async({page,browser})=>{
  const contexts=[];try{
-  await create(page,'play');const white=await guest(browser,page,'white',contexts),black=await guest(browser,page,'black',contexts),spectator=await guest(browser,page,'spectator',contexts);
+  await create(page,'play');await page.getByRole('button',{name:'Show white QR'}).click();await expect(page.getByRole('img',{name:'Join QR for white'})).toBeVisible();await page.getByRole('button',{name:'Hide pairing QR'}).click();const white=await guest(browser,page,'white',contexts),black=await guest(browser,page,'black',contexts),spectator=await guest(browser,page,'spectator',contexts);
   await expect(white.getByText(/Revision 0 · white/)).toBeVisible();await expect(black.getByText(/Revision 0 · black/)).toBeVisible();
   await white.getByRole('button',{name:'Hide phone board'}).click();await black.getByRole('button',{name:'Hide phone board'}).click();
   await expect(black.getByLabel('Enter or dictate move')).toBeDisabled();await command(white,'e4');await expect(page.getByText(/Revision 1 · host/)).toBeVisible();await expect(black.getByText(/Revision 1 · black/)).toBeVisible();await command(black,'e5');await expect(spectator.getByText(/Revision 2 · spectator/)).toBeVisible();
