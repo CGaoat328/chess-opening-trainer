@@ -7,6 +7,9 @@ async function move(page,from,to){
   const size=await board.evaluate(e=>({width:e.clientWidth,height:e.clientHeight}));
   const position={x:('abcdefgh'.indexOf(sq[0])+.5)*size.width/8,y:(8-Number(sq[1])+.5)*size.height/8};
   if(test.info().project.name==='mobile-webkit')await board.tap({position});else{
+   await board.scrollIntoViewIfNeeded();
+   // A previous action may have scrolled the move controls into view; keep the target square visible.
+   await board.evaluate((el,p)=>{const y=el.getBoundingClientRect().top+p.y;if(y<12||y>innerHeight-12)window.scrollBy(0,y-innerHeight/2);},position);
    const rect=await board.boundingBox();if(!rect)throw Error('Board is not laid out');
    const x=rect.x+position.x,y=rect.y+position.y;
    // Move the cursor before pressing, so Chessground does not treat a stale mouse position as a drag.
@@ -82,3 +85,9 @@ test('training goals and manually logged sessions survive reload',async({page})=
  await page.getByRole('button',{name:/Remove session/}).click();
  await expect(page.getByText('0 / 30 min',{exact:true})).toBeVisible();
 });
+
+ test('desktop drag-and-drop records a legal move',async({page},info)=>{
+  test.skip(info.project.name!=='desktop-chromium','Desktop mouse interaction; touch is exercised separately.');
+  await go(page,'analysis');const board=page.locator('cg-board').first();await board.scrollIntoViewIfNeeded();const b=await board.boundingBox();if(!b)throw Error('Board not visible');
+  await page.mouse.move(b.x+4.5*b.width/8,b.y+6.5*b.height/8);await page.mouse.down();await page.mouse.move(b.x+4.5*b.width/8,b.y+4.5*b.height/8,{steps:12});await page.mouse.up();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+ });
