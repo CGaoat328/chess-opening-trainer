@@ -15,21 +15,21 @@ function check(row:Snapshot){if(row.kind!=='repertoire')throw Error('Unexpected 
 export async function queueLine(scope:string,line:Line,baseRevision:number){return stage(scope,{kind:'repertoire',id:line.id,operationId:crypto.randomUUID(),baseRevision,value:{deleted:false,payload:encodeLine(line)}});}
 export async function queueDeletion(scope:string,id:string,baseRevision:number){if(baseRevision<1)throw Error('Cannot delete a record that has never synced');return stage(scope,{kind:'repertoire',id,operationId:crypto.randomUUID(),baseRevision,value:{deleted:true}});}
 export async function pilotState(scope:string){return {remote:(await listAcknowledged(scope)).filter(r=>r.kind==='repertoire').map(check),pending:(await indexedOutbox.list(scope)).filter(r=>r.mutation.kind==='repertoire')};}
-export async function syncPilot(transport:PilotTransport){
+export async function syncPilot(transport:PilotTransport,cursor:string|null=null){
  // Dedicated scope for this pilot; refuse to drain unrelated records.
  if((await indexedOutbox.list(transport.scope)).some(r=>r.mutation.kind!=='repertoire'))throw Error('Unexpected pending data in pilot scope');
  const result=await drain(indexedOutbox,transport);
- if(result.error)return {...result,pulled:0,more:false};
- let after:string|null=null,pulled=0,more=false;
+ if(result.error)return {...result,pulled:0,more:false,cursor};
+ let after:string|null=cursor,pulled=0,more=false;
  for(let page=0;page<10;page++){
   const rows=await transport.pull(after,25);
   if(rows.length>25||new Set(rows.map(r=>r.id)).size!==rows.length||rows.some(r=>r.id===after))throw Error('Invalid download page');
   rows.forEach(check);pulled+=await ingest(transport.scope,rows);
-  if(rows.length<25)return {...result,pulled,more:false};
+  if(rows.length<25)return {...result,pulled,more:false,cursor:null};
   after=rows.at(-1)!.id;
   more=true;
  }
- return {...result,pulled,more};
+ return {...result,pulled,more,cursor:after};
 }
 export async function resolvePilot(scope:string,pending:Pending,choice:'local'|'remote'){
  const remote=pending.conflict?.remote;
