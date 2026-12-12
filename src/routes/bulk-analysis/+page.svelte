@@ -6,7 +6,8 @@
  import type {Game} from '$lib/personal-history/history';
  import {owner,speedOf} from '$lib/personal-explorer/index';
  import {reports} from '$lib/bulk-analysis/storage';
- import {signature,validReport,type Quality,type SavedReport} from '$lib/bulk-analysis/model';
+ import {type Quality,type SavedReport} from '$lib/bulk-analysis/model';
+ import {verifiedReports} from '$lib/bulk-analysis/verified';
  import {runBatch,type Progress} from '$lib/bulk-analysis/run';
  import {summarizeWeaknesses,type Example} from '$lib/bulk-analysis/weaknesses';
  import {Chess} from 'chess.js';
@@ -17,7 +18,7 @@
  let eligibleIds=$derived(new Set(eligible.map(g=>g.id)));
  let selectedReports=$derived(saved.filter(r=>r.quality===quality&&eligibleIds.has(r.gameId)));
  let summary=$derived.by(()=>{const map=new Map(eligible.map(g=>[g.id,g]));return summarizeWeaknesses(selectedReports.flatMap(r=>{const g=map.get(r.gameId);const c=g?owner(g,identities):null;return c==='white'||c==='black'?[{saved:r,color:c}]:[];}));});
- async function refresh(){loading=true;try{const library=await readGames(),stored=await reports();const signatures=new Map<string,string>(),map=new Map(library.map(g=>[g.id,g]));const valid:SavedReport[]=[];for(const r of stored){const g=map.get(r.gameId);if(!g)continue;let sig=signatures.get(g.id);if(!sig){sig=await signature(g);signatures.set(g.id,sig);}if(validReport(r,sig,r.quality))valid.push(r);}if(alive){games=library;saved=valid;}}catch(e){if(alive)status=String(e);}finally{if(alive)loading=false;}}
+ async function refresh(){loading=true;try{const library=await readGames(),stored=await reports();const valid=await verifiedReports(library,stored,()=>!alive);if(alive){games=library;saved=valid;}}catch(e){if(alive)status=String(e);}finally{if(alive)loading=false;}}
  onMount(()=>{accounts=readAccounts();void refresh();});
  onDestroy(()=>{alive=false;if(signal)signal.cancelled=true;});
  async function start(){if(busy||loading)return;if(!identities.length||identities.some(a=>!a.username||!['any','chess.com','lichess','pgn','local'].includes(a.source))){status='Enter valid account names, one per line (platform:username).';return;}if(!eligible.length){status='No matching games. Import games or change filters.';return;}
