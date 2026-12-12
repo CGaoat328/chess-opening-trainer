@@ -71,6 +71,13 @@ test('read-only inspection reconciles a lost receipt only after an explicit clou
   await p.goto(prefix+'repertoire');await p.getByLabel('Name',{exact:true}).fill('Synthetic review');await p.getByLabel('PGN',{exact:true}).fill('1. e4 c5 *');await p.getByRole('button',{name:'Save line',exact:true}).click();
   await expect(p.getByText('Repertoire line saved.',{exact:true})).toBeVisible();
   await signIn(p);await p.getByLabel('Local line to queue').selectOption({label:'Synthetic review'});await p.getByRole('button',{name:'Queue selected line'}).click();await expect(p.getByText('Pending changes (1)')).toBeVisible();
+  const other=await ctx.newPage();await other.goto(prefix+'settings');
+  await other.evaluate(()=>new Promise(resolve=>{
+   void navigator.locks.request('oct-sync-pilot:https://example.supabase.co|user-a',async()=>{resolve(true);await new Promise(done=>{window.__releasePilotTestLock=done;});});
+  }));
+  await sync(p);await expect(p.getByText(/Another tab is using this account/)).toBeVisible();
+  expect(server.records.size).toBe(0);await expect(p.getByText('Pending changes (1)')).toBeVisible();
+  await other.evaluate(()=>window.__releasePilotTestLock());await other.close();
   server.loseNext();await sync(p);await expect(p.getByText(/Sync interrupted/)).toBeVisible();
   expect([...server.records.values()][0].revision).toBe(1);
   await p.getByRole('button',{name:'Inspect current cloud version'}).click();
