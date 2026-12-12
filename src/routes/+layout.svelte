@@ -1,5 +1,8 @@
 <script lang="ts">
 	import '../app.css';
+	import '$lib/board/board-theme.css';
+	import {preferences,loadPreferences} from '$lib/board/preferences';
+	import {navigation} from '$lib/navigation';
 	import { onMount } from 'svelte';
 	import favicon from '$lib/assets/favicon.svg';
 	import { base } from '$app/paths';
@@ -11,6 +14,7 @@
 	let offlineReady = $state(false);
 	let online = $state(true);
 	onMount(() => {
+		loadPreferences();
 		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
 		refresh();
 		window.addEventListener('online', refresh);
@@ -28,24 +32,22 @@
 	<title>OpenChessTrainer</title>
 </svelte:head>
 
-<div class="app">
+<div class="app" data-board-theme={$preferences.theme}>
 	<header>
 		<a class="logo" href="{base}/">
 			<span class="logo-mark">♞</span> OpenChessTrainer
 		</a>
-		<nav>
-			<a href="{base}/train" class:active={page.url.pathname.startsWith(`${base}/train`)}>Train</a>
-			<a href="{base}/personal-puzzles" class:active={page.url.pathname.startsWith(`${base}/personal-puzzles`)}>Personal Puzzles</a>
-			<a href="{base}/bulk-analysis" class:active={page.url.pathname.startsWith(`${base}/bulk-analysis`)}>Insights</a>
-			<a href="{base}/personal-explorer" class:active={page.url.pathname.startsWith(`${base}/personal-explorer`)}>Personal Explorer</a>
-			<a href="{base}/repertoire" class:active={page.url.pathname.startsWith(`${base}/repertoire`)}>Repertoire</a>
-			<a href="{base}/openings" class:active={page.url.pathname.startsWith(`${base}/openings`)}>Openings</a>
-			<a href="{base}/analysis" class:active={page.url.pathname.startsWith(`${base}/analysis`)}>Analysis</a>
-			<a href="{base}/review" class:active={page.url.pathname.startsWith(`${base}/review`)}>Review</a>
-			<a href="{base}/play" class:active={page.url.pathname.startsWith(`${base}/play`)}>Play</a>
-			<a href="{base}/checkers-review" class:active={page.url.pathname.startsWith(`${base}/checkers-review`)}>Checkers Review</a>
-			<a href="{base}/backup" class:active={page.url.pathname.startsWith(`${base}/backup`)}>Backup</a>
-			<a href="{base}/my-games" class:active={page.url.pathname.startsWith(`${base}/my-games`)}>My Games</a>
+		<nav aria-label="Main navigation">
+			{#each navigation as group}
+				<details class:active={group.links.some(link=>page.url.pathname.startsWith(base+link.path))}>
+					<summary>{group.name}</summary>
+					<div class="menu">
+						{#each group.links as link}
+							<a href={base+link.path} aria-current={page.url.pathname.startsWith(base+link.path)?'page':undefined} onclick={(event)=>{event.currentTarget.closest('details')?.removeAttribute('open');}}>{link.label}</a>
+						{/each}
+					</div>
+				</details>
+			{/each}
 		</nav>
 		<button
 			class="iconbtn"
@@ -146,4 +148,5 @@
 	footer a {
 		color: inherit;
 	}
+nav{gap:8px;align-items:center}nav details{position:relative}nav summary{padding:7px 12px;cursor:pointer;font-weight:600;border-radius:6px;white-space:nowrap;color:var(--text-dim)}nav details.active summary,nav details[open] summary{color:var(--accent);background:var(--panel-raised)}.menu{position:absolute;z-index:100;top:100%;left:0;min-width:205px;background:var(--panel);border:1px solid var(--border);padding:6px;border-radius:8px;box-shadow:0 8px 18px #0005}.menu a{display:block;padding:9px 12px;white-space:nowrap;border-radius:4px}.menu a[aria-current=page],.menu a:hover{background:var(--panel-raised);color:var(--accent)}@media(max-width:760px){header{padding:10px;gap:8px}nav{width:100%;order:3;justify-content:space-between;gap:2px}nav summary{padding:7px 6px;font-size:13px}nav details:nth-last-child(-n+2) .menu{left:auto;right:0}main{padding:12px}}
 </style>
