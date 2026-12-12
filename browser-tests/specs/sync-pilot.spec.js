@@ -41,7 +41,15 @@ test('two independent devices retry, detect conflict, choose cloud and retain lo
  await signIn(p);await signIn(q);
  for(const page of [p,q]){await page.getByLabel('Local line to queue').selectOption({label:'Synthetic Scotch'});await page.getByRole('button',{name:'Queue selected line'}).click();await expect(page.getByText('Pending changes (1)')).toBeVisible();}
  expect(server.records.size).toBe(0);
- server.loseNext();await sync(p);await expect(p.getByText(/Sync interrupted/)).toBeVisible();await expect(p.getByText('Pending changes (1)')).toBeVisible();
+ await a.setOffline(true);
+ await sync(p);
+ await expect(p.getByText(/Will sync once/)).toBeVisible();
+ await p.getByRole('button',{name:'Cancel reconnect'}).click();
+ await expect(p.getByText(/Reconnect cancelled/)).toBeVisible();
+ expect(server.records.size).toBe(0);
+ await sync(p);
+ await expect(p.getByText(/Will sync once/)).toBeVisible();
+ server.loseNext();await a.setOffline(false);await expect(p.getByText(/Sync interrupted/)).toBeVisible();await expect(p.getByText('Pending changes (1)')).toBeVisible();
  await p.reload();await signIn(p);await expect(p.getByText('Pending changes (1)')).toBeVisible();await sync(p);await expect(p.getByText(/Sync complete: 1 uploaded/)).toBeVisible();expect(server.records.size).toBe(1);expect([...server.records.values()][0].revision).toBe(1);
  await sync(q);await expect(q.getByText(/1 new conflicts/)).toBeVisible();await q.getByText('Compare versions').click();await expect(q.getByText(/Device B notes/)).toBeVisible();await q.getByRole('button',{name:'Keep cloud version'}).click();await expect(q.getByText('Pending changes (0)')).toBeVisible();await expect(q.getByText('Downloaded cloud copies (1)')).toBeVisible();
  await q.getByRole('button',{name:'Copy to local repertoire'}).click();await expect(q.getByText('Independent copy saved to local repertoire.')).toBeVisible();expect(await q.evaluate(()=>JSON.parse(localStorage.getItem('personal-chess-repertoire-v1')).length)).toBe(2);

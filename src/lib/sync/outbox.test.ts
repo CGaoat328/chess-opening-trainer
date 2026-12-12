@@ -37,3 +37,12 @@ describe('durable conflict handling',()=>{
   expect(await o.list(scope)).toEqual([pending]);
  });
 });
+
+it('refuses mixed owners, repeated cursors and malformed tombstones before ingest',async()=>{
+ const row={owner_id:'user-a',record_id:'one',revision:1,kind:'repertoire',deleted:true,payload:null};
+ for(const [after,rows] of [[null,[row,{...row,owner_id:'user-b',record_id:'two'}]],[null,[row,row]],['one',[row]],[null,[{...row,payload:'unexpected'}]]] as const){
+  const req=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:'user-a'})).mockResolvedValueOnce(Response.json(rows));
+  const transport=await connectTransport(config,'token','user-a',req);
+  await expect(transport.pull(after,25)).rejects.toThrow();
+ }
+});

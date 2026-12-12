@@ -27,14 +27,15 @@ export async function connectTransport(config:CloudConfig,accessToken:string,exp
   if(!response.ok)throw Error('Cloud read failed ('+response.status+')');
   const rows:unknown=await response.json();
   if(!Array.isArray(rows)||rows.length>limit)throw Error('Invalid cloud download');
-  return rows.map(r=>{if(!r||r.owner_id!==expectedUserId||r.kind!=='repertoire'||typeof r.record_id!=='string'||!Number.isSafeInteger(r.revision)||r.revision<1||(r.deleted!==true&&(r.deleted!==false||typeof r.payload!=='string')))throw Error('Invalid or wrong-owner cloud record');return {kind:'repertoire',id:r.record_id,revision:r.revision,value:r.deleted?{deleted:true}:{deleted:false,payload:r.payload}} as Snapshot;});
+  if(new Set(rows.map(r=>r?.record_id)).size!==rows.length||rows.some(r=>r?.record_id===after))throw Error('Invalid cloud page');
+  return rows.map(r=>{if(!r||r.owner_id!==expectedUserId||r.kind!=='repertoire'||typeof r.record_id!=='string'||!r.record_id||r.record_id.length>100||(r.deleted===true&&r.payload!==null)||!Number.isSafeInteger(r.revision)||r.revision<1||(r.deleted!==true&&(r.deleted!==false||typeof r.payload!=='string')))throw Error('Invalid or wrong-owner cloud record');return {kind:'repertoire',id:r.record_id,revision:r.revision,value:r.deleted?{deleted:true}:{deleted:false,payload:r.payload}} as Snapshot;});
  },async apply(m:Mutation):Promise<ApplyResult>{
   const response=await request(url+'/rest/v1/rpc/chess_sync_apply',{method:'POST',headers,cache:'no-store',redirect:'error',body:JSON.stringify({p_operation_id:m.operationId,p_kind:m.kind,p_record_id:m.id,p_base_revision:m.baseRevision,p_deleted:m.value.deleted,p_payload:m.value.deleted?null:m.value.payload})});
   if(!response.ok)throw Error('Cloud write failed ('+response.status+')');
   const x=await response.json() as {status?:unknown;revision?:unknown;deleted?:unknown;payload?:unknown};
   if(!x||!Number.isSafeInteger(x.revision)||Number(x.revision)<0)throw Error('Invalid cloud revision');
   if(x.status==='conflict'&&x.revision===0)return {status:'conflict',snapshot:null};
-  if(Number(x.revision)<1||(x.deleted!==true&&(x.deleted!==false||typeof x.payload!=='string')))throw Error('Invalid cloud snapshot');
+  if(Number(x.revision)<1||(x.deleted===true&&x.payload!==null)||(x.deleted!==true&&(x.deleted!==false||typeof x.payload!=='string')))throw Error('Invalid cloud snapshot');
   const snapshot:Snapshot={kind:m.kind,id:m.id,revision:Number(x.revision),value:x.deleted===true?{deleted:true}:{deleted:false,payload:x.payload as string}};
   if(x.status==='applied')return {status:'applied',snapshot};
   if(x.status==='conflict')return {status:'conflict',snapshot};
