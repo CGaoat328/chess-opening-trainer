@@ -46,7 +46,7 @@ sw.addEventListener('fetch', event => {
    for (const candidate of alternatives) {
     if (!known.has(candidate)) continue;
     const hit = await cache.match(candidate);
-    if (hit) return hit;
+    if (hit) return hit.redirected ? new Response(hit.body,{status:200,headers:hit.headers}) : hit;
    }
    try { return await fetch(request); }
    catch { return new Response('This page is not available offline. Reconnect and open the app.', {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}); }
