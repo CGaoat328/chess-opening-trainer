@@ -5,14 +5,14 @@
  import {legalDestinations} from '$lib/board/interaction';
  import type {Key} from 'chessground/types';
  import {createTree,addMove,pathTo,selectNode,type Tree} from '$lib/analysis/tree';
- let {publicNode,publicFen,enabled,onPropose}:{publicNode:number;publicFen:string;enabled:boolean;onPropose:(base:number,fen:string,moves:string[],note:string)=>Promise<void>}=$props();
- let tree=$state.raw<Tree|null>(null),startNode=$state(0),startFen=$state(''),note=$state(''),message=$state(''),busy=$state(false),revision=$state(0),promotion=$state<{from:Key;to:Key}|null>(null);
- let fen=$derived(tree?.nodes[tree.current].fen||publicFen),position=$derived(new Chess(fen)),turn=$derived(position.turn()==='w'?'white' as const:'black' as const),moves=$derived(tree?pathTo(tree).slice(1):[]),stale=$derived(!!tree&&(publicNode!==startNode||publicFen!==startFen));
- function start(){tree=createTree(publicFen);startNode=publicNode;startFen=publicFen;note='';message='Private copy created. The shared board is unchanged.';promotion=null;revision++;}
+ let {publicNode,publicFen,publicGeneration,enabled,onPropose}:{publicNode:number;publicFen:string;publicGeneration:number;enabled:boolean;onPropose:(base:number,fen:string,generation:number,moves:string[],note:string)=>Promise<void>}=$props();
+ let tree=$state.raw<Tree|null>(null),startNode=$state(0),startGeneration=$state(0),startFen=$state(''),note=$state(''),message=$state(''),busy=$state(false),revision=$state(0),promotion=$state<{from:Key;to:Key}|null>(null);
+ let fen=$derived(tree?.nodes[tree.current].fen||publicFen),position=$derived(new Chess(fen)),turn=$derived(position.turn()==='w'?'white' as const:'black' as const),moves=$derived(tree?pathTo(tree).slice(1):[]),stale=$derived(!!tree&&(publicNode!==startNode||publicFen!==startFen||publicGeneration!==startGeneration));
+ function start(){tree=createTree(publicFen);startNode=publicNode;startGeneration=publicGeneration;startFen=publicFen;note='';message='Private copy created. The shared board is unchanged.';promotion=null;revision++;}
  function submit(uci:string){if(!tree||busy||moves.length>=40||tree.nodes.length>=256)return;try{tree=addMove(tree,uci);promotion=null;revision++;message='';}catch(e){message=String(e);revision++;}}
  function tap(from:Key,to:Key){if(position.moves({verbose:true}).some(m=>m.from===from&&m.to===to&&m.promotion)){promotion={from,to};revision++;return;}submit(from+to);}
  function back(){if(tree&&tree.nodes[tree.current].parent!==null){tree=selectNode(tree,tree.nodes[tree.current].parent!);promotion=null;revision++;}}
- async function propose(){if(!tree||!enabled||stale||!moves.length||busy)return;busy=true;try{await onPropose(startNode,startFen,moves.map(n=>n.uci),note);message='Proposal submitted for host review.';}catch(e){message=String(e);}finally{busy=false;}}
+ async function propose(){if(!tree||!enabled||stale||!moves.length||busy)return;busy=true;try{await onPropose(startNode,startFen,startGeneration,moves.map(n=>n.uci),note);message='Proposal submitted for host review.';}catch(e){message=String(e);}finally{busy=false;}}
 </script>
 <section class="sandbox" aria-label="Private variation sandbox">
  <h2>Private variation sandbox</h2>

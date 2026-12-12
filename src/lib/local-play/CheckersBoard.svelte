@@ -1,9 +1,10 @@
 <script lang="ts">
  import {number,type Position} from './checkers';
- let {position,selected=-1,targets=[],onclick}:{position:Position;selected?:number;targets?:number[];onclick?:(i:number)=>void}=$props();
+ let {position,selected=-1,targets=[],onclick,flipped=false}:{position:Position;selected?:number;targets?:number[];onclick?:(i:number)=>void;flipped?:boolean}=$props();
+ let squares=$derived(Array.from({length:64},(_,i)=>flipped?63-i:i));
 </script>
 <div class="board" aria-label="Checkers board">
- {#each position.board as piece,i}
+ {#each squares as i (i)}{@const piece=position.board[i]}
  <button class:dark={number(i)>0} class:selected={selected===i} class:target={targets.includes(i)} disabled={!onclick||!number(i)} aria-label={'Square '+(number(i)||'light')+(piece?', '+(piece>0?'Black':'White')+(Math.abs(piece)===2?' king':' man'):'')} onclick={()=>onclick?.(i)}>
  {#if piece}<span class:light={piece<0}>{Math.abs(piece)===2?'♛':''}</span>{/if}
  </button>
