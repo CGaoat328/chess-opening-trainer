@@ -14,7 +14,7 @@
  import {setPractice} from '$lib/practice';
  import {setReviewRequest} from '$lib/review/handoff';
  import {makeGame} from '$lib/personal-history/history';
- import {saveGames,readGames} from '$lib/personal-history/storage';
+ import {saveGames,readGame} from '$lib/personal-history/storage';
  import {createTree,addMove,selectNode,pathTo,playedMoves,fromPgn,pvSan,type Tree} from '$lib/analysis/tree';
  import VariationNode from '$lib/analysis/VariationNode.svelte';
  import {listLines,saveLine} from '$lib/repertoire/storage';
@@ -42,7 +42,7 @@
  function refreshRepertoire(){try{repertoire=listLines();}catch(e){notice=String(e);}}
  function saveRepertoire(){try{const name=repName.trim()||named[0]?.name||'My opening line';const now=Date.now();saveLine({id:crypto.randomUUID(),name,color:repColor,pgn:pgn(),notes:repNotes.trim(),createdAt:now,updatedAt:now});refreshRepertoire();repName='';repNotes='';notice='Saved to your '+repColor+' repertoire.';}catch(e){notice=String(e);}}
  let generation=0;
- onMount(()=>{loaded=true;refreshRepertoire();const params=new URLSearchParams(location.search);const id=params.get('game');prepareOpenings(id?null:params.get('opening'));if(id){readGames().then(games=>{const g=games.find(g=>g.id===id&&g.variant!=='checkers');if(!g){notice='Saved chess game not found on this device.';return;}const t=fromPgn(g.pgn),key=params.get('position');const ply=params.get('ply');const match=key?t.nodes.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?t.nodes[Number(ply)]:undefined;tree=match?selectNode(t,match.id):t;notice=key&&!match?'Requested position not found in this game. Loaded from the start.':'Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
+ onMount(()=>{loaded=true;refreshRepertoire();const params=new URLSearchParams(location.search);const id=params.get('game');prepareOpenings(id?null:params.get('opening'));if(id){readGame(id).then(g=>{if(!g||g.variant==='checkers'){notice='Saved chess game not found on this device.';return;}const t=fromPgn(g.pgn),key=params.get('position');const ply=params.get('ply');const match=key?t.nodes.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?t.nodes[Number(ply)]:undefined;tree=match?selectNode(t,match.id):t;notice=key&&!match?'Requested position not found in this game. Loaded from the start.':'Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
  $effect(()=>{
   const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
   result=null;evalError='';pending=false;
