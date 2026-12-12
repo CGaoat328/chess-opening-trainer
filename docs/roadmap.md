@@ -183,3 +183,7 @@ The room companion supports explicit TLS configuration with a trusted certificat
 ### Final candidate acceptance additions
 
 Synthetic browser coverage now exercises directional selection (including black orientation), remapped gamepad confirmation, held-button prevention, and staged voice confirmation with stale-position/focus-loss guards. HTTPS creation probes the companion protocol before transmitting a creation key and rejects redirects. Static hosting alone cannot create HTTPS rooms. Physical acceptance, final-head CI, live imports and explicitly authorized release remain open; see [release stabilization](release-stabilization.md).
+
+### Phase 105 — companion startup and physical acceptance follow-up (candidate)
+
+A separate review branch based on `78bfc0d` hardens CLI startup without changing the active release candidate: reject unknown/duplicate flags, missing values, non-decimal or out-of-range ports, invalid bind hosts, incomplete TLS flags and missing/out-of-range creation keys. Add help output and focused parser tests. The [Windows quick start and physical test record](shared-tv-rooms.md#windows-quick-start-and-release-acceptance-candidate) document trusted-network use and role, input and device acceptance. Tests require CI on this follow-up; physical acceptance and hosted deployment remain unverified. No merge, production sync or deployment.
