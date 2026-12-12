@@ -22,6 +22,7 @@
 		lastMove?: [Key, Key];
 		check?: boolean;
 		shapes?: DrawShape[];
+		allowDrawing?: boolean;
 		onUserMove?: (from: Key, to: Key) => void;
 	}
 
@@ -34,6 +35,7 @@
 		lastMove,
 		check = false,
 		shapes = [],
+		allowDrawing = false,
 		onUserMove
 	}: Props = $props();
 
@@ -60,7 +62,7 @@
 			draggable: { showGhost: true },
 			premovable: { enabled: false },
 			drawable: {
-				enabled: false,
+				enabled: allowDrawing,
 				autoShapes: shapes,
 				// Brighter than chessground defaults — the stock green vanishes on green squares.
 				brushes: {
