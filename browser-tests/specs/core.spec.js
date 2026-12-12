@@ -378,3 +378,22 @@ test('fast modified arrows and piece dragging on desktop',async({page})=>{
  await page.mouse.up();
  await expect(page.getByRole('button',{name:'Go to 1. e4',exact:true})).toHaveAttribute('aria-current','step');
 });
+
+
+test('daily practice plan survives reload without creating training minutes',async({page})=>{
+ await go(page,'dashboard');
+ await page.getByLabel('Available time',{exact:true}).selectOption('5');
+ await page.getByLabel('Training focus',{exact:true}).selectOption('endgames');
+ await page.getByRole('button',{name:'Start practice session',exact:true}).click();
+ await expect(page.getByText('0 completed · 0 skipped · 1 remaining',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('0 completed · 0 skipped · 1 remaining',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Mark curated practice done'}).click();
+ await expect(page.getByText('1 completed · 0 skipped · 0 remaining',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('Self-reported completion',{exact:false})).toBeVisible();
+ await expect(page.getByText('0 / 20 min',{exact:true})).toBeVisible();
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'Clear finished plan'}).click();
+ await expect(page.getByRole('button',{name:'Start practice session'})).toBeVisible();
+});

@@ -7,12 +7,10 @@
  import type {Counts} from '$lib/personal-explorer/index';
  import type {RatingDay} from '$lib/training-dashboard/model';
  import {DIMENSIONS,type Dimension} from '$lib/training-dashboard/performance';
- import {DURATIONS,FOCUSES,dailySession,type Duration,type SessionFocus} from '$lib/training-dashboard/daily-session';
- let duration=$state<Duration>(15),sessionFocus=$state<SessionFocus>('balanced');
+ import DailyPractice from '$lib/training-dashboard/DailyPractice.svelte';
  let dimension=$state<Dimension>('account');
  let showAllGroups=$state(false);
  let data=$state.raw<Awaited<ReturnType<typeof loadDashboard>>|null>(null),busy=$state(false),error=$state(''),seriesKey=$state(''),alive=true;
- let session=$derived(dailySession(data?.candidates||[],duration,sessionFocus));
  let series=$derived(data?.ratings.find(s=>s.key===seriesKey)||data?.ratings[0]);
  let days=$derived(series?.days.slice(-90)||[]);
  let graph=$derived.by(()=>{if(!days.length)return null;const low=Math.floor(Math.min(...days.map(d=>d.min))/50)*50,high=Math.max(low+50,Math.ceil(Math.max(...days.map(d=>d.max))/50)*50);const start=Date.parse(days[0].date),end=Date.parse(days[days.length-1].date);const x=(d:RatingDay)=>days.length===1?190:42+((Date.parse(d.date)-start)/(end-start||1))*298;const y=(n:number)=>120-(n-low)/(high-low)*102;return {low,high,points:days.map(d=>x(d)+','+y(d.average)).join(' '),markers:days.map(d=>({x:x(d),y:y(d.average),d}))};});
@@ -36,11 +34,7 @@
  <p class="muted">Library: {data.audit.libraryRecords} records · {data.audit.duplicates} duplicates · {data.audit.checkers} checkers · {data.audit.unsupported} nonstandard chess · {data.audit.unmatched} unmatched · {data.audit.ambiguous} between selected accounts (excluded from personal scores).</p>
  <p class="muted">Analysis coverage: {data.analyzed} verified · {data.coverage.pending} without a saved report · {data.coverage.unverified} with only stale or invalid reports. Failed attempts without a report are not distinguishable from pending games.</p>
  <TrainingLog due={data.plan.due} fresh={data.plan.newCount}/>
- <section class="panel"><h2>Daily practice session</h2><p class="muted">A suggested queue from verified positions and due repertoire drills. Minutes are planning estimates, not a timer. Refresh after completing an exercise to update the queue.</p>
- <div class="heading"><label>Available time <select bind:value={duration}>{#each DURATIONS as d}<option value={d}>{d} minutes</option>{/each}</select></label><label>Training focus <select bind:value={sessionFocus}>{#each FOCUSES as focus}<option value={focus}>{focus==='balanced'?'Balanced':focus==='openings'?'Openings':focus==='tactics'?'Tactics / decisions':'Endgames'}</option>{/each}</select></label></div>
- <p>{session.tasks.length} suggested activities · approximately {session.used} of {duration} minutes · {session.personal} from your own training data</p>
- {#each session.tasks as task (task.id)}<div class="task"><a href={base+task.path}><strong>{task.title}</strong></a><span>{task.category} · about {task.minutes} min · {task.reason}</span>{#if task.evidence}<a href={base+task.evidence}>Inspect source game (may reveal solution)</a>{/if}</div>{:else}<p>No due exercises in this focus. Try another focus or add more games and analysis.</p>{/each}
- {#if session.remaining>0}<p class="muted">{session.remaining} minutes unallocated. The plan does not invent additional personal exercises.</p>{/if}</section>
+ <DailyPractice candidates={data.candidates} evidence={data.sessionEvidence} {refresh} refreshing={busy}/>
  <div class="layout">
   <section class="panel"><h2>Suggested training today</h2><p class="muted">Recommendations reflect your local data, not a claim about your skill level.</p>{#each data.plan.tasks as task}<a class="task" href={base+task.path}><strong>{task.label}</strong><span>{task.description}</span></a>{/each}</section>
   <section class="panel"><h2>Game results</h2><table><thead><tr><th>Period</th><th>W / D / L</th><th>Score</th></tr></thead><tbody>{#each [{label:'All saved',c:data.totals},{label:'Last 30 UTC dates',c:data.recent}] as row}<tr><td>{row.label}</td><td>{row.c.wins} / {row.c.draws} / {row.c.losses}</td><td>{scoreText(row.c)}</td></tr>{/each}</tbody></table><p class="muted">Score = wins plus half of draws divided by finished games. Unfinished / unknown results excluded from score: {data.totals.unknown} all-time.</p><h2>Puzzle review progress</h2><p>{data.plan.reviewed} of {data.puzzles} current exercises reviewed · {data.reviewTotals.reviews} recorded reviews</p><p>{data.reviewTotals.solved} solved attempts ({pct(data.reviewTotals.solved,data.reviewTotals.reviews)}) · {data.reviewTotals.wrong} incorrect moves · {data.reviewTotals.hints} hints</p><p class="muted">Solved includes assisted attempts; this is not a rating estimate.</p></section>

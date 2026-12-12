@@ -2,14 +2,14 @@ import {THEMES,type Puzzle} from '$lib/personal-puzzles/model';
 import type {Progress} from '$lib/personal-puzzles/schedule';
 import {phase} from '$lib/bulk-analysis/weaknesses';
 import {validateLine,type Line} from '$lib/repertoire/model';
-import {mastery,type DrillEvent} from '$lib/repertoire/mastery';
+import {fingerprint,mastery,type DrillEvent} from '$lib/repertoire/mastery';
 
 export const DURATIONS=[5,10,15,20,30] as const;
 export const FOCUSES=['balanced','openings','tactics','endgames'] as const;
 export type Duration=(typeof DURATIONS)[number];
 export type SessionFocus=(typeof FOCUSES)[number];
 type Category=Exclude<SessionFocus,'balanced'>;
-export type SessionTask={id:string;category:Category;title:string;reason:string;minutes:number;priority:number;path:string;evidence?:string;personal:boolean};
+export type SessionTask={id:string;category:Category;title:string;reason:string;minutes:number;priority:number;path:string;evidence?:string;personal:boolean;fingerprint?:string};
 const DAY=86400000;
 const categories:Category[]=['openings','tactics','endgames'];
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
@@ -34,7 +34,7 @@ export function sessionCandidates(puzzles:Puzzle[],progress:Map<string,Progress>
    const parsed=validateLine(line),m=mastery(line,events,now);
    if(m.due>now)continue;
    const decisions=parsed.steps.filter(s=>s.color===line.color).length;
-   const task:SessionTask={id:'line:'+line.id,category:'openings',title:line.name+' · '+line.color,reason:m.status+' · '+m.clean+'/'+m.attempts+' clean completions',minutes:clamp(Math.ceil(decisions/4)+1,2,10),priority:(m.attempts?40:0)+(m.status==='Needs practice'?20:0)+(m.attempts?clamp((now-m.due)/DAY,0,14):0),path:'/repertoire?line='+encodeURIComponent(line.id),personal:true};
+   const task:SessionTask={id:'line:'+line.id,category:'openings',title:line.name+' · '+line.color,reason:m.status+' · '+m.clean+'/'+m.attempts+' clean completions',minutes:clamp(Math.ceil(decisions/4)+1,2,10),priority:(m.attempts?40:0)+(m.status==='Needs practice'?20:0)+(m.attempts?clamp((now-m.due)/DAY,0,14):0),path:'/repertoire?line='+encodeURIComponent(line.id),personal:true,fingerprint:fingerprint(line,parsed)};
    out.set(task.id,task);
   }catch{/* Invalid lines are not practice candidates. */}
  }
