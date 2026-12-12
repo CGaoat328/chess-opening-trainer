@@ -52,3 +52,25 @@ test('training dashboard reflects imported rating tags and selected accounts',as
  await go(page,'my-games');await page.locator('input[type=file]').setInputFiles({name:'training.pgn',mimeType:'text/plain',buffer:Buffer.from(fixture.replace('[Result "*"]','[Result "*"]\n[Date "2026.12.01"]\n[WhiteElo "800"]\n[TimeControl "600+0"]'))});await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
  await go(page,'dashboard');await expect(page.getByRole('heading',{name:'Training dashboard'})).toBeVisible();await expect(page.getByText('1 matching games have no valid completed report. Use bulk analysis on desktop.')).toBeVisible();await expect(page.getByText('No dated online games with usable rating tags for your saved identities.',{exact:false})).toBeVisible();
 });
+
+test('training goals and manually logged sessions survive reload',async({page})=>{
+ await go(page,'dashboard');
+ await expect(page.getByRole('heading',{name:'My training goals'})).toBeVisible();
+ await page.getByLabel('Daily study minutes').fill('30');
+ await page.getByLabel('Due puzzle target').fill('8');
+ await page.getByLabel('New puzzle target').fill('3');
+ await page.getByRole('button',{name:'Save goals'}).click();
+ await expect(page.getByRole('status')).toContainText('Training goals saved.');
+ await page.getByLabel('Activity',{exact:true}).selectOption('Tactics');
+ await page.getByLabel('Minutes studied').fill('15');
+ await page.getByRole('button',{name:'Log session'}).click();
+ await expect(page.getByText('15 / 30 min',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByLabel('Daily study minutes')).toHaveValue('30');
+ await expect(page.getByLabel('Due puzzle target')).toHaveValue('8');
+ await expect(page.getByText('15 / 30 min',{exact:true})).toBeVisible();
+ await expect(page.getByText(/Tactics · 15 min/)).toBeVisible();
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:/Remove session/}).click();
+ await expect(page.getByText('0 / 30 min',{exact:true})).toBeVisible();
+});
