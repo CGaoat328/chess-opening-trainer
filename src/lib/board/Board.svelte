@@ -27,6 +27,8 @@
 		check?: boolean;
 		shapes?: DrawShape[];
 		allowDrawing?: boolean;
+		userShapes?: DrawShape[];
+		onShapesChange?: (shapes:DrawShape[])=>void;
 		onUserMove?: (from: Key, to: Key) => void;
 	}
 
@@ -41,6 +43,8 @@
 		check = false,
 		shapes = [],
 		allowDrawing = false,
+		userShapes,
+		onShapesChange,
 		onUserMove
 	}: Props = $props();
 
@@ -69,6 +73,7 @@
 			drawable: {
 				enabled: allowDrawing && $preferences.drawing,
 				autoShapes: shapes,
+				...(userShapes!==undefined?{eraseOnClick:false,onChange:(marks:DrawShape[])=>onShapesChange?.(marks)}:{}),
 				// Brighter than chessground defaults — the stock green vanishes on green squares.
 				brushes: drawingBrushes
 			}
@@ -89,6 +94,7 @@
 		if (previousFen === fen) delete next.fen;
 		else { cg?.cancelMove(); previousFen = fen; }
 		cg?.set(next);
+		if(userShapes!==undefined&&cg){const current=cg.state.drawable.shapes;const signature=(rows:DrawShape[])=>JSON.stringify(rows.map(m=>[m.orig,m.dest??null,m.brush]));if(signature(current)!==signature(userShapes))cg.setShapes(userShapes.map(m=>({...m})));}
 	});
 </script>
 
