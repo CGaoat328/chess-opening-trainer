@@ -26,8 +26,8 @@ export function trainingPlan(input:{accounts:number;games:number;analyzed:number
  if(!input.accounts)tasks.push({label:'Add your accounts',description:'Identify your games using saved public usernames.',path:'/accounts'});
  else if(!input.games)tasks.push({label:'Import your game history',description:'No matching standard chess games are saved yet.',path:'/my-games'});
  else{
-  if(due)tasks.push({label:'Review due exercises',description:'Start with '+Math.min(10,due)+' previously studied positions out of '+due+' due.',path:'/personal-puzzles'});
-  if(newCount)tasks.push({label:'Practise new mistakes',description:'Try up to '+Math.min(5,newCount)+' new positions, prioritizing recurring and severe errors.',path:'/personal-puzzles'});
+  if(due)tasks.push({label:'Review due exercises',description:due+' previously studied positions are due. Use your daily puzzle target above.',path:'/personal-puzzles'});
+  if(newCount)tasks.push({label:'Practise new mistakes',description:newCount+' new positions available. Use your daily puzzle target above; prioritize recurring and severe errors.',path:'/personal-puzzles'});
   if(input.analyzed<input.games)tasks.push({label:'Analyze more games',description:(input.games-input.analyzed)+' matching games have no valid completed report. Use bulk analysis on desktop.',path:'/bulk-analysis'});
   tasks.push({label:input.lines?'Review opening preparation':'Build your repertoire',description:input.lines?'Study your saved lines and compare them with the moves you actually face.':'Save a preferred opening line and practise its responses.',path:input.lines?'/personal-explorer':'/repertoire'});
  }
