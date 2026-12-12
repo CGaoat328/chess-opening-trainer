@@ -168,3 +168,29 @@ test('opt-in automatic game checkpoint survives leaving and reloading the host',
   await expect(page.getByRole('button',{name:'1. e4 (from 0)',exact:true})).toBeVisible();
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+
+test('host-only puzzle import conceals the answer until group reveal',async({page,browser})=>{
+ const contexts=[];try{
+  await page.goto(url);
+  const exercise={version:1,fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',expected:'e2e4',orientation:'white',prompt:'Find the recorded recommended move'};
+  await page.getByLabel('Host-only exercise file').setInputFiles({name:'exercise.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exercise))});
+  await expect(page.getByText(/Shared exercise prepared/)).toBeVisible();
+  await page.getByRole('button',{name:'Create LAN room'}).click();
+  await expect(page.getByText(/Revision 0 · host/)).toBeVisible();
+  await expect(page.getByLabel('Expected move (optional)')).toHaveValue('e2e4');
+  await page.getByRole('button',{name:'Add challenge guest'}).click();
+  await expect(page.getByLabel('Guest 1 invitation')).toBeVisible();
+  const g=await guest(browser,page,'Guest 1',contexts);
+  await expect(g.getByText(/Revision 1 · guest/)).toBeVisible();
+  await expect(g.getByLabel('Expected move (optional)')).toHaveCount(0);
+  await page.getByRole('button',{name:'Start private guess challenge'}).click();
+  await expect(g.getByRole('heading',{name:exercise.prompt})).toBeVisible();
+  await expect(g.getByText('Expected move: e4')).toHaveCount(0);
+  await command(g,'d4');
+  await expect(page.getByText('1 / 1 guests submitted · Answers hidden')).toBeVisible();
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Reveal guesses'}).click();
+  await expect(g.getByText('Expected move: e4')).toBeVisible();
+  await expect(g.getByText('Guest 1: d4 · different')).toBeVisible();
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
