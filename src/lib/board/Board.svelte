@@ -83,7 +83,18 @@
 	$effect(() => {
 		cg = Chessground(el, untrack(config));
 		previousFen = untrack(() => fen);
+		// Chessground 9.x resolves the drawing square in requestAnimationFrame.
+		// A right click released before that frame can otherwise lose a circle.
+		// Only complete same-square clicks; leave normal arrow snapping untouched.
+		const finishQuickCircle = (e: MouseEvent) => {
+			const drawing = cg?.state.drawable.current;
+			if (e.button !== 2 || !cg || !drawing || drawing.mouseSq !== undefined) return;
+			const square = cg.getKeyAtDomPos([e.clientX, e.clientY]);
+			if (square === drawing.orig) { drawing.mouseSq = square; drawing.dest = undefined; }
+		};
+		document.addEventListener('mouseup', finishQuickCircle, true);
 		return () => {
+			document.removeEventListener('mouseup', finishQuickCircle, true);
 			cg?.destroy();
 			cg = undefined;
 		};
