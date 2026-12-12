@@ -270,3 +270,16 @@ test('desktop analysis right-click circle stays with its position',async({page})
  await page.mouse.move(b.x+b.width*4.5/8,b.y+b.height*6.5/8);await page.mouse.down({button:'right'});await page.mouse.up({button:'right'});await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  await move(page,'e2','e4');await expect(page.getByText('Position annotations (0)',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Start position',exact:true}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
 });
+
+test('analysis recovery drafts survive reload without modifying named workspaces',async({page})=>{
+ await go(page,'analysis');await move(page,'e2','e4');await page.getByLabel('Workspace name',{exact:true}).fill('Recovery Scotch');await page.getByRole('button',{name:'Save new workspace'}).click();await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
+ await move(page,'e7','e5');await page.getByRole('button',{name:'Save recovery now'}).click();await expect(page.getByText('Recovery draft saved.',{exact:true})).toBeVisible();await page.reload();
+ await page.getByRole('button',{name:/Recovery Scotch · 2 moves ·/}).click();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Update workspace',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Recovery Scotch · 1 moves',exact:true})).toBeVisible();
+});
+test('library filters and grouping preserve original games and export only matching PGNs',async({page})=>{
+ await go(page,'my-games');const one='[Event "Library test"]\n[White "LibraryWhite"]\n[Black "Other"]\n[Date "2026.01.02"]\n[Result "1-0"]\n\n1. e4 1-0',two='[Event "Library test"]\n[White "Other"]\n[Black "LibraryWhite"]\n[Date "2025.12.31"]\n[Result "1-0"]\n\n1. d4 1-0';await page.locator('input[type=file]').setInputFiles({name:'library.pgn',mimeType:'text/plain',buffer:Buffer.from(one+'\n\n'+two)});await expect(page.getByText(/Finished: 2 new games/)).toBeVisible();
+ await page.getByText('More library filters',{exact:true}).click();await page.getByLabel('Year',{exact:true}).selectOption('2026');await page.getByLabel('Group by',{exact:true}).selectOption('year');await expect(page.getByText('1 matching games',{exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'2026',exact:true})).toBeVisible();
+ const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Export filtered PGNs'}).click();const fs=await import('node:fs/promises');const pgn=await fs.readFile(await (await pending).path(),'utf8');expect(pgn).toContain('2026.01.02');expect(pgn).not.toContain('2025.12.31');
+ await page.getByRole('button',{name:'Clear library filters'}).click();await expect(page.getByText('2 matching games',{exact:true})).toBeVisible();await expect(page.getByText('2 games saved',{exact:true})).toBeVisible();
+});
