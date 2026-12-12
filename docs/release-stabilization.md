@@ -17,7 +17,7 @@ The audit reporting script now rejects malformed counts and fails for high/criti
 - Latest full browser suite passes on both projects.
 - Reviewed dependency lockfile update with repeatable install and audit; no unresolved high/critical runtime findings.
 - iPhone Safari/PWA installation, offline reload and actual touch interaction verified.
-- Merge and validate PR #12, retarget PR #13 to main, review and merge only after checks pass.
+- Superseded in phase 60: use the combined PR #13 directly against main, not a separate merge of the failing #12 branch. Review and merge only after release gates pass.
 - Production smoke test after deployment.
 
 ## Phases 48–49
@@ -36,3 +36,9 @@ Settings now explains home-screen installation, initial download and local stora
 ## Phase 59 — mobile stabilization
 Pre-phase run 48954426998: 27 passed, 2 failed, 1 desktop-only skip. Both failures on mobile WebKit: file coordinate overflow (11px), and offline reload internal error. Scoped coordinate styles now use a stronger selector, eight bounded grid columns and explicit insets rather than hiding document overflow. This needs fresh visual/browser verification.
 Playwright issue https://github.com/microsoft/playwright/issues/42775 documents WebKit offline emulation rejecting service-worker navigation even with a literal response. The existing setOffline test is retained on Chromium and explicitly skipped on WebKit with that reason. New cross-browser origin-loss test uses a localhost test-only reverse proxy that closes upstream request sockets on demand and disables HTTP cache on responses. It verifies an independent uncached request fails, cached app reloads, local move is saved and another reload retains it. This tests server-origin outage, not physical airplane mode; navigator.onLine may stay true. Physical iPhone home-screen cold start and airplane-mode testing remain mandatory. Do not count the skipped WebKit emulation test as a pass or assert Safari offline support before the new test and device checks.
+
+## Phase 60 — integrated release candidate
+Combined commit ac9c0f922bbb0376cd254f33904f3fa94f81bb20 passed Validate app (48955243491), dependency audit (48955243500), and Browser acceptance (48955243641): 30 passed, zero failed, two intentional skips. Both real origin-outage scenarios passed; mobile layout passed. WebKit setOffline emulation remains skipped and actual iPhone cold launch/airplane mode is not verified.
+The combined branch was 155 commits ahead of main and zero behind before phase 61 changes. PR #13 has been retargeted to main as a single draft integration candidate; it includes #12 and its subsequent fixes. Keep #12 unmerged and close it as superseded only when the integrated candidate lands. No production merge or deployment was performed.
+The last green combined static site artifact is https://github.com/CGaoat328/chess-opening-trainer/actions/runs/48955243641/artifacts/16608613322 (14-day retention). It is a static build, not a hosted preview. To test from an iPhone, serve the extracted site at /chess-opening-trainer/ over HTTPS (trusted certificate) on a private preview host, then follow the physical acceptance checklist above. localhost-only desktop preview does not establish real-device offline behavior. Do not use public personal data or enable cloud sync for preview. Use synthetic games.
+Remaining gates: main-targeted combined CI including new benchmark; physical iPhone acceptance; explicitly review remaining development-only dependency findings; release/rollback plan and production smoke test. If no device is available, report this blocker rather than presenting emulation as physical verification.
