@@ -79,3 +79,16 @@ cg-board {
 [data-board-theme="brown"]{--board-light:#f0d9b5;--board-dark:#b58863}
 [data-board-theme="blue"]{--board-light:#dee8f1;--board-dark:#7295b1}
 [data-board-theme="gray"]{--board-light:#e2e4e7;--board-dark:#81858c}
+
+/* Higher specificity than Chessground's default coordinate placement, independent
+   of route stylesheet loading order. All eight labels stay inside the board. */
+[data-board-theme] .cg-wrap coords.files {
+ position:absolute; inset:auto 0 3px 0; width:auto; max-width:100%;
+ box-sizing:border-box; margin:0; padding:0; transform:none;
+ display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); grid-template-rows:12px;
+}
+[data-board-theme] .cg-wrap coords.files coord {box-sizing:border-box;min-width:0;width:auto;padding:0 3px 0 0;transform:none;}
+[data-board-theme] .cg-wrap coords.files.black {direction:rtl;}
+[data-board-theme] .cg-wrap coords.files.black coord {direction:ltr;}
+[data-board-theme] .cg-wrap coords.ranks {left:3px;top:0;right:auto;box-sizing:border-box;transform:none;}
+[data-board-theme] .cg-wrap coords.ranks coord {box-sizing:border-box;transform:none;}
