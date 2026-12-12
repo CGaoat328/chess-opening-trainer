@@ -1,4 +1,5 @@
 import {randomId} from './id';
+import {validateGameCheckpoint,replayChess,replayCheckers,type GameCheckpoint} from './game-checkpoint';
 import {Chess} from 'chess.js';
 import {createTree,addMove,selectNode,pathTo,type Tree} from '../analysis/tree';
 import {navigationTarget} from '../analysis/navigation';
@@ -7,7 +8,7 @@ import {editBranch,parseStudy} from '../analysis/study';
 import {initial,play,replay,drawClaims,type Position} from '../local-play/checkers';
 export type RoomMode='play'|'study'|'bot'|'checkers';
 export type CheckersState={position:Position;paths:number[][];drawOffer?:'white'|'black';drawReason?:string};
-export type RoomSettings={seed?:string;humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard';studyPath?:string[];studyOrientation?:'white'|'black'};
+export type RoomSettings={seed?:string;humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard';studyPath?:string[];studyOrientation?:'white'|'black';gameCheckpoint?:GameCheckpoint};
 export type EngineLine={cp?:number;mate?:number;pv:string[]};
 export type Role='host'|'white'|'black'|'editor'|'spectator'|'guest'|'presenter';
 export type DisplayLayout='board'|'notation'|'analysis'|'compare';
@@ -95,6 +96,8 @@ export class Room {
    if(settings.studyPath!==undefined&&(!Array.isArray(settings.studyPath)||settings.studyPath.length>512||!settings.studyPath.every(m=>typeof m==='string'&&/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m))))throw Error('Invalid study recovery path.');
    if(settings.studyOrientation!==undefined&&settings.studyOrientation!=='white'&&settings.studyOrientation!=='black')throw Error('Invalid study recovery orientation.');
   }
+  const checkpoint=settings.gameCheckpoint===undefined?undefined:validateGameCheckpoint(settings.gameCheckpoint);
+  if(checkpoint&&(mode!==checkpoint.mode||settings.seed?.trim()))throw Error('Checkpoint activity does not match the new room.');
   const humanColor=settings.humanColor??'white',difficulty=settings.difficulty??'medium';
   if(!['white','black'].includes(humanColor)||!['easy','medium','hard'].includes(difficulty))throw Error('Invalid bot settings.');
   const seed=settings.seed?.trim(),c=new Chess();
@@ -111,11 +114,12 @@ export class Room {
    }
    tree=selectNode(tree,current);
   }
+  if(checkpoint?.mode==='play')tree=replayChess(checkpoint.moves);
   this.seedTree=structuredClone(tree);
   if(mode==='bot'&&c.isGameOver())throw Error('Choose a playable bot starting position.');
   this.id=randomId();this.hostToken=randomId();this.createdAt=now;this.lastHost=now;
   this.invitations=Object.fromEntries(roles.filter(r=>r==='spectator'||r==='presenter'||(mode==='play'||mode==='checkers'?r!=='editor':mode==='bot'?r===humanColor:r==='editor')).map(r=>[r,randomId()]));
-  this.state={version:1,roomId:this.id,mode,revision:0,treeGeneration:0,gameEpoch:0,presentation:{layout:'board',marks:true},tree,orientation:settings.studyOrientation??'white',result:'*',closed:false,hostActive:true,...(mode==='bot'?{humanColor,difficulty}:{}),...(mode==='study'?{engineEnabled:false,comments:annotated?.comments||{},annotations:annotated?.annotations||{}}:{}),...(mode==='checkers'?{checkers:{position:initial(),paths:[]}}:{})};
+  this.state={version:1,roomId:this.id,mode,revision:0,treeGeneration:0,gameEpoch:0,presentation:{layout:'board',marks:true},tree,orientation:checkpoint?.orientation??settings.studyOrientation??'white',result:'*',closed:false,hostActive:true,...(mode==='bot'?{humanColor,difficulty}:{}),...(mode==='study'?{engineEnabled:false,comments:annotated?.comments||{},annotations:annotated?.annotations||{}}:{}),...(mode==='checkers'?{checkers:checkpoint?.mode==='checkers'?{position:replayCheckers(checkpoint.paths),paths:checkpoint.paths}:{position:initial(),paths:[]}}:{})};
  }
  get expired(){return Date.now()-this.lastHost>2*60*60*1000;}
  get closed(){return this.state.closed;}
