@@ -4,6 +4,7 @@
  import {Chess} from 'chess.js';
  import type {Key} from 'chessground/types';
  import type {DrawShape} from 'chessground/draw';
+ import {legalDestinations} from '$lib/board/interaction';
  import Board from '$lib/board/Board.svelte';
  import {readGames} from '$lib/personal-history/storage';
  import {reports} from '$lib/bulk-analysis/storage';
@@ -33,7 +34,7 @@
  let target=$derived(steps[cursor]);
  let decisions=$derived(Math.ceil(steps.length/2));
  let turn=$derived(position.turn()==='w'?'white' as const:'black' as const);
- let dests=$derived.by(()=>{const map=new Map<Key,Key[]>();for(const m of position.moves({verbose:true})){const from=m.from as Key,to=m.to as Key,a=map.get(from)||[];if(!a.includes(to))a.push(to);map.set(from,a);}return map;});
+ let dests=$derived(legalDestinations(position));
  let shapes=$derived<DrawShape[]>(target&&hint&&!solved&&!revealed?[{orig:target.uci.slice(0,2) as Key,...(hint>1?{dest:target.uci.slice(2,4) as Key}:{}),brush:'green'}]:[]);
  onMount(()=>{clock=Date.now();const requested=new URLSearchParams(location.search).get('theme');if(requested&&Object.prototype.hasOwnProperty.call(THEMES,requested))theme=requested;accounts=readAccounts();if(accounts.trim())void load();const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
  onDestroy(()=>{alive=false;generation++;cancelCheck();});
