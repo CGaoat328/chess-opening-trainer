@@ -20,3 +20,15 @@ A clean Pages-path build passed the Pixel 5 Chromium and iPhone 13 WebKit emulat
 Both production browser projects loaded a bundled book, started Stockfish and saved and restored a checkers turn with the origin disconnected. Core acceptance also covers chess move persistence during disconnection. Localhost is a secure browser context. Use the project preview server because a plain file server can return 404 for extensionless prerendered routes, preventing cache installation.
 
 Physical iPhone Safari installation, launch from the Home Screen, airplane mode, operating-system storage pressure and upgrade from a deployed version still need device testing. The tests use local builds and synthetic games.
+
+## Phase 95 physical acceptance script
+
+Use an isolated HTTPS preview origin and synthetic data only. Record commit, iPhone model, iOS version, Safari settings, free space, installation mode, network state and observed result for every step. Record Safari and Home Screen separately because their storage can differ. An authenticated preview may require a fresh login when installed.
+
+1. Open the preview in Safari while online. Confirm the build revision and wait for Offline files ready. Add to Home Screen from Share, launch the icon and verify standalone layout, safe areas and rotation. Wait for readiness again.
+2. Import two synthetic games, save a repertoire line, analyze a game, grade a puzzle and save a workspace with two branches. Export an encrypted backup to Files. Record IDs and counts using a separate plain synthetic export.
+3. Enter airplane mode, disable Wi-Fi and cold-launch. Navigate directly between Analysis and Play, enable Stockfish, load a book and record a checkers move. Test tap, drag, flip, annotations and promotion. Force-close and reopen. Verify saved moves and progress.
+4. On a disposable second profile restore the file. Interrupt a large restore by closing the app. Relaunch, wait for recovery, compare exports against the pre-restore state or complete committed result, retry twice and verify IDs, PGNs, reports, training and repertoire. Test low available space only on a lab device. Never clear original data.
+5. Reconnect and load a newer build at the same isolated origin. Close old windows, reopen and repeat offline launch and export comparisons. Record stale worker behavior, auth redirects, failures and timing. Stop on any data mismatch.
+
+WebKit previously reported an internal navigation error after offline engine startup. The proxy test retains the failing navigation and attaches controller and cached Play paths before it. Run the disconnected scenario repeatedly with --repeat-each=5 and inspect traces. A successful rerun does not establish the cause.

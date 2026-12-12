@@ -7,15 +7,17 @@ import {readLog,storageKey,decode as decodeLog} from '$lib/training-dashboard/tr
 import {readEvents,masteryKey,decodeEvents} from '$lib/repertoire/mastery';
 import {KEY as boardKey,normalize,loadPreferences} from '$lib/board/preferences';
 import {listWorkspaces} from '$lib/analysis/workspace-storage';
-import {exclusive,publish} from './journal';
+import {coordinated,exclusive,publish} from './journal';
 import {ACCOUNT_KEY} from '$lib/personal-history/accounts';
 import {mergeTrainingLog} from './training';
-export async function exportBackup():Promise<Backup>{const [games,engine,progress,reviewEvents,workspaces]=await Promise.all([readGames(),reports(),readProgress(),readReviewEvents(),listWorkspaces()]);return {format:'personal-chess-backup',version:1,createdAt:new Date().toISOString(),games,repertoire:listLines(),reports:engine,progress,accounts:localStorage.getItem('personal-explorer-accounts')||'',reviewEvents,workspaces,...(localStorage.getItem(boardKey)!==null?{boardPreferences:normalize(JSON.parse(localStorage.getItem(boardKey)!))}:{}),...(localStorage.getItem(storageKey)!==null?{trainingLog:readLog(localStorage)}:{}),...(localStorage.getItem(masteryKey)!==null?{drillEvents:readEvents(localStorage)}:{})};}
+export const exportBackup=coordinated(snapshot);
+async function snapshot():Promise<Backup>{const [games,engine,progress,reviewEvents,workspaces]=await Promise.all([readGames(),reports(),readProgress(),readReviewEvents(),listWorkspaces()]);return {format:'personal-chess-backup',version:1,createdAt:new Date().toISOString(),games,repertoire:listLines(),reports:engine,progress,accounts:localStorage.getItem('personal-explorer-accounts')||'',reviewEvents,workspaces,...(localStorage.getItem(boardKey)!==null?{boardPreferences:normalize(JSON.parse(localStorage.getItem(boardKey)!))}:{}),...(localStorage.getItem(storageKey)!==null?{trainingLog:readLog(localStorage)}:{}),...(localStorage.getItem(masteryKey)!==null?{drillEvents:readEvents(localStorage)}:{})};}
 export async function restoreBackup(b:Backup,onProgress:(message:string)=>void,replaceBoard=false){
  return exclusive(async()=>{
+ if(!navigator.locks&&!confirm('This browser cannot lock other tabs. Close every other trainer tab before restoring. Continue?'))throw Error('Restore cancelled.');
  onProgress('Validating restore…');
  b=decode(JSON.stringify(b));
- const current=await exportBackup();
+ const current=await snapshot();
  const rows={
   games:missing(b.games,current.games),
   progress:missing(b.progress,current.progress),

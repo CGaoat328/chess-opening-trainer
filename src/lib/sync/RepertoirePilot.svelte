@@ -52,7 +52,7 @@
  }
  function remove(r:Snapshot){void action(async()=>{if(!confirm('Queue deletion of this cloud copy? Your local repertoire is unchanged.'))return 'Cancelled.';await queueDeletion(scope(),r.id,r.revision);return 'Cloud deletion queued.';});}
  function resolve(p:Pending,choice:'local'|'remote'){void action(async()=>{if(!confirm('Use the '+choice+' version in the cloud pilot?'))return 'Cancelled.';return await resolvePilot(scope(),p,choice)?'Conflict resolved in pilot.':'Conflict changed; refresh and inspect again.';});}
- function copy(r:Snapshot){void action(async()=>{saveLine(copyToLibrary(r));return 'Independent copy saved to local repertoire.';});}
+ function copy(r:Snapshot){void action(async()=>{await saveLine(copyToLibrary(r));return 'Independent copy saved to local repertoire.';});}
 </script>
 <section class="pilot"><h3>Repertoire sync pilot</h3><p>Development only. Explicitly queue selected lines, then sync. Remote records are isolated by account and never automatically modify your existing repertoire. Cloud data includes notes and is not end-to-end encrypted.</p>
 <label>Local line to queue <select bind:value={selected} disabled={busy}><option value="">Choose a line</option>{#each lines as l}<option value={l.id}>{l.name}</option>{/each}</select></label><button disabled={busy||reconnect||!selected} onclick={stageSelected}>Queue selected line</button> <button disabled={busy} onclick={synchronize}>{cursor?'Continue download':'Sync queued lines and download'}</button>

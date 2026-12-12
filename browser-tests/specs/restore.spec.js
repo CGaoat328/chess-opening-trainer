@@ -54,3 +54,63 @@ test('history v1 upgrades its source index and preserves a colliding original',a
  await page.goto('./my-games');
  await expect(page.locator('.game')).toContainText('Before upgrade');
 });
+
+test('closing the restore owner releases its lock and recovers committed inserts',async({page,context})=>{
+ const observer=await context.newPage();
+ await observer.goto('./backup');
+ await expect(observer.getByRole('button',{name:'Download JSON backup'})).toBeVisible();
+ await page.goto('./backup');
+ await page.evaluate(()=>{
+  // Stall just before journal deletion, after all target stores committed.
+  const open=IDBFactory.prototype.open;
+  let visits=0;
+  IDBFactory.prototype.open=function(name,...args){
+   if(name==='oct-restore-v1'&&++visits===2){window.stalled=true;return {};}
+   return open.call(this,name,...args);
+  };
+ });
+ await page.locator('input[type=file]').setInputFiles(file);
+ await page.getByRole('button',{name:'Merge into this device'}).click();
+ await page.waitForFunction(()=>window.stalled);
+ await expect(observer.getByText(/Restore in another tab/)).toBeVisible();
+ await observer.getByRole('button',{name:'Download JSON backup'}).click();
+ await expect.poll(()=>page.evaluate(async()=> (await navigator.locks.query()).pending.some(l=>l.name==='oct-restore-v1'))).toBe(true);
+ await page.close();
+ await expect(observer.getByText(/Restore pending/)).toBeVisible();
+ await observer.goto('./my-games');
+ await expect(observer.getByText('0 games saved',{exact:true})).toBeVisible();
+ expect(await observer.evaluate(()=>localStorage.getItem('personal-explorer-accounts'))).toBeNull();
+});
+
+test('fallback requires single-tab confirmation before publishing',async({page})=>{
+ await page.addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined}));
+ await page.goto('./backup');
+ await page.locator('input[type=file]').setInputFiles(file);
+ page.once('dialog',d=>d.dismiss());
+ await page.getByRole('button',{name:'Merge into this device'}).click();
+ await expect(page.getByText(/Restore cancelled/)).toBeVisible();
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'Merge into this device'}).click();
+ await expect(page.getByText(/Restored 1 games/)).toBeVisible();
+});
+
+test('repeated restores preserve IDs, reports, training and repertoire',async({page})=>{
+ const {createHash}=await import('node:crypto');
+ const data=JSON.parse(file.buffer.toString()),game=data.games[0];
+ data.progress.push({id:'puzzle',due:100,interval:1,streak:1,reviews:1,solved:1,wrong:0,hints:0,lastReviewed:50});
+ data.repertoire.push({id:'line',name:'First',color:'white',pgn:'1. e4 *',notes:'Plans',createdAt:1,updatedAt:2});
+ data.reports.push({id:JSON.stringify([game.id,100,1]),gameId:game.id,version:1,completedAt:2,quality:100,
+  signature:createHash('sha256').update(game.pgn).digest('hex'),moves:[],
+  report:{moves:[],evals:[{cp:0,pv:[],bestUci:null}],accuracy:{white:0,black:0},counts:{white:{},black:{}}}});
+ await page.goto('./backup');
+ for(const count of [1,0]){
+  await page.locator('input[type=file]').setInputFiles({...file,buffer:Buffer.from(JSON.stringify(data))});
+  await page.getByRole('button',{name:'Merge into this device'}).click();
+  await expect(page.getByText(new RegExp('Restored '+count+' games'))).toBeVisible();
+ }
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download JSON backup'}).click();
+ const {readFile}=await import('node:fs/promises');
+ const result=JSON.parse(await readFile(await (await pending).path(),'utf8'));
+ for(const key of ['games','reports','progress','repertoire'])expect(result[key]).toEqual(data[key]);
+});

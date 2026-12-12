@@ -23,9 +23,9 @@
  function refresh(){try{lines=listLines().sort((a,b)=>b.updatedAt-a.updatedAt);}catch(e){message=String(e);}}
  onMount(()=>{refresh();const requested=new URLSearchParams(location.search).get('line');const match=lines.find(l=>l.id===requested);if(match)choose(match);clock=Date.now();try{events=readEvents(localStorage);}catch(e){masteryError=String(e);}const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
  function clearEditor(){editId=null;name='';color='white';pgn='';notes='';}
- function save(){try{const existing=lines.find(l=>l.id===editId);const l:Line={id:existing?.id||crypto.randomUUID(),name:name.trim(),color,pgn:pgn.trim(),notes:notes.trim(),createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now()};saveLine(l);refresh();choose(l);clearEditor();message='Repertoire line saved.';}catch(e){message=String(e);}}
+ async function save(){try{const existing=lines.find(l=>l.id===editId);const l:Line={id:existing?.id||crypto.randomUUID(),name:name.trim(),color,pgn:pgn.trim(),notes:notes.trim(),createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now()};await saveLine(l,existing?.updatedAt);refresh();choose(l);clearEditor();message='Repertoire line saved.';}catch(e){message=String(e);}}
  function edit(l:Line){editId=l.id;name=l.name;color=l.color;pgn=l.pgn;notes=l.notes;}
- function remove(l:Line){if(!confirm('Delete this repertoire line?'))return;try{deleteLine(l.id);if(selected?.id===l.id){selected=null;parsed=null;drill=false;ply=0;}if(editId===l.id)clearEditor();refresh();message='Line deleted.';}catch(e){message=String(e);}}
+ async function remove(l:Line){if(!confirm('Delete this repertoire line?'))return;try{await deleteLine(l.id,l.updatedAt);if(selected?.id===l.id){selected=null;parsed=null;drill=false;ply=0;}if(editId===l.id)clearEditor();refresh();message='Line deleted.';}catch(e){message=String(e);}}
  function choose(l:Line){try{const next=parseLine(l.pgn);selected=l;parsed=next;ply=0;drill=false;hint=false;promotion=null;wrong=0;revision++;message='';}catch(e){message=String(e);}}
  function start(){if(!parsed||!selected)return;drill=true;wrong=0;hintsUsed=0;backtracks=0;recorded=false;hint=false;promotion=null;ply=advanceOpponent(parsed,0,selected.color);revision++;message='Play your prepared move.';}
  function stop(){drill=false;hint=false;promotion=null;revision++;}

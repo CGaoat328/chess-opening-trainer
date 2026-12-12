@@ -75,10 +75,37 @@ async function rollback(){
  await clear();
 }
 
+// The browser releases Web Locks on termination. The fallback only coordinates
+// this tab. Never have another tab automatically undo a live fallback restore.
+let tail=Promise.resolve();
 export function exclusive<T>(fn:()=>Promise<T>):Promise<T>{
- return navigator.locks?navigator.locks.request(journal,fn):fn();
+ if(navigator.locks)return navigator.locks.request(journal,fn);
+ const result=tail.then(fn);
+ tail=result.then(()=>{},()=>{});
+ return result;
 }
-export function recoverRestore(){return exclusive(rollback);}
+export function recoverRestore(){
+ return exclusive(async()=>{
+  if(needsRecovery()&&!navigator.locks&&!confirm('Close all other trainer tabs before recovering the interrupted restore. Continue?'))
+   throw Error('Recovery deferred');
+  await rollback();
+ });
+}
+
+export function coordinated<A extends unknown[],T>(operation:(...args:A)=>Promise<T>){
+ return (...args:A)=>exclusive(async()=>{
+  if(needsRecovery())throw Error('Restore pending. Reload before changing or exporting the library.');
+  return operation(...args);
+ });
+}
+
+export function watchRestore(notify:(active:boolean)=>void){
+ const changed=(e:StorageEvent)=>{
+  if(e.key===pending&&e.storageArea===localStorage)notify(needsRecovery());
+ };
+ window.addEventListener('storage',changed);
+ return ()=>window.removeEventListener('storage',changed);
+}
 
 export async function publish(plan:Plan){
   if(needsRecovery())throw Error('Reload this app to finish the previous recovery first.');

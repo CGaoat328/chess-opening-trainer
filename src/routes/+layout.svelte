@@ -1,7 +1,8 @@
 <script lang="ts">
 	import '../app.css';
  import {beforeNavigate} from '$app/navigation';
- import {needsRecovery,recoverRestore,recoveryBlocked} from '$lib/backup/journal';
+ import {needsRecovery,recoverRestore,recoveryBlocked,watchRestore} from '$lib/backup/journal';
+ let externalRestore=$state(false);
  let recovering=$state(needsRecovery());
  beforeNavigate(({willUnload,cancel})=>{
   if(!willUnload&&needsRecovery())cancel();
@@ -23,14 +24,15 @@
 	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('nav'))closeMenus();}
 	function escapeMenu(event:KeyboardEvent){if(event.key==='Escape')closeMenus();}
 	onMount(() => {
-		if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryBlocked.set(true));
+		const stopWatching=watchRestore(active=>externalRestore=active);
+  if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryBlocked.set(true));
   else loadPreferences();
 		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
 		refresh();
 		window.addEventListener('online', refresh);
 		window.addEventListener('offline', refresh);
 		navigator.serviceWorker?.addEventListener('controllerchange', refresh);
-		return () => { window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', refresh); };
+		return () => { stopWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', refresh); };
 	});
 </script>
 
@@ -69,6 +71,7 @@
 		>
 	</header>
 	<main>
+  {#if externalRestore}<p role="status">Restore in another tab. Wait until it finishes, then reload for current data. If that tab closed, reload to recover.</p>{/if}
 		{#if $recoveryBlocked}<p role="alert">Recovery pending. Close other tabs, free space without clearing site data and reload.</p>
   {:else if recovering}<p role="status">Recovering interrupted restore…</p>
   {:else}{@render children()}{/if}

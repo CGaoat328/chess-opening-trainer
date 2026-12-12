@@ -49,7 +49,7 @@
  let repertoire=$state<Line[]>([]),repColor=$state<Color>('white'),repName=$state(''),repNotes=$state('');
  let prepared=$derived(recommendations(repertoire,repColor,fen));
  function refreshRepertoire(){try{repertoire=listLines();}catch(e){notice=String(e);}}
- function saveRepertoire(){try{const name=repName.trim()||named[0]?.name||'My opening line';const now=Date.now();saveLine({id:crypto.randomUUID(),name,color:repColor,pgn:pgn(),notes:repNotes.trim(),createdAt:now,updatedAt:now});refreshRepertoire();repName='';repNotes='';notice='Saved to your '+repColor+' repertoire.';}catch(e){notice=String(e);}}
+ async function saveRepertoire(){try{const name=repName.trim()||named[0]?.name||'My opening line';const now=Date.now();await saveLine({id:crypto.randomUUID(),name,color:repColor,pgn:pgn(),notes:repNotes.trim(),createdAt:now,updatedAt:now});refreshRepertoire();repName='';repNotes='';notice='Saved to your '+repColor+' repertoire.';}catch(e){notice=String(e);}}
  let comments=$state<Record<string,string>>({});
  function comment(text:string){
   loadGeneration++;

@@ -45,6 +45,15 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
   })).toBe(true);
   await page.getByLabel('Live evaluation').check();
   await expect(page.locator('.pv strong').first()).toBeVisible({timeout:30000});
+  // Record cache state before navigation. Keep the original failure and trace.
+  const evidence=await page.evaluate(async()=>({
+   controlled:!!navigator.serviceWorker.controller,
+   playRoutes:(await Promise.all((await caches.keys()).map(async name=>
+    (await (await caches.open(name)).keys()).map(r=>new URL(r.url).pathname)
+   ))).flat().filter(path=>/\/play(\/index.html|\/)?$/.test(path))
+  }));
+  await test.info().attach('offline navigation',{body:JSON.stringify(evidence),contentType:'application/json'});
+  expect(evidence.controlled).toBe(true);
   await page.goto('./play',{waitUntil:'domcontentloaded'});
   await page.getByRole('button',{name:'New checkers game'}).click();
   await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
