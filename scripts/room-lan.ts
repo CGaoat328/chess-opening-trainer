@@ -12,12 +12,16 @@ const addresses=Object.values(networkInterfaces()).flatMap(rows=>rows||[]).filte
 const tls=config.tls,publicHost=tls?.publicHost??'';
 const secure=tls?await loadRoomTls(directory,tls):undefined;
 const allowedHosts=tls?[publicHost]:['localhost','127.0.0.1',...(host==='0.0.0.0'?addresses:[])];
-const server=createLanServer({directory,allowedHosts,secure});
+const server=createLanServer({directory,allowedHosts,secure,stateDirectory:config.stateDirectory});
 server.listen(port,host,()=>{
  if(tls){console.log('OpenChessTrainer HTTPS room pilot: https://'+publicHost+(port===443?'':':'+port)+'/rooms');console.log('Use a trusted certificate and the configured creation key. Rooms are ephemeral. Do not expose publicly before security and deployment review.');return;}
- console.log('OpenChessTrainer trusted-network room companion. Rooms are in memory and disappear when stopped.');
+ console.log(config.stateDirectory?'OpenChessTrainer trusted-network room companion. Two-player games persist in the private state directory; other activities remain in memory.':'OpenChessTrainer trusted-network room companion. Rooms are in memory and disappear when stopped.');
  console.log('Local: http://127.0.0.1:'+port+'/rooms');
  if(host==='0.0.0.0')for(const address of addresses)console.log('LAN: http://'+address+':'+port+'/rooms (use this address on host and phones)');
  console.log('Do not expose this HTTP server to the internet or port-forward it. Only use trusted Wi-Fi.');
 });
 server.on('error',e=>{console.error(e.message);process.exitCode=1;});
+
+let stopping=false;
+function shutdown(){if(stopping)return;stopping=true;server.close();server.closeAllConnections();}
+process.once('SIGINT',shutdown);process.once('SIGTERM',shutdown);
