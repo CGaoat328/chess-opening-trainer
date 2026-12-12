@@ -43,7 +43,8 @@ test('settings persist and repertoire drills can be created',async({page})=>{
 test('local chess is saved and resumes after reload',async({page})=>{
  await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
 });
-test('offline app reload after service worker activation',async({page,context})=>{
+test('offline app reload after service worker activation',async({page,context},info)=>{
+ test.skip(info.project.name==='mobile-webkit','WebKit offline emulation rejects service worker navigations: microsoft/playwright#42775. Origin loss tested separately.');
  await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);try{await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();}finally{await context.setOffline(false);}
 });
 test('shared accounts persist across personal analysis pages',async({page})=>{
@@ -172,4 +173,24 @@ test('dashboard opens a due repertoire line and backup transfers recall',async({
   await go(p,'repertoire');await p.getByRole('button',{name:/^Curriculum line/}).click();
   await expect(p.getByText('1 clean / 1 completed drills · 1 consecutive clean')).toBeVisible();
  }finally{await other.close();}
+});
+
+test('cached app survives disconnected origin and retains offline moves',async({page,request})=>{
+ await go(page,'play');
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ const control='http://127.0.0.1:4174/__test_network';
+ await request.post(control,{headers:{'x-test-offline':'true'}});
+ try{
+  // A separate uncached HTTP request must actually fail. The controlled page
+  // should still reload using the service worker, with HTTP cache disabled by proxy.
+  await expect(request.get('http://127.0.0.1:4174/__uncached_probe',{timeout:5000,maxRetries:0})).rejects.toThrow();
+  const response=await page.reload({waitUntil:'domcontentloaded'});
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();
+  await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
+  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
+ }finally{await request.post(control,{headers:{'x-test-offline':'false'}});}
 });
