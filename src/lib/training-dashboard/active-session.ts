@@ -20,8 +20,8 @@ export function decodeActive(raw:string|null):ActiveSession|null{
  if(raw===null)return null;
  const x:unknown=JSON.parse(raw);
  if(!object(x)||x.version!==1||!text(x.id,100)||!integer(x.startedAt,1,8640000000000000)||!DURATIONS.some(d=>d===x.duration)||!FOCUSES.some(f=>f===x.focus)||!Array.isArray(x.tasks)||!x.tasks.length||x.tasks.length>30||!x.tasks.every(validTask)||new Set(x.tasks.map(t=>t.id)).size!==x.tasks.length||!Array.isArray(x.skipped)||!Array.isArray(x.manual))throw Error('Invalid or unsupported saved practice session. Existing data was not overwritten.');
- const ids=new Set(x.tasks.map(t=>t.id));
- if(x.tasks.reduce((n,t)=>n+t.minutes,0)>Number(x.duration)||!x.skipped.every(id=>ids.has(id))||new Set(x.skipped).size!==x.skipped.length||!x.manual.every(id=>id==='basic:endgames'&&ids.has(id)&&!x.skipped.includes(id))||new Set(x.manual).size!==x.manual.length)throw Error('Invalid saved practice activities. Existing data was not overwritten.');
+ const ids=new Set(x.tasks.map(t=>t.id)),skipped=x.skipped;
+ if(x.tasks.reduce((n,t)=>n+t.minutes,0)>Number(x.duration)||!x.skipped.every(id=>ids.has(id))||new Set(x.skipped).size!==x.skipped.length||!x.manual.every(id=>id==='basic:endgames'&&ids.has(id)&&!skipped.includes(id))||new Set(x.manual).size!==x.manual.length)throw Error('Invalid saved practice activities. Existing data was not overwritten.');
  return x as ActiveSession;
 }
 export function startSession(id:string,startedAt:number,duration:Duration,focus:SessionFocus,tasks:SessionTask[]):ActiveSession{

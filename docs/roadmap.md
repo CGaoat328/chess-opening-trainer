@@ -77,3 +77,5 @@ The dashboard offers 5/10/15/20/30-minute estimated plans, balanced or focused o
 ### Phase 100 — resumable daily practice (review candidate)
 
 Save one active plan locally with fixed exercise IDs and repertoire fingerprints. Reopening the dashboard reconstructs progress from the first matching committed review or drill after the plan start; later attempts do not add completion counts. Curated practice is explicitly self-reported; skipped and unavailable tasks are distinct. Use existing storage coordination and compare the prior serialized plan before updating. No automatic training-minute logging, portable plan backup, in-exercise cursor recovery or completed-plan archive is included. Existing review history remains authoritative. CI on the new commit is required.
+
+The initial daily-plan browser run (`2ee8856`) passed 92 scenarios and failed two because the existing curriculum link selector also matched the new daily-plan link. No assertion was removed: the existing test now scopes the link to the named curriculum region, and the separate saved-plan tests cover reload and committed drill completion. Revalidation is required.

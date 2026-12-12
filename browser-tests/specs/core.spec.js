@@ -158,7 +158,7 @@ test('dashboard opens a due repertoire line and backup transfers recall',async({
  await saveLine(page);
  await go(page,'dashboard');
  await expect(page.getByText('1 of 1 lines due or unpractised')).toBeVisible();
- await page.getByRole('link',{name:/Curriculum line/}).click();
+ await page.getByRole('region',{name:'Personalized curriculum'}).getByRole('link',{name:/Curriculum line/}).click();
  await expect(page.getByRole('heading',{name:'Curriculum line',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Practise this line'}).click();
  await move(page,'e2','e4');
@@ -396,4 +396,27 @@ test('daily practice plan survives reload without creating training minutes',asy
  page.once('dialog',d=>d.accept());
  await page.getByRole('button',{name:'Clear finished plan'}).click();
  await expect(page.getByRole('button',{name:'Start practice session'})).toBeVisible();
+});
+
+
+test('saved opening practice counts the committed drill only once',async({page})=>{
+ await go(page,'repertoire');
+ await page.getByLabel('Name',{exact:true}).fill('Session recall');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 *');
+ await saveLine(page);
+ await go(page,'dashboard');
+ await page.getByLabel('Training focus',{exact:true}).selectOption('openings');
+ await page.getByRole('button',{name:'Start practice session',exact:true}).click();
+ await expect(page.getByText('0 completed · 0 skipped · 1 remaining',{exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Open exercise',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Session recall',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Practise this line'}).click();
+ await move(page,'e2','e4');
+ await expect(page.getByText('1 clean / 1 completed drills · 1 consecutive clean')).toBeVisible();
+ await go(page,'dashboard');
+ await expect(page.getByText('1 completed · 0 skipped · 0 remaining',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('1 completed · 0 skipped · 0 remaining',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Refresh session progress'}).click();
+ await expect(page.getByText('1 completed · 0 skipped · 0 remaining',{exact:true})).toBeVisible();
 });
