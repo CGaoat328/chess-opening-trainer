@@ -7,7 +7,7 @@ import {editBranch,parseStudy} from '../analysis/study';
 import {initial,play,replay,drawClaims,type Position} from '../local-play/checkers';
 export type RoomMode='play'|'study'|'bot'|'checkers';
 export type CheckersState={position:Position;paths:number[][];drawOffer?:'white'|'black';drawReason?:string};
-export type RoomSettings={seed?:string;humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard'};
+export type RoomSettings={seed?:string;humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard';studyPath?:string[];studyOrientation?:'white'|'black'};
 export type EngineLine={cp?:number;mate?:number;pv:string[]};
 export type Role='host'|'white'|'black'|'editor'|'spectator'|'guest'|'presenter';
 export type DisplayLayout='board'|'notation'|'analysis'|'compare';
@@ -90,6 +90,11 @@ export class Room {
   if(mode!=='play'&&mode!=='study'&&mode!=='bot'&&mode!=='checkers')throw Error('Invalid room mode.');
   if(settings.seed!==undefined&&(typeof settings.seed!=='string'||settings.seed.length>10000))throw Error('Opening seed is too large.');
   if((mode==='play'||mode==='checkers')&&settings.seed?.trim())throw Error('Two-player games start at the standard position.');
+  if(settings.studyPath!==undefined||settings.studyOrientation!==undefined){
+   if(mode!=='study')throw Error('Study recovery requires a study room.');
+   if(settings.studyPath!==undefined&&(!Array.isArray(settings.studyPath)||settings.studyPath.length>512||!settings.studyPath.every(m=>typeof m==='string'&&/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m))))throw Error('Invalid study recovery path.');
+   if(settings.studyOrientation!==undefined&&settings.studyOrientation!=='white'&&settings.studyOrientation!=='black')throw Error('Invalid study recovery orientation.');
+  }
   const humanColor=settings.humanColor??'white',difficulty=settings.difficulty??'medium';
   if(!['white','black'].includes(humanColor)||!['easy','medium','hard'].includes(difficulty))throw Error('Invalid bot settings.');
   const seed=settings.seed?.trim(),c=new Chess();
@@ -97,11 +102,20 @@ export class Room {
   if(seed&&!annotated){if(seed.split(/\s+/)[0].split('/').length===8)c.load(seed);else c.loadPgn(seed);}
   const history=c.history({verbose:true});if(history.length>512)throw Error('Opening seed exceeds move limit.');let tree=createTree(history[0]?.before||c.fen());for(const m of history)tree=addMove(tree,m.from+m.to+(m.promotion||''));
   if(annotated){if(annotated.tree.nodes.length>2048||Object.values(annotated.annotations).reduce((n,m)=>n+m.length,0)>2000||Object.values(annotated.comments).reduce((n,t)=>n+t.length,0)>50000)throw Error('Study exceeds room limit.');tree=annotated.tree;delete tree.headers;while(tree.nodes[tree.current].children.length)tree=selectNode(tree,tree.nodes[tree.current].children[0]);}
+  if(settings.studyPath!==undefined){
+   let current=0;
+   for(const uci of settings.studyPath){
+    const next=tree.nodes[current].children.find(id=>tree.nodes[id].uci===uci);
+    if(next===undefined)throw Error('Saved study position is not in the imported tree.');
+    current=next;
+   }
+   tree=selectNode(tree,current);
+  }
   this.seedTree=structuredClone(tree);
   if(mode==='bot'&&c.isGameOver())throw Error('Choose a playable bot starting position.');
   this.id=randomId();this.hostToken=randomId();this.createdAt=now;this.lastHost=now;
   this.invitations=Object.fromEntries(roles.filter(r=>r==='spectator'||r==='presenter'||(mode==='play'||mode==='checkers'?r!=='editor':mode==='bot'?r===humanColor:r==='editor')).map(r=>[r,randomId()]));
-  this.state={version:1,roomId:this.id,mode,revision:0,treeGeneration:0,gameEpoch:0,presentation:{layout:'board',marks:true},tree,orientation:'white',result:'*',closed:false,hostActive:true,...(mode==='bot'?{humanColor,difficulty}:{}),...(mode==='study'?{engineEnabled:false,comments:annotated?.comments||{},annotations:annotated?.annotations||{}}:{}),...(mode==='checkers'?{checkers:{position:initial(),paths:[]}}:{})};
+  this.state={version:1,roomId:this.id,mode,revision:0,treeGeneration:0,gameEpoch:0,presentation:{layout:'board',marks:true},tree,orientation:settings.studyOrientation??'white',result:'*',closed:false,hostActive:true,...(mode==='bot'?{humanColor,difficulty}:{}),...(mode==='study'?{engineEnabled:false,comments:annotated?.comments||{},annotations:annotated?.annotations||{}}:{}),...(mode==='checkers'?{checkers:{position:initial(),paths:[]}}:{})};
  }
  get expired(){return Date.now()-this.lastHost>2*60*60*1000;}
  get closed(){return this.state.closed;}
