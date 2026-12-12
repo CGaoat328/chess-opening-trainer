@@ -1,0 +1,18 @@
+<script lang="ts">
+ import {onDestroy} from 'svelte';
+ import {RATINGS,SPEEDS,fetchStats,total,type PublicStats} from './public-stats';
+ let {fen,onmove}:{fen:string;onmove:(uci:string)=>void}=$props();
+ let rating=$state(0),speed=$state('rapid'),token=$state(''),data=$state<PublicStats|null>(null),error=$state(''),busy=$state(false),requestKey=$state('');
+ let key=$derived(JSON.stringify([fen,rating,speed])),current=$derived(requestKey===key?data:null);
+ let controller:AbortController|undefined,alive=true;
+ onDestroy(()=>{alive=false;controller?.abort();});
+ async function load(){controller?.abort();const c=new AbortController();controller=c;const requestFen=fen,requested=key;busy=true;data=null;error='';requestKey=requested;try{const result=await fetchStats(requestFen,rating,speed,token,c.signal);if(alive&&controller===c)data=result;}catch(e){if(alive&&controller===c&&!c.signal.aborted)error=String(e);}finally{if(alive&&controller===c)busy=false;}}
+ function share(n:number,d:number){return d?(n/d*100).toFixed(1)+'%':'—';}
+</script>
+<section class="panel"><h2>Public opening statistics</h2><p class="muted">Rated Lichess games. Fetching sends only the board position and filters, not your game library. Rating bands are Lichess ratings, not Chess.com equivalents.</p>
+<div class="controls"><label>Rating band <select bind:value={rating}>{#each RATINGS as r,i}<option value={r}>{r===2500?'2500+':r+'–'+(RATINGS[i+1]-1)}</option>{/each}</select></label><label>Speed <select bind:value={speed}>{#each SPEEDS as s}<option value={s}>{s}</option>{/each}</select></label><button onclick={load} disabled={busy}>Fetch current position</button></div>
+<details><summary>Optional API authorization</summary><p>Use a Lichess personal token only if required. It stays in component memory and is sent only to the Lichess explorer endpoint. <a href="https://lichess.org/account/oauth/token" target="_blank" rel="noreferrer">Manage Lichess tokens</a>.</p><input type="password" bind:value={token} autocomplete="off" placeholder="Optional API token" aria-label="Lichess API token"/></details>
+{#if busy}<p>Fetching…</p>{/if}{#if error&&requestKey===key}<p role="alert">{error}</p>{/if}
+{#if current}<p>{total(current).toLocaleString()} games at this position</p><div class="scroll"><table><thead><tr><th>Move</th><th>Games</th><th>Share</th><th>White / Draw / Black</th></tr></thead><tbody>{#each current.moves as m}<tr><td><button onclick={()=>onmove(m.uci)}>{m.san}</button></td><td>{total(m).toLocaleString()}</td><td>{share(total(m),total(current))}</td><td>{share(m.white,total(m))} / {share(m.draws,total(m))} / {share(m.black,total(m))}</td></tr>{/each}</tbody></table></div>{#if !current.moves.length}<p>No recorded continuations in this sample.</p>{/if}{:else if !busy&&requestKey!==key}<p class="muted">Fetch statistics for this position and filter combination.</p>{/if}
+<p class="muted">Online only; popularity is not a move recommendation. Source: <a href="https://lichess.org/api#tag/Opening-Explorer" target="_blank" rel="noreferrer">Lichess Opening Explorer</a>.</p></section>
+<style>.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}h2{font-size:18px;margin:6px 0 12px}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.muted{font-size:13px;color:var(--text-dim)}button,select,input{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:7px;max-width:100%}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:6px;border-bottom:1px solid var(--border);white-space:nowrap}a{color:var(--accent)}</style>
