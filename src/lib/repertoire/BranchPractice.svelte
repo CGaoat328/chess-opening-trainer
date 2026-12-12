@@ -1,4 +1,6 @@
 <script lang="ts">
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ let distance=$state(false);
  import {onMount,onDestroy} from 'svelte';
  import {Chess,DEFAULT_POSITION} from 'chess.js';
  import {base} from '$lib/base';
@@ -45,7 +47,7 @@
   <div class="controls"><label>Opponent replies <select aria-label="Opponent replies" bind:value={mode} disabled={loading}><option value="common">Most frequent prepared reply</option><option value="varied">Vary prepared replies</option></select></label><button onclick={loadFrequency} disabled={loading||root!==DEFAULT_POSITION}>Load personal reply frequency</button>{#if loading}<button onclick={cancel}>Cancel scan</button>{/if}<button onclick={reset} disabled={loading}>Restart branch</button></div>
   <p class="muted">{book.lineCount} saved lines share this root. Common mode uses observed counts when loaded, stable order otherwise. Varied mode samples prepared choices uniformly.</p>
   <div class="board">{#key revision}<Board {fen} orientation={side} turnColor={turn} {dests} movableColor={!done&&!loading&&!promotion&&ownTurn(current,side)?side:undefined} {shapes} check={position.isCheck()} allowDrawing onUserMove={move}/>{/key}</div>
-  <Explore {root} moves={path} {fen} {side}/>
+  <Explore {root} moves={path} {fen} {side}/><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance branch mode'}</button>{#if distance}<DistanceControls {fen} orientation={side} contextKey={root+':'+revision} enabled={!done&&!loading&&!promotion&&ownTurn(current,side)} message={notice} onMove={submit} actions={[{id:'hint',label:'Hint prepared continuations',enabled:!done&&!loading&&!hint,run:()=>{if(!hint){hints++;hint=true;}}},{id:'previous',label:'Back in branch',enabled:!loading&&path.length>floor,run:back},{id:'start',label:'Restart branch',enabled:!loading,run:reset}]}/>{/if}
   <p>Position reached: {branchNotation(book,path)||'Starting position'}</p>
   <div class="controls"><button onclick={back} disabled={loading||path.length<=floor}>Back in branch</button><button onclick={()=>{if(!hint){hints++;hint=true;}}} disabled={done||loading}>Hint prepared moves</button></div>
   {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}

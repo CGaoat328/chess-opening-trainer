@@ -1,4 +1,6 @@
 <script lang="ts">
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ let distance=$state(false);
  import Explore from '$lib/board/Explore.svelte';
  import {blocksNavigation} from '$lib/browse';
 	import Board from '$lib/board/Board.svelte';
@@ -695,6 +697,7 @@
 				</div>
 			</div>
 			<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={flipped?'black':'white'}/>
+ <button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance game review mode'}</button>{#if distance}<DistanceControls fen={shownFen} orientation={flipped?'black':'white'} contextKey={shownFen+':'+viewPly+':'+(excursion?.step??'game')} enabled={false} message={'Review position '+viewPly+' of '+moves.length} onMove={()=>{}} actions={[{id:'previous',label:'Previous recorded position',enabled:viewPly>0||!!excursion,run:()=>navTo(Math.max(0,viewPly-1))},{id:'next',label:'Next recorded position',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(Math.min(moves.length,viewPly+1))},{id:'start',label:'Start of game',enabled:viewPly>0||!!excursion,run:()=>navTo(0)},{id:'end',label:'End of game',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(moves.length)},{id:'flip',label:'Flip board',enabled:true,run:()=>{flipped=!flipped;}},{id:'engine-on',label:'Analyze game',enabled:!!current&&!analysing,run:analyse}]}/>{/if}
    {#if excursion}
 				<div class="browse-note excursion-note">
 					Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
