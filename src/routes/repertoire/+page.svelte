@@ -19,7 +19,7 @@
  let dests=$derived.by(()=>{const map=new Map<Key,Key[]>();for(const m of position.moves({verbose:true})){const k=m.from as Key,a=map.get(k)||[];if(!a.includes(m.to as Key))a.push(m.to as Key);map.set(k,a);}return map;});
  let shapes=$derived<DrawShape[]>(hint&&step?[{orig:step.uci.slice(0,2) as Key,dest:step.uci.slice(2,4) as Key,brush:'green'}]:[]);
  function refresh(){try{lines=listLines().sort((a,b)=>b.updatedAt-a.updatedAt);}catch(e){message=String(e);}}
- onMount(()=>{refresh();clock=Date.now();try{events=readEvents(localStorage);}catch(e){masteryError=String(e);}const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
+ onMount(()=>{refresh();const requested=new URLSearchParams(location.search).get('line');const match=lines.find(l=>l.id===requested);if(match)choose(match);clock=Date.now();try{events=readEvents(localStorage);}catch(e){masteryError=String(e);}const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
  function clearEditor(){editId=null;name='';color='white';pgn='';notes='';}
  function save(){try{const existing=lines.find(l=>l.id===editId);const l:Line={id:existing?.id||crypto.randomUUID(),name:name.trim(),color,pgn:pgn.trim(),notes:notes.trim(),createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now()};saveLine(l);refresh();choose(l);clearEditor();message='Repertoire line saved.';}catch(e){message=String(e);}}
  function edit(l:Line){editId=l.id;name=l.name;color=l.color;pgn=l.pgn;notes=l.notes;}
