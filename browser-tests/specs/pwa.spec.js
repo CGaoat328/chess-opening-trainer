@@ -64,3 +64,35 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
   await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
  }finally{await request.post(control,{headers:{'x-test-offline':'false'}});}
 });
+
+test('temporary database disconnect retries once and a lasting outage remains visible',async({page})=>{
+ await page.goto('./play');
+ await page.getByRole('button',{name:'New checkers game'}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.evaluate(()=>{
+  const open=IDBFactory.prototype.open;
+  window.failures=1;
+  IDBFactory.prototype.open=function(name,...args){
+   if(name==='personal-chess-history'&&window.failures>0){
+    window.failures--;
+    throw new DOMException('Database connection lost','UnknownError');
+   }
+   return open.call(this,name,...args);
+  };
+ });
+ const click=async name=>page.getByRole('button',{name,exact:true}).click();
+ await click('Square 9, Black man');
+ await click('Square 13');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>window.failures)).toBe(0);
+ await page.evaluate(()=>window.failures=3);
+ await click('Square 21, White man');
+ await click('Square 17');
+ await expect(page.getByText(/Save failed. Keep this tab/)).toBeVisible();
+ expect(await page.evaluate(()=>window.failures)).toBe(1);
+ await page.evaluate(()=>window.failures=0);
+ await click('Retry save');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('2 recorded turns')).toBeVisible();
+});

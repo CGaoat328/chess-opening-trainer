@@ -32,3 +32,5 @@ Use an isolated HTTPS preview origin and synthetic data only. Record commit, iPh
 5. Reconnect and load a newer build at the same isolated origin. Close old windows, reopen and repeat offline launch and export comparisons. Record stale worker behavior, auth redirects, failures and timing. Stop on any data mismatch.
 
 WebKit previously reported an internal navigation error after offline engine startup. The proxy test retains the failing navigation and attaches controller and cached Play paths before it. Run the disconnected scenario repeatedly with --repeat-each=5 and inspect traces. A successful rerun does not establish the cause.
+
+A separate mobile WebKit run reached Play, then lost the IndexedDB connection during local play. Play retries an IndexedDB UnknownError once after 250 ms for a local game put with the same ID or a saved-list read. A persistent write failure offers Retry save. Keep the tab open and retry before switching games. A failed list refresh after a committed save reports that the game was saved. Synthetic connection failures cover both retry outcomes. This does not establish why WebKit disconnected or guarantee recovery after OS termination.

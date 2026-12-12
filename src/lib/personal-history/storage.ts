@@ -5,10 +5,21 @@ function openDb():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{con
 export const saveGames=coordinated(saveGamesLocked);
 async function saveGamesLocked(games:Game[]):Promise<number>{if(!games.length)return 0;const db=await openDb();try{return await new Promise<number>((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');let added=0;for(const game of new Map(games.map(g=>[g.id,g])).values()){const req=store.getKey(game.id);req.onsuccess=()=>{if(req.result===undefined){store.add(game);added++;}};}tx.oncomplete=()=>resolve(added);tx.onabort=()=>reject(tx.error||Error('Save aborted'));tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
 export async function readGames():Promise<Game[]>{const db=await openDb();try{return await new Promise<Game[]>((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').getAll();req.onsuccess=()=>resolve((req.result as Game[]).sort((a,b)=>b.date.replaceAll('.','-').localeCompare(a.date.replaceAll('.','-'))||b.importedAt-a.importedAt));req.onerror=()=>reject(req.error);});}finally{db.close();}}
-export const saveLocal=coordinated(saveLocalLocked);
+// Retry only idempotent local-game operations. A transient WebKit server
+// disconnect can happen before or after commit. Reopen under the same lock.
+async function reconnect<T>(operation:()=>Promise<T>){
+ try{return await operation();}
+ catch(error){
+  if(!(error instanceof DOMException)||error.name!=='UnknownError')throw error;
+  await new Promise(resolve=>setTimeout(resolve,250));
+  return operation();
+ }
+}
+export const saveLocal=coordinated((game:Game)=>reconnect(()=>saveLocalLocked(game)));
 async function saveLocalLocked(game:Game):Promise<void>{if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');const db=await openDb();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('games','readwrite');tx.objectStore('games').put(game);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error('Save aborted'));tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
 export async function readGame(id:string):Promise<Game|undefined>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').get(id);req.onsuccess=()=>resolve(req.result as Game|undefined);req.onerror=()=>reject(req.error);});}finally{db.close();}}
-export async function readLocalGames():Promise<Game[]>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').index('source').getAll('local');req.onsuccess=()=>resolve((req.result as Game[]).sort((a,b)=>b.importedAt-a.importedAt));req.onerror=()=>reject(req.error);});}finally{db.close();}}
+export function readLocalGames(){return reconnect(readLocalOnce);}
+async function readLocalOnce():Promise<Game[]>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').index('source').getAll('local');req.onsuccess=()=>resolve((req.result as Game[]).sort((a,b)=>b.importedAt-a.importedAt));req.onerror=()=>reject(req.error);});}finally{db.close();}}
 
 // Browse a consistent snapshot in bounded chunks. Never persist these projections.
 // Keep only searchable headers. Replay and export read originals by primary key.
