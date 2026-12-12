@@ -21,10 +21,11 @@ export async function restoreBackup(b:Backup,onProgress:(message:string)=>void,r
  if(!navigator.locks&&!confirm('This browser cannot lock other tabs. Close every other trainer tab before restoring. Continue?'))throw Error('Restore cancelled.');
  onProgress('Validating restore…');
  b=decode(JSON.stringify(b));
+ const before=new Map([linesKey,ACCOUNT_KEY,storageKey,masteryKey,boardKey].map(key=>[key,localStorage.getItem(key)] as const));
  const current=await snapshot();
  const plan=await planBackupMerge(b,current,replaceBoard),rows=plan.rows;
  const edits:{key:string;before:string|null;after:string}[]=[];
- function edit(key:string,after:string){edits.push({key,before:localStorage.getItem(key),after});}
+ function edit(key:string,after:string){const prior=before.get(key)??null;if(localStorage.getItem(key)!==prior)throw Error('Another tab changed this library. Close it and retry.');edits.push({key,before:prior,after});}
  const lines=current.repertoire,added=plan.repertoire;
  if(added.length)edit(linesKey,JSON.stringify([...lines,...added]));
  const accounts=plan.summary.accounts;
