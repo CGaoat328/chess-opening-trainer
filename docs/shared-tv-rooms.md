@@ -1,6 +1,6 @@
 # Shared display and phone controllers
 
-Status: proposed requirements and implementation plan; no network room functionality has been implemented. Existing static Pages delivery, private local history, and disabled production sync remain unchanged.
+Status: original requirements followed by implementation checkpoints through phase 105. The local companion, QR invitations, study proposals, presenter controls and optional configured HTTPS pilot are review candidates; physical device acceptance and public deployment are not complete. Earlier requirements/checkpoints are historical. Static Pages delivery, private local history and disabled production sync remain unchanged.
 
 ## Experience
 
@@ -124,3 +124,39 @@ A separate presenter link lets the host operate TV presentation from a phone wit
 ## Optional HTTPS hosting pilot (not deployed)
 
 The companion can be configured with a trusted TLS certificate, matching private key, hostname and a randomly generated creation key of at least 32 characters supplied via `OCT_ROOM_CREATION_KEY`. Start only on an approved host with the root-path build: `npm run room:lan -- --host 127.0.0.1 --port 4180 --public-host your-approved-hostname --tls-cert /path/to/cert.pem --tls-key /path/to/key.pem`. Binding to a public interface requires a separate deployment review. The hostname must resolve to the server and the certificate must be trusted by the client; do not bypass TLS warnings. On the HTTPS site choose Configured HTTPS room pilot and enter the creation key. Guest invite links and QR codes do not include that key. The test generates its own disposable certificate using OpenSSL and verifies TLS with the test CA; no real certificate or secret is committed. This is an in-memory self-hosted pilot, not a hardened multi-tenant public service. Use monitored infrastructure, managed renewal and a security review before exposing it externally; do not expose the plain HTTP LAN server publicly. The hosted service remains disabled by default.
+
+## Windows quick start and release acceptance (candidate)
+
+Use a separate local checkout of the candidate, Node 24 and a trusted home network. These commands are for PowerShell; `npm.cmd` also works when PowerShell blocks npm.ps1. Do not run them against a checkout containing uncommitted work or private data.
+
+```powershell
+node --version
+npm.cmd ci
+Remove-Item Env:BASE_PATH -ErrorAction SilentlyContinue
+npm.cmd run build
+npm.cmd run room:lan -- --help
+npm.cmd run room:lan -- --host 0.0.0.0 --port 4180
+```
+
+Keep the terminal open. Use the printed LAN address on the host browser and phones, not 127.0.0.1. A TV without a suitable browser can use HDMI from the host computer. Allow the Node process through the Windows firewall only on the trusted private network if required; do not disable the firewall, allow public profiles or port-forward. If several adapters are printed, use the address reachable on the same Wi-Fi. A guest Wi-Fi may isolate clients. Use Ctrl+C to stop after explicitly saving or exporting games and studies. Rooms are ephemeral; the companion does not back up the device-local library.
+
+The startup parser now rejects unknown and duplicate options, missing values, invalid port/host and incomplete HTTPS configuration before opening files or a listening socket. Use the help command for supported flags. The certificate files, DNS and creation key still require separate configuration; help and parsing are not deployment or network acceptance.
+
+### Physical test record
+
+Record candidate commit, OS/browser, phone/controller models, network type, and pass/fail/not-run plus reproducible observations. Keep real room tokens, private PGNs, creation keys and screenshots containing them out of Git. Use synthetic data. Run all applicable scenarios on the same candidate; a browser-emulation result is not a physical pass.
+
+| ID | Scenario | Expected result |
+| --- | --- | --- |
+| LAN-01 | Start root build on loopback, then explicitly on trusted LAN | Loopback not reachable from phone; LAN URL reaches host, TV and phone |
+| LAN-02 | Scan separate White/Black QR invitations | Both phone controllers see same board; wrong seat and stale moves rejected |
+| LAN-03 | Lock phone, reconnect, revoke seat, close host | No duplicate moves; revoked role rejected; host inactivity pauses mutation |
+| LAN-04 | Create bot room from opening, reset and save two completed attempts | Legal responses; distinct saved game IDs; no competitive engine lines |
+| LAN-05 | Shared study with presenter, proposal, annotation and comparison | Correct TV layout; proposals private until acceptance; exported study matches |
+| LAN-06 | Group challenge with two phones | Answers and evaluation hidden until explicit reveal; study restored unchanged |
+| LAN-07 | Complete English checkers capture and draw | Full capture required; same saved PDN on retry |
+| INPUT-01 | Physical remote/gamepad, remapped confirmation, held button, focus loss | One action per press; no hidden or stale moves |
+| INPUT-02 | Stationary mounted phone, real speech consent, PiP and noise on a secure origin | Separate confirmation, cancel and stop work; no unintended move |
+| OFFLINE-01 | Safari and installed PWA, airplane mode and relaunch | Cached routes and engine available; saved synthetic records retained |
+
+If a check fails, capture the exact action, expected/actual behavior, time and redacted error output. Keep release gates open until evidence is reviewed. See [offline acceptance](offline-pwa.md) and [release stabilization](release-stabilization.md).
