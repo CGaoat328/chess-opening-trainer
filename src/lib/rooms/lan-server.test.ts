@@ -40,23 +40,24 @@ describe('trusted LAN companion',()=>{
   await writeFile(join(directory,'private.txt'),'private synthetic fixture');
   let server:ReturnType<typeof createLanServer>|undefined;
   try{
-   // On Windows, creating a file symlink may require Developer Mode or elevation.
-   // The CI Linux job must exercise both file and directory links.
-   await symlink(join(directory,'private.txt'),join(root,'outside.txt'),'file');
+   // Directory junctions work without file-symlink privileges on Windows.
+   // Linux CI additionally exercises both file links.
+   const fileLinks=process.platform!=='win32';
+   if(fileLinks){await symlink(join(directory,'private.txt'),join(root,'outside.txt'),'file');await symlink(join(root,'asset.txt'),join(root,'inside.txt'),'file');}
    await symlink(directory,join(root,'outside-dir'),'junction');
-   await symlink(join(root,'asset.txt'),join(root,'inside.txt'),'file');
    server=createLanServer({directory:root,allowedHosts:['127.0.0.1']});
    server.listen(0,'127.0.0.1');await once(server,'listening');
    const a=server.address();if(!a||typeof a==='string')throw Error('No port');
    const origin='http://127.0.0.1:'+a.port;
-   for(const path of ['/outside.txt','/outside-dir/private.txt']){
+   for(const path of [...(fileLinks?['/outside.txt']:[]),'/outside-dir/private.txt']){
     for(const method of ['GET','HEAD']){
      const response=await fetch(origin+path,{method});
      expect(response.status).toBe(404);
      expect(await response.text()).not.toContain('private synthetic fixture');
     }
    }
-   expect(await (await fetch(origin+'/inside.txt')).text()).toBe('public fixture');
+   expect(await (await fetch(origin+'/asset.txt')).text()).toBe('public fixture');
+   if(fileLinks)expect(await (await fetch(origin+'/inside.txt')).text()).toBe('public fixture');
    const post=(body:string,type='application/json')=>fetch(origin+'/room-api',{method:'POST',headers:{Origin:origin,'Content-Type':type},body});
    for(const body of ['null','[]','42','"text"','{'])expect((await post(body)).status).toBe(400);
    expect((await post('{"op":"capabilities"}','application/jsonp')).status).toBe(403);
