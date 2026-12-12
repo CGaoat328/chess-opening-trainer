@@ -205,6 +205,9 @@ test('group exercise queue advances on the same phone and restores the original 
   ]};
   await page.getByLabel('Host-only exercise queue file').setInputFiles({name:'queue.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))});
   await expect(page.getByText('Exercise 1 of 2',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>sessionStorage.getItem('oct.room.queue-recovery.v1'))).toBeNull();
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Remember queue in this tab'}).click();
+  await expect(page.getByText(/Queue remembered in this tab/)).toBeVisible();
   await page.getByRole('button',{name:'Add challenge guest'}).click();
   await expect(page.getByLabel('Guest 1 invitation')).toBeVisible();
   const invite=await page.getByLabel('Guest 1 invitation').inputValue();
@@ -217,8 +220,13 @@ test('group exercise queue advances on the same phone and restores the original 
   await expect(page.getByText('1 / 1 guests submitted · Answers hidden')).toBeVisible();
   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Reveal guesses'}).click();
   await expect(g.getByText('Expected move: e4')).toBeVisible();
+  expect(await g.evaluate(()=>sessionStorage.getItem('oct.room.queue-recovery.v1'))).toBeNull();
+  await page.reload();
+  await expect(page.getByText('Exercise 1 of 2',{exact:true})).toBeVisible();
+  await expect(page.getByText(/Queue remembered in this tab/)).toBeVisible();
   await page.getByRole('button',{name:'Next queued exercise'}).click();
   await expect(g.getByRole('heading',{name:'Second recorded recommendation'})).toBeVisible();
+  await page.reload();await expect(page.getByText('Exercise 2 of 2',{exact:true})).toBeVisible();
   await expect(g.getByText('0 / 1 guests submitted · Answers hidden')).toBeVisible();
   await expect(g.getByText('Expected move: e4')).toHaveCount(0);
   await expect(g.getByText('Expected move: c5')).toHaveCount(0);
@@ -247,6 +255,8 @@ test('group exercise queue advances on the same phone and restores the original 
   await page.reload();await expect(page.getByRole('region',{name:'Group training summary'})).toBeVisible();
   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Clear group summary'}).click();
   await expect(page.getByRole('region',{name:'Group training summary'})).toHaveCount(0);
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Forget remembered queue'}).click();
+  expect(await page.evaluate(()=>sessionStorage.getItem('oct.room.queue-recovery.v1'))).toBeNull();
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
 
