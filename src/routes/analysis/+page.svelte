@@ -6,6 +6,7 @@
  import type {Key} from 'chessground/types';
  import type {DrawShape} from 'chessground/draw';
  import Board from '$lib/board/Board.svelte';
+ import EvalBar from '$lib/board/EvalBar.svelte';
  import {engine,type EvalResult} from '$lib/engine/engine';
  import {formatEval} from '$lib/trainer/classify';
  import {terminalEval} from '$lib/terminal';
@@ -13,7 +14,7 @@
  import {setPractice} from '$lib/practice';
  import {setReviewRequest} from '$lib/review/handoff';
  import {makeGame} from '$lib/personal-history/history';
- import {saveGames} from '$lib/personal-history/storage';
+ import {saveGames,readGames} from '$lib/personal-history/storage';
  import {createTree,addMove,selectNode,pathTo,playedMoves,fromPgn,pvSan,type Tree} from '$lib/analysis/tree';
  import VariationNode from '$lib/analysis/VariationNode.svelte';
 
@@ -28,7 +29,7 @@
  let lines=$derived(result?.lines.map(l=>({...l,san:pvSan(fen,l.pv)}))||[]);
  let score=$derived(terminalEval(fen)||result);
  let generation=0;
- onMount(()=>{loaded=true;});
+ onMount(()=>{loaded=true;const id=new URLSearchParams(location.search).get('game');if(id){readGames().then(games=>{const g=games.find(g=>g.id===id&&g.variant!=='checkers');if(!g){notice='Saved chess game not found on this device.';return;}tree=fromPgn(g.pgn);notice='Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
  $effect(()=>{
   const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
   result=null;evalError='';pending=false;
@@ -68,6 +69,7 @@
  <div class="layout">
   <section class="board-panel">
    <div class="board-row">
+    {#if enabled}<EvalBar {score} flipped={orientation==='black'}/>{/if}
     {#key boardRevision}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} allowDrawing onUserMove={onMove}/></div>{/key}
    </div>
    <div class="controls center"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
@@ -91,5 +93,5 @@
  </div>
 </section>
 <style>
-.wrap{max-width:1260px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}.board-panel,.side{min-width:0}.board-row{display:flex;justify-content:center}.board{width:100%;max-width:680px;position:relative}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}.controls,.heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.heading{justify-content:space-between}.center{justify-content:center;margin:12px 0}.muted{color:var(--text-dim);font-size:13px;line-height:1.5}h1{margin:8px 0}h2{font-size:18px;margin:6px 0 12px}button,select,textarea{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:7px 10px}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}textarea{width:100%;box-sizing:border-box;resize:vertical;margin-bottom:10px}.tree{max-height:320px;overflow:auto;margin:12px 0}.pv{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border)}.pv span{flex:1;min-width:0;overflow-wrap:anywhere}.score{font-size:24px;font-weight:700}.score span{font-size:12px;font-weight:400;color:var(--text-dim)}a{color:var(--accent)}label{font-size:13px}@media(max-width:800px){.layout{grid-template-columns:1fr}}
+.wrap{max-width:1260px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}.board-panel,.side{min-width:0}.board-row{display:flex;justify-content:center;gap:8px}.board{width:100%;max-width:680px;position:relative}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}.controls,.heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.heading{justify-content:space-between}.center{justify-content:center;margin:12px 0}.muted{color:var(--text-dim);font-size:13px;line-height:1.5}h1{margin:8px 0}h2{font-size:18px;margin:6px 0 12px}button,select,textarea{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:7px 10px}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}textarea{width:100%;box-sizing:border-box;resize:vertical;margin-bottom:10px}.tree{max-height:320px;overflow:auto;margin:12px 0}.pv{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border)}.pv span{flex:1;min-width:0;overflow-wrap:anywhere}.score{font-size:24px;font-weight:700}.score span{font-size:12px;font-weight:400;color:var(--text-dim)}a{color:var(--accent)}label{font-size:13px}@media(max-width:800px){.layout{grid-template-columns:1fr}}
 </style>
