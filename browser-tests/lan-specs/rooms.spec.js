@@ -89,3 +89,29 @@ test('lost LAN command response retries the same receipt without replaying a mov
   await page.reload();await expect(page.getByText(/Revision 1 · host/)).toBeVisible();
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+
+test('a saved shared study reopens at its selected variation with new invitations',async({page})=>{
+ await create(page,'study','1. e4 e5 (1... c5 {Sicilian}) 2. Nf3 *');
+ const oldInvite=await page.getByLabel('editor invitation').inputValue();
+ await page.getByRole('button',{name:/^3\. c5 \(from 1\)$/}).click();
+ await expect(page.getByText(/Revision 1 · host/)).toBeVisible();
+ await page.getByRole('button',{name:'Flip TV board',exact:true}).click();
+ await expect(page.getByText(/Revision 2 · host/)).toBeVisible();
+ await page.getByLabel('Study or repertoire name').fill('Recovery fixture');
+ await page.getByRole('button',{name:'Save study workspace'}).click();
+ await expect(page.getByText('Study tree saved as a new analysis workspace.')).toBeVisible();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Close room',exact:true}).click();
+ await expect(page.getByText(/Room closed · Revision/)).toBeVisible();
+ await page.getByRole('button',{name:'Leave room',exact:true}).click();
+ await page.reload();
+ await page.getByRole('button',{name:'Find saved workspaces'}).click();
+ await page.getByLabel('Saved analysis workspace').selectOption({label:'Recovery fixture'});
+ await page.getByRole('button',{name:'Prepare saved study'}).click();
+ await expect(page.getByText(/Prepared: Recovery fixture/)).toBeVisible();
+ await page.getByRole('button',{name:'Create LAN room'}).click();
+ await expect(page.getByText(/Revision 0 · host/)).toBeVisible();
+ await expect(page.getByRole('button',{name:/^3\. c5 \(from 1\)$/})).toHaveAttribute('aria-current','true');
+ await expect(page.getByText('Position note: Sicilian')).toBeVisible();
+ expect(await page.getByLabel('editor invitation').inputValue()).not.toBe(oldInvite);
+});
