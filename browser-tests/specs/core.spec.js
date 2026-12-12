@@ -507,6 +507,7 @@ test('shared distance analysis commands create and navigate a legal variation',a
 
 test('same-device study room shares a legal branch and enforces spectator role',async({page,context})=>{
  await go(page,'rooms');await page.getByRole('button',{name:'Create same-device room'}).click();await expect(page.getByText(/Revision 0 · host/)).toBeVisible();
+ await page.getByText('Pair devices · Controller invitations',{exact:true}).click();
  const editor=await context.newPage(),spectator=await context.newPage();try{
  await editor.goto(await page.getByLabel('editor invitation').inputValue());await spectator.goto(await page.getByLabel('spectator invitation').inputValue());await expect(editor.getByText(/Revision 0 · editor/)).toBeVisible();await expect(spectator.getByText(/Revision 0 · spectator/)).toBeVisible();
  await editor.getByRole('button',{name:'Hide phone board'}).click();await editor.getByLabel('Enter or dictate move').fill('e4');await editor.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText(/Revision 1 · host/)).toBeVisible();await expect(spectator.getByText(/Revision 1 · spectator/)).toBeVisible();
