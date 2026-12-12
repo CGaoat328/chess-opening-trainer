@@ -12,7 +12,7 @@ import {ACCOUNT_KEY} from '$lib/personal-history/accounts';
 import {planBackupMerge} from './merge-plan';
 export const exportBackup=coordinated(snapshot);
 async function snapshot():Promise<Backup>{const [games,engine,progress,reviewEvents,workspaces]=await Promise.all([readGames(),reports(),readProgress(),readReviewEvents(),listWorkspaces()]);return {format:'personal-chess-backup',version:1,createdAt:new Date().toISOString(),games,repertoire:listLines(),reports:engine,progress,accounts:localStorage.getItem('personal-explorer-accounts')||'',reviewEvents,workspaces,...(localStorage.getItem(boardKey)!==null?{boardPreferences:normalize(JSON.parse(localStorage.getItem(boardKey)!))}:{}),...(localStorage.getItem(storageKey)!==null?{trainingLog:readLog(localStorage)}:{}),...(localStorage.getItem(masteryKey)!==null?{drillEvents:readEvents(localStorage)}:{})};}
-export const previewBackup=coordinated(async (b:Backup,replaceBoard=false)=>{
+export const previewBackup=coordinated(async (b:Backup,replaceBoard:boolean=false)=>{
  const plan=await planBackupMerge(decode(JSON.stringify(b)),await snapshot(),replaceBoard);
  return plan.summary;
 });
