@@ -12,8 +12,12 @@ export function splitPgn(input:string):string[]{
 export function canonicalUrl(raw:string):string{
  try{const u=new URL(raw),host=u.hostname.toLowerCase().replace(/^www\./,'');if(host==='chess.com'){const m=u.pathname.match(/\/(?:analysis\/)?game\/(live|daily)\/(\d+)/);if(m)return 'https://www.chess.com/game/'+m[1]+'/'+m[2];}if(host==='lichess.org'){const m=u.pathname.match(/^\/(?:game\/)?([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?:\/(?:white|black))?\/?$/);if(m)return 'https://lichess.org/'+m[1];}}catch{}return '';
 }
+export async function sha256(text:string){
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+ return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+}
 export async function makeGame(pgn:string,source:Source,suppliedUrl=''):Promise<Game>{
- const h=tags(pgn),url=canonicalUrl(suppliedUrl)||canonicalUrl(h.Link||'')||canonicalUrl(h.Site||'');const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pgn.trim().replace(/\r\n?/g,'\n')));const digest=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+ const h=tags(pgn),url=canonicalUrl(suppliedUrl)||canonicalUrl(h.Link||'')||canonicalUrl(h.Site||'');const digest=url?'':await sha256(pgn.trim().replace(/\r\n?/g,'\n'));
  return {id:url||'pgn:'+digest,source:url.includes('chess.com/')?'chess.com':url.includes('lichess.org/')?'lichess':source,pgn,white:h.White||'Unknown',black:h.Black||'Unknown',result:h.Result||'*',date:h.UTCDate||h.Date||'',opening:h.Opening||'',eco:h.ECO||'',url,importedAt:Date.now()};
 }
 export function summarize(games:Game[],username:string){

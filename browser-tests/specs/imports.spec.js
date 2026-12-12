@@ -34,3 +34,35 @@ test('public archive and stream fixtures deduplicate against local PGNs in Index
  await page.locator('input[type=file]').setInputFiles(file);
  await expect(page.getByText(/0 new games, 1500 duplicates skipped/)).toBeVisible();
 });
+
+test('Lichess update resumes a truncated stream after reload without losing the boundary game',async({page})=>{
+ const epoch=Date.UTC(2025,0,1);
+ const rows=Array.from({length:125},(_,i)=>({
+  id:String(i).padStart(8,'0'),createdAt:epoch+i,
+  pgn:'[White "Synthetic"]\n[Black "Opponent'+i+'"]\n\n1. e4 e5 *'
+ }));
+ const urls=[];
+ await page.route('https://lichess.org/api/**',route=>{
+  const url=new URL(route.request().url());
+  urls.push(url);
+  const since=Number(url.searchParams.get('since'));
+  const data=url.searchParams.has('perfType')?[]:rows.filter(row=>row.createdAt>=since);
+  const lines=data.map(g=>JSON.stringify(g));
+  if(urls.length===1)lines.splice(100,25,'{"id":');
+  return route.fulfill({headers:{'access-control-allow-origin':'*'},contentType:'application/x-ndjson',body:lines.join('\n')});
+ });
+ async function update(){
+  await page.getByLabel('Platform').selectOption('lichess');
+  await page.getByLabel('Username',{exact:true}).fill('Synthetic');
+  await page.getByRole('button',{name:'Update history'}).click();
+ }
+ await page.goto('./my-games');
+ await update();
+ await expect(page.getByText(/100 new games saved/)).toBeVisible();
+ await page.reload();
+ await update();
+ await expect(page.getByText(/25 new games, 2 duplicates skipped/)).toBeVisible();
+ await expect(page.getByText('125 games saved',{exact:true})).toBeVisible();
+ expect(urls[1].searchParams.get('since')).toBe(String(epoch+98));
+ expect(urls[2].searchParams.get('perfType')).toBe('correspondence');
+});
