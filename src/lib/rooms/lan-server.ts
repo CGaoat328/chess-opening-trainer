@@ -1,9 +1,9 @@
 import {createServer,type IncomingMessage,type ServerResponse} from 'node:http';
 import {createServer as createTlsServer} from 'node:https';
 import {createHash,timingSafeEqual} from 'node:crypto';
-import {createReadStream} from 'node:fs';
-import {stat} from 'node:fs/promises';
-import {resolve,extname,sep} from 'node:path';
+import {createReadStream,realpathSync} from 'node:fs';
+import {stat,realpath} from 'node:fs/promises';
+import {resolve,extname,relative as relativePath,isAbsolute,sep} from 'node:path';
 import {Room,validAccess,type RoomMode,type RoomSettings} from './protocol';
 import {serveRequest} from './transport';
 const MIME:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.wasm':'application/wasm','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
@@ -13,13 +13,16 @@ function json(res:ServerResponse,status:number,data:unknown){res.writeHead(statu
 async function body(req:IncomingMessage){
  const parts:Buffer[]=[];let length=0;
  for await(const raw of req){const part=Buffer.from(raw);length+=part.length;if(length>16384)throw Error('Request exceeds limit.');parts.push(part);}
- return JSON.parse(Buffer.concat(parts).toString('utf8')) as Record<string,unknown>;
+ const value:unknown=JSON.parse(Buffer.concat(parts).toString('utf8'));
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Expected a JSON object.');
+ return value as Record<string,unknown>;
 }
 // Trusted HTTP LAN companion or explicitly configured TLS hosting pilot.
 // Never expose the plain HTTP variant to the internet.
 // The server, not any display client, owns the room state.
 export function createLanServer(options:Options){
- const root=resolve(options.directory),rooms=new Map<string,Room>(),rates=new Map<string,{at:number;n:number}>();
+ const root=realpathSync(resolve(options.directory)),rooms=new Map<string,Room>(),rates=new Map<string,{at:number;n:number}>();
+ const withinRoot=(path:string)=>{const r=relativePath(root,path);return r!==''&&r!=='..'&&!r.startsWith('..'+sep)&&!isAbsolute(r);};
  const allowed=new Set(options.allowedHosts.map(h=>h.toLowerCase()));
  const secure=options.secure;
  if(secure&&(typeof secure.creationKey!=='string'||secure.creationKey.length<32||secure.creationKey.length>512))throw Error('HTTPS hosting requires a creation key of 32–512 characters.');
@@ -35,7 +38,7 @@ export function createLanServer(options:Options){
    const url=new URL(req.url||'/',hostUrl.origin);
    if(url.origin!==hostUrl.origin){json(res,403,{ok:false,error:'Invalid request origin.'});return;}
    if(url.pathname==='/room-api'){
-    if(req.method!=='POST'||req.headers.origin!==url.origin||!req.headers['content-type']?.startsWith('application/json')){json(res,403,{ok:false,error:'Same-origin JSON POST required.'});return;}
+    if(req.method!=='POST'||req.headers.origin!==url.origin||req.headers['content-type']?.split(';',1)[0].trim().toLowerCase()!=='application/json'){json(res,403,{ok:false,error:'Same-origin JSON POST required.'});return;}
     const now=Date.now(),key=req.socket.remoteAddress||'unknown';
     if(now-globalBucket.at>60000)globalBucket={at:now,n:0};
     if(++globalBucket.n>4000){json(res,429,{ok:false,error:'Room service request limit reached.'});return;}
@@ -48,11 +51,11 @@ export function createLanServer(options:Options){
     if(payload.op==='capabilities'){json(res,200,{ok:true,protocol:'oct-room-v1',transport:secure?'secure':'lan'});return;}
     if(payload.op==='create'){
      if(expectedKey&&(typeof payload.creationKey!=='string'||payload.creationKey.length>512||!timingSafeEqual(hash(payload.creationKey),expectedKey))){json(res,403,{ok:false,error:'Room creation key is invalid.'});return;}
-     if(rooms.size>=(options.maxRooms??8)){const ended=[...rooms].find(([,room])=>room.closed);if(ended)rooms.delete(ended[0]);}
-     if(rooms.size>=(options.maxRooms??8)){json(res,429,{ok:false,error:'Room limit reached. Save and close an existing room first.'});return;}
+     const atCapacity=rooms.size>=(options.maxRooms??8),ended=atCapacity?[...rooms].find(([,room])=>room.closed):undefined;
+     if(atCapacity&&!ended){json(res,429,{ok:false,error:'Room limit reached. Save and close an existing room first.'});return;}
      if(payload.mode!=='play'&&payload.mode!=='study'&&payload.mode!=='bot'&&payload.mode!=='checkers'){json(res,400,{ok:false,error:'Invalid room mode.'});return;}
      if(payload.settings!==undefined&&(!payload.settings||typeof payload.settings!=='object'||Array.isArray(payload.settings)))throw Error('Invalid room settings.');
-     const room=new Room(payload.mode as RoomMode,now,(payload.settings??{}) as RoomSettings);rooms.set(room.id,room);json(res,201,{ok:true,transport:secure?'secure':'lan',access:{roomId:room.id,token:room.hostToken}});return;
+     const room=new Room(payload.mode as RoomMode,now,(payload.settings??{}) as RoomSettings);if(ended)rooms.delete(ended[0]);rooms.set(room.id,room);json(res,201,{ok:true,transport:secure?'secure':'lan',access:{roomId:room.id,token:room.hostToken}});return;
     }
     if(!validAccess(payload.access)){json(res,400,{ok:false,error:'Invalid room access.'});return;}
     const room=rooms.get(payload.access.roomId);
@@ -62,12 +65,12 @@ export function createLanServer(options:Options){
    if(req.method!=='GET'&&req.method!=='HEAD'){json(res,405,{ok:false,error:'Method not allowed.'});return;}
    const relative=decodeURIComponent(url.pathname).replace(/^\/+/,'');
    if(relative.includes('\0')||relative.split('/').some(s=>s==='..')||relative.includes('\\')){json(res,400,{ok:false,error:'Invalid path.'});return;}
-   const original=resolve(root,relative);if(original!==root&&!original.startsWith(root+sep)){json(res,403,{ok:false,error:'Invalid path.'});return;}
-   const candidates=[original,original+'.html',resolve(original,'index.html')].filter(p=>p.startsWith(root+sep));
+   const original=resolve(root,relative);if(original!==root&&!withinRoot(original)){json(res,403,{ok:false,error:'Invalid path.'});return;}
+   const candidates=[original,original+'.html',resolve(original,'index.html')].filter(withinRoot);
    for(const candidate of candidates){
-    let info;try{info=await stat(candidate);}catch{continue;}if(!info.isFile())continue;
+    let info,actual;try{actual=await realpath(candidate);if(!withinRoot(actual))continue;info=await stat(actual);}catch{continue;}if(!info.isFile())continue;
     res.writeHead(200,{'Content-Type':MIME[extname(candidate)]||'application/octet-stream','Content-Length':info.size,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
-    if(req.method==='HEAD')res.end();else {const stream=createReadStream(candidate);stream.on('error',()=>res.destroy());stream.pipe(res);}return;
+    if(req.method==='HEAD')res.end();else {const stream=createReadStream(actual);stream.on('error',()=>res.destroy());stream.pipe(res);}return;
    }
    json(res,404,{ok:false,error:'Page not found.'});
   }catch(e){if(!res.headersSent)json(res,400,{ok:false,error:e instanceof Error?e.message:'Invalid request.'});else res.destroy();}
