@@ -81,7 +81,7 @@ export function canMove(s:Snapshot,role:Role){
 }
 export function canCheckers(s:Snapshot,role:Role){return s.mode==='checkers'&&!!s.checkers&&!s.closed&&s.hostActive&&s.result==='*'&&role===(s.checkers.position.turn===1?'black':'white');}
 export function canStudy(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&!s.challenge&&s.mode==='study'&&(role==='host'||role==='editor'||role==='presenter');}
-export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&(role==='host'||role==='presenter');}
+export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&!s.challenge?.external&&(role==='host'||role==='presenter');}
 // Private server authority data. Never send this record in a room response,
  // put it in an application backup, or accept it from a room client.
  export type GameAuthority={version:1;hostToken:string;createdAt:number;lastHost:number;snapshot:Snapshot;invitations:Partial<Record<SeatRole,string>>;receipts:[string,{token:string;signature:string}][]};
