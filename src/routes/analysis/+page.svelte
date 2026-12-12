@@ -19,6 +19,7 @@
  import VariationNode from '$lib/analysis/VariationNode.svelte';
  import {listLines,saveLine} from '$lib/repertoire/storage';
  import {recommendations,type Line,type Color} from '$lib/repertoire/model';
+ import PublicStats from '$lib/opening-catalogue/PublicStats.svelte';
  import {loadCatalogue} from '$lib/opening-catalogue/load';
  import {identify,positionKey,type Catalogue} from '$lib/opening-catalogue/catalogue';
 
@@ -104,6 +105,7 @@
     {#if named.length}<strong>{named[0].eco} · {named[0].name}</strong>{#if named.length>1}<details><summary>Other names at this position ({named.length-1})</summary>{#each named.slice(1) as e}<p>{e.eco} · {e.name}</p>{/each}</details>{/if}<p class="muted">Most recent named position on this move path.</p>{:else}<p class="muted">No named opening reached yet.</p>{/if}
     {#if continuations.length}<p class="muted">Named theory continuations (number of catalogue lines, not game frequency)</p><div class="controls">{#each continuations as m}<button disabled={!!promotion} onclick={()=>playUci(m.uci)}>{m.san} · {m.openings}</button>{/each}</div>{:else}<p class="muted">No further named catalogue moves at this position.</p>{/if}
     {/if}</div>
+   <PublicStats {fen} onmove={playUci}/>
    <div class="panel"><div class="heading"><h2>My repertoire</h2><a href={base+'/repertoire'}>Manage lines</a></div>
     <div class="controls"><label>My side <select bind:value={repColor}><option value="white">White</option><option value="black">Black</option></select></label></div>
     {#if prepared.length}<p class="muted">Your prepared moves at this position</p>{#each prepared as move}<div class="pv"><button disabled={!!promotion} onclick={()=>playUci(move.uci)}>{move.san}</button><span>{move.lines.join(', ')}</span></div>{/each}{:else}<p class="muted">No prepared move for this side at the current position.</p>{/if}
