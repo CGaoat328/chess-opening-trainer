@@ -194,3 +194,41 @@ test('host-only puzzle import conceals the answer until group reveal',async({pag
   await expect(g.getByText('Guest 1: d4 · different')).toBeVisible();
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+
+test('group exercise queue advances on the same phone and restores the original study',async({page,browser})=>{
+ const contexts=[];try{
+  await create(page,'study','1. d4 {Study note} d5 *');
+  const pack={version:1,kind:'oct-shared-exercise-queue',exercises:[
+   {version:1,fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',expected:'e2e4',orientation:'white',prompt:'First recorded recommendation'},
+   {version:1,fen:'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',expected:'c7c5',orientation:'black',prompt:'Second recorded recommendation'}
+  ]};
+  await page.getByLabel('Host-only exercise queue file').setInputFiles({name:'queue.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))});
+  await expect(page.getByText('Exercise 1 of 2',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Add challenge guest'}).click();
+  await expect(page.getByLabel('Guest 1 invitation')).toBeVisible();
+  const invite=await page.getByLabel('Guest 1 invitation').inputValue();
+  const g=await guest(browser,page,'Guest 1',contexts);
+  await expect(g.getByText(/Revision 1 · guest/)).toBeVisible();
+  await page.getByRole('button',{name:'Start queued exercise'}).click();
+  await expect(g.getByRole('heading',{name:'First recorded recommendation'})).toBeVisible();
+  await expect(g.getByText('Expected move: e4')).toHaveCount(0);
+  await command(g,'e4');
+  await expect(page.getByText('1 / 1 guests submitted · Answers hidden')).toBeVisible();
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Reveal guesses'}).click();
+  await expect(g.getByText('Expected move: e4')).toBeVisible();
+  await page.getByRole('button',{name:'Next queued exercise'}).click();
+  await expect(g.getByRole('heading',{name:'Second recorded recommendation'})).toBeVisible();
+  await expect(g.getByText('0 / 1 guests submitted · Answers hidden')).toBeVisible();
+  await expect(g.getByText('Expected move: e4')).toHaveCount(0);
+  await expect(g.getByText('Expected move: c5')).toHaveCount(0);
+  await command(g,'c5');
+  await expect(page.getByText('1 / 1 guests submitted · Answers hidden')).toBeVisible();
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Reveal guesses'}).click();
+  await expect(g.getByText('Expected move: c5')).toBeVisible();
+  await expect(page.getByText('End of exercise queue.',{exact:false})).toBeVisible();
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Return to study',exact:true}).click();
+  await expect(page.getByRole('button',{name:'2. d5 (from 1)',exact:true})).toBeVisible();
+  expect(await page.getByLabel('Guest 1 invitation').inputValue()).toBe(invite);
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
