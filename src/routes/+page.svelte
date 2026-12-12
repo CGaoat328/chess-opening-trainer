@@ -84,8 +84,6 @@
 		max-width: 470px;
 	}
 
-	.actions { display: flex; gap: 0.65rem; flex-wrap: wrap; justify-content: center; }
-
 	.start {
 		display: inline-block;
 		background: var(--accent);
