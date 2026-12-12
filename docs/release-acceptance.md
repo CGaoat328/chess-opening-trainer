@@ -35,3 +35,9 @@ Before release, record the previous main SHA and successful deployment artifact;
 ## Focused startup follow-up evidence
 
 The LAN CLI parser blob `6402b27caaff70e1172582c1e03130909b3bd77d` was copied to an isolated local environment and verified by Git blob hash. TypeScript strict compilation and 27 independent Node 22 assertion checks passed (defaults, malformed flags, ports, hostname and TLS key bounds). This is not the repository's Node 24 Vitest or browser run. The full repository could not be cloned from that environment because GitHub DNS was unavailable. Integrated CI and physical acceptance are still required.
+
+## Browser regression follow-up
+
+The browser workflow [49021410488](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49021410488) on `78bfc0d` completed with 116 passes, 2 failures and 10 skips. Both failures timed out selecting the exact accessible name of the gamepad confirm mapping, on desktop Chromium and mobile WebKit. The LAN acceptance step was skipped because the core step failed. Disconnected-origin cases passed in this run; the previously intermittent WebKit navigation issue remains open.
+
+Commit `807d427` adds explicit accessible names to mapping and promotion selects. Existing gamepad assertions remain unchanged. Commit `868f85a` lets the root-path build and independent LAN suite execute after a completed core test step, even if that step fails; failures still fail the workflow. Neither change is certified until final-head CI. See the [retained failure traces](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49021410488/artifacts/16636089960).
