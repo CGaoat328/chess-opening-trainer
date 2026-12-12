@@ -43,6 +43,8 @@
 			<a href="{base}/analysis" class:active={page.url.pathname.startsWith(`${base}/analysis`)}>Analysis</a>
 			<a href="{base}/review" class:active={page.url.pathname.startsWith(`${base}/review`)}>Review</a>
 			<a href="{base}/play" class:active={page.url.pathname.startsWith(`${base}/play`)}>Play</a>
+			<a href="{base}/checkers-review" class:active={page.url.pathname.startsWith(`${base}/checkers-review`)}>Checkers Review</a>
+			<a href="{base}/backup" class:active={page.url.pathname.startsWith(`${base}/backup`)}>Backup</a>
 			<a href="{base}/my-games" class:active={page.url.pathname.startsWith(`${base}/my-games`)}>My Games</a>
 		</nav>
 		<button
