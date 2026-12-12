@@ -34,7 +34,7 @@
  function showGap(g:Gap){try{const c=new Chess();let t=createTree();for(const san of g.path){const m=c.move(san);t=addMove(t,m.from+m.to+(m.promotion||''));}tree=t;gap=g;}catch(e){message=String(e);}}
  function pct(n:number,d:number){return d?(100*n/d).toFixed(1)+'%':'—';}
  function scoreText(c:Parameters<typeof score>[0]){const s=score(c);return s===null?'—':(s*100).toFixed(1)+'%';}
- function gameLink(id:string){return base+'/analysis?game='+encodeURIComponent(id)+'&ply='+String(path.length-1);}
+ function gameLink(id:string,position=fen){return base+'/analysis?game='+encodeURIComponent(id)+'&position='+encodeURIComponent(positionKey(position));}
 </script>
 <svelte:head><title>Personal Explorer | Chess Opening Trainer</title></svelte:head>
 <section class="wrap">
@@ -52,7 +52,7 @@
    {#if gap}<p><strong>{gap.kind==='deviation'?'Different from preparation':'Unprepared position'}:</strong> played {gap.played}{gap.expected.length?' instead of '+gap.expected.join(' / '):''}.</p>{/if}
    {#if row}<div class="scroll"><table><thead><tr><th>Move</th><th>Games</th><th>Share</th><th>W/D/L</th><th>Score</th></tr></thead><tbody>{#each moves as m}<tr><td><button onclick={()=>play(m.uci)}>{m.san}</button></td><td>{m.games}</td><td>{pct(m.games,row.games)}</td><td>{m.wins}/{m.draws}/{m.losses}</td><td>{scoreText(m)}</td></tr>{/each}</tbody></table></div><p class="muted">Score = (wins + half of draws) / finished games. {row.unknown} unknown results. Each game contributes once per position.</p><details><summary>Example games</summary>{#each moves as m}<p>{m.san}: {#each m.examples as id,i}<a href={gameLink(id)}>#{i+1}</a>{' '}{/each}</p>{/each}</details>{:else}<p>No recorded continuation at this position for the selected filters.</p>{/if}
   </section>
-  <section class="panel"><h2>Preparation gaps</h2><p>First uncovered decision or deviation per game, ranked by recurrence. These are study opportunities, not engine-verified mistakes.</p><div class="gap-list">{#each gaps.slice(0,100) as g (g.key)}<div class="gap"><button class="gap-btn" onclick={()=>showGap(g)}><strong>{g.kind==='deviation'?'Deviation':'Unprepared'} · {g.played} · {g.games} games</strong><span>{g.path.join(' ')||'Start'}{g.expected.length?' · Prepared: '+g.expected.join(' / '):''}</span><span>W/D/L {g.wins}/{g.draws}/{g.losses} · Score {scoreText(g)}</span></button>{#if g.examples.length}<a href={base+'/analysis?game='+encodeURIComponent(g.examples[0])+'&ply='+g.path.length}>Study example</a>{/if}</div>{:else}<p>No gaps detected. Add repertoire lines or scan a different selection.</p>{/each}</div>{#if gaps.length>100}<p>Showing 100 most frequent gaps.</p>{/if}</section>
+  <section class="panel"><h2>Preparation gaps</h2><p>First uncovered decision or deviation per game, ranked by recurrence. These are study opportunities, not engine-verified mistakes.</p><div class="gap-list">{#each gaps.slice(0,100) as g (g.key)}<div class="gap"><button class="gap-btn" onclick={()=>showGap(g)}><strong>{g.kind==='deviation'?'Deviation':'Unprepared'} · {g.played} · {g.games} games</strong><span>{g.path.join(' ')||'Start'}{g.expected.length?' · Prepared: '+g.expected.join(' / '):''}</span><span>W/D/L {g.wins}/{g.draws}/{g.losses} · Score {scoreText(g)}</span></button>{#if g.examples.length}<a href={gameLink(g.examples[0],g.fen)}>Study example</a>{/if}</div>{:else}<p>No gaps detected. Add repertoire lines or scan a different selection.</p>{/each}</div>{#if gaps.length>100}<p>Showing 100 most frequent gaps.</p>{/if}</section>
  </div>
  {/if}
 </section>
