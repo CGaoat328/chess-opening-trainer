@@ -28,12 +28,17 @@ jobs:
       - run: npm install --prefix browser-tests --no-package-lock --ignore-scripts
       - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
         working-directory: .
-      - run: npm --prefix browser-tests test
+      - name: Core browser acceptance
+        id: core
+        run: npm --prefix browser-tests test
       - name: Build root-path LAN companion client
+        id: lan_build
+        if: ${{ !cancelled() && (steps.core.outcome == 'success' || steps.core.outcome == 'failure') }}
         run: npm run build
         env:
           BASE_PATH: ''
       - name: Independent-profile LAN browser acceptance
+        if: ${{ !cancelled() && steps.lan_build.outcome == 'success' }}
         run: npm --prefix browser-tests test -- --config lan.config.js
       - uses: actions/upload-artifact@v4
         if: always()
