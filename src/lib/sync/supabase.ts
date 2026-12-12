@@ -1,5 +1,6 @@
 import type {Mutation,Snapshot} from './protocol';
-import type {Transport,ApplyResult} from './outbox';
+import type {ApplyResult} from './outbox';
+import type {PilotTransport} from './repertoire-pilot';
 export type CloudConfig={url:string;publishableKey:string};
 export function origin(config:CloudConfig){
  const u=new URL(config.url);
@@ -9,7 +10,7 @@ export function origin(config:CloudConfig){
 }
 // The caller supplies a short-lived access token from a real authenticated
 // session. No passwords, refresh tokens or bearer credentials are persisted here.
-export async function connectTransport(config:CloudConfig,accessToken:string,expectedUserId:string,request:typeof fetch=fetch):Promise<Transport>{
+export async function connectTransport(config:CloudConfig,accessToken:string,expectedUserId:string,request:typeof fetch=fetch):Promise<PilotTransport>{
  const url=origin(config);
  if(!accessToken||!expectedUserId)throw Error('Authentication required');
  const headers={apikey:config.publishableKey,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'};
@@ -18,7 +19,16 @@ export async function connectTransport(config:CloudConfig,accessToken:string,exp
  const identity:unknown=await user.json();
  if(!identity||typeof identity!=='object'||!('id' in identity)||identity.id!==expectedUserId)throw Error('Authenticated account does not match outbox owner');
  const scope=url+'|'+expectedUserId;
- return {scope,async apply(m:Mutation):Promise<ApplyResult>{
+ return {scope,async pull(after,limit){
+  if(!Number.isInteger(limit)||limit<1||limit>25)throw Error('Invalid download limit');
+  const params=new URLSearchParams({select:'owner_id,kind,record_id,revision,deleted,payload',owner_id:'eq.'+expectedUserId,kind:'eq.repertoire',order:'record_id.asc',limit:String(limit)});
+  if(after!==null)params.set('record_id','gt.'+JSON.stringify(after));
+  const response=await request(url+'/rest/v1/chess_sync_records?'+params,{headers,cache:'no-store',redirect:'error'});
+  if(!response.ok)throw Error('Cloud read failed ('+response.status+')');
+  const rows:unknown=await response.json();
+  if(!Array.isArray(rows)||rows.length>limit)throw Error('Invalid cloud download');
+  return rows.map(r=>{if(!r||r.owner_id!==expectedUserId||r.kind!=='repertoire'||typeof r.record_id!=='string'||!Number.isSafeInteger(r.revision)||r.revision<1||(r.deleted!==true&&(r.deleted!==false||typeof r.payload!=='string')))throw Error('Invalid or wrong-owner cloud record');return {kind:'repertoire',id:r.record_id,revision:r.revision,value:r.deleted?{deleted:true}:{deleted:false,payload:r.payload}} as Snapshot;});
+ },async apply(m:Mutation):Promise<ApplyResult>{
   const response=await request(url+'/rest/v1/rpc/chess_sync_apply',{method:'POST',headers,cache:'no-store',redirect:'error',body:JSON.stringify({p_operation_id:m.operationId,p_kind:m.kind,p_record_id:m.id,p_base_revision:m.baseRevision,p_deleted:m.value.deleted,p_payload:m.value.deleted?null:m.value.payload})});
   if(!response.ok)throw Error('Cloud write failed ('+response.status+')');
   const x=await response.json() as {status?:unknown;revision?:unknown;deleted?:unknown;payload?:unknown};
