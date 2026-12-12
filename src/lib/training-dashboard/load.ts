@@ -1,7 +1,7 @@
 import {readGames} from '$lib/personal-history/storage';
 import {readAccounts,parseAccounts} from '$lib/personal-history/accounts';
 import {reports} from '$lib/bulk-analysis/storage';
-import {signature,validReport,type SavedReport} from '$lib/bulk-analysis/model';
+import {verifiedReports,bestReports} from '$lib/bulk-analysis/verified';
 import {readProgress} from '$lib/personal-puzzles/storage';
 import {generatePuzzles} from '$lib/personal-puzzles/model';
 import {owner} from '$lib/personal-explorer/index';
@@ -11,8 +11,7 @@ import {curriculum} from './curriculum';
 import {personalStats,trainingPlan} from './model';
 export async function loadDashboard(now=Date.now()){
  const accounts=parseAccounts(readAccounts()),[games,stored,progress]=await Promise.all([readGames(),reports(),readProgress()]),stats=personalStats(games,accounts,now);
- const map=new Map(stats.eligible.map(g=>[g.id,g])),best=new Map<string,SavedReport>(),hashes=new Map<string,string>();
- for(const r of stored){const g=map.get(r.gameId);if(!g)continue;let hash=hashes.get(g.id);if(!hash){hash=await signature(g);hashes.set(g.id,hash);}if(validReport(r,hash,r.quality)&&(!best.has(g.id)||best.get(g.id)!.quality<r.quality))best.set(g.id,r);}
+ const map=new Map(stats.eligible.map(g=>[g.id,g])),best=bestReports(await verifiedReports(stats.eligible,stored));
  const items=[...best.values()].flatMap(saved=>{const c=owner(map.get(saved.gameId)!,accounts);return c==='white'||c==='black'?[{saved,color:c}]:[];});
  const puzzles=generatePuzzles(items),history=new Map(progress.map(p=>[p.id,p])),lines=listLines();
  let events:DrillEvent[]=[],recallError='';try{events=readEvents(localStorage);}catch(e){recallError=String(e);}
