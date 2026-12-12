@@ -37,7 +37,7 @@
  </form>
  <p>Suggested today: <strong>{Math.min(due,log.goals.due)}</strong> due puzzles and <strong>{Math.min(fresh,log.goals.fresh)}</strong> new puzzles, based on your saved targets and available exercises.</p>
  <h2>Training sessions</h2>
- <p class="muted">Log completed study time yourself. Dates use your device's local calendar. These records stay on this browser and are not included in existing backups yet.</p>
+ <p class="muted">Log completed study time yourself. Dates use your device's local calendar. These records stay on this browser unless you transfer them using Backup & restore.</p>
  <div class="fields stats">
   <div><strong>{summary.today} / {log.goals.minutes} min</strong><span>Today</span></div>
   <div><strong>{summary.week} min</strong><span>Last 7 calendar days</span></div>
