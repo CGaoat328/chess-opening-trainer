@@ -113,3 +113,11 @@ See [shared TV rooms](shared-tv-rooms.md). User requirements include a televisio
 ### Phase 104D — extended study controller requirements
 
 The [shared TV room design](shared-tv-rooms.md#controller-surfaces-and-study-workflows) now specifies separate phone/TV presentation, full analysis and review commands, an opening laboratory with branch comparison and bot testing from checkpoints, private guest sandboxes and proposed variations, presenter control and group guess-the-move sessions. Reuse existing workspaces, repertoire, engine, reports and event models. Hide solutions/engine assistance by role and mode at the snapshot boundary. No implementation or service deployment in this documentation-only change.
+
+## Revised controller roadmap (provisional subdivisions)
+
+104B shared semantic commands and capability guards; 104C voice/control integration across activities; 104D physical gamepad and HID mapping; 104E TV presentation; 104F phone controller; 104G opening laboratory and remote analysis; 104H authoritative room protocol and same-device prototype; 104I hosted cross-device pilot (approval required); 104J optional LAN companion; 104K multiplayer study; 104L group exercises; 104M remote checkers. Phase 105 remains the release-candidate gate. These supersede the earlier umbrella label 104D for shared rooms, not the requirements in that design.
+
+### 104B/C — initial shared controls (review candidate)
+
+Shared typed action resolution and dispatch with legal move and per-activity capability checks, position keys, confirmed commands and one in-flight local action. Personal puzzle controls now accept hint/next/resume and explicit review grades via command entry, retaining scheduler rules. Local chess and analysis share the same controls; local chess preserves bot/turn/save gates, analysis uses existing tree navigation and engine toggles. No remote network or gamepad polling. One-shot speech still requires consent and confirmation; no automatic wake word. Prior documentation-only head had a single Chromium branch board detachment failure; added a wait for the expected position before the second move, not a retry of the mutation. New tests and CI required.

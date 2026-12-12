@@ -1,5 +1,7 @@
 <script lang="ts">
  import {blocksNavigation} from '$lib/browse';
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ let distance=$state(false);
  import {onMount,onDestroy} from 'svelte';
  import {base} from '$lib/base';
  import {goto} from '$app/navigation';
@@ -178,8 +180,8 @@
 </script>
 <svelte:window onkeydown={keys} onpagehide={checkpoint}/>
 <svelte:head><title>Analysis Board | Chess Opening Trainer</title></svelte:head>
-<section class="wrap">
- <header><h1>Analysis board</h1><p>Explore any legal move, compare variations, and study positions with local Stockfish.</p></header>
+<section class="wrap" class:distance>
+ <header><h1>Analysis board</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance analysis mode'}</button><p>Explore any legal move, compare variations, and study positions with local Stockfish.</p></header>
  <div class="layout">
   <section class="board-panel">
    <div class="board-row">
@@ -198,6 +200,17 @@
    <div class="controls center"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
    <p class="muted">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':position.isThreefoldRepetition()?'Threefold repetition':turn+' to move'+(position.isCheck()?' · Check':'')} · Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p>
    {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)playUci(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
+   {#if distance}<DistanceControls {fen} contextKey={tree.current+':'+fen+':'+tree.nodes.length} enabled={!promotion&&!tapping&&!position.isGameOver()} message={notice||turn+' to move'} onMove={playUci} actions={[
+ {id:'start',label:'Start of line',enabled:tree.current!==0&&!promotion&&!tapping,run:()=>select(0)},
+ {id:'previous',label:'Previous position',enabled:current.parent!==null&&!promotion&&!tapping,run:back},
+ {id:'next',label:'Next position',enabled:current.children.length>0&&!promotion&&!tapping,run:next},
+ {id:'end',label:'End of variation',enabled:current.children.length>0&&!promotion&&!tapping,run:end},
+ {id:'previous-variation',label:'Previous variation',enabled:navigationTarget(tree,'ArrowUp')!==null&&!promotion&&!tapping,run:()=>{const n=navigationTarget(tree,'ArrowUp');if(n!==null)select(n);}},
+ {id:'next-variation',label:'Next variation',enabled:navigationTarget(tree,'ArrowDown')!==null&&!promotion&&!tapping,run:()=>{const n=navigationTarget(tree,'ArrowDown');if(n!==null)select(n);}},
+ {id:'flip',label:'Flip display',enabled:true,run:()=>{orientation=orientation==='white'?'black':'white';}},
+ {id:'engine-on',label:'Enable Stockfish',enabled:!enabled,run:()=>{enabled=true;}},
+ {id:'engine-off',label:'Disable Stockfish',enabled:enabled,run:()=>{enabled=false;}}
+ ]}/>{/if}
    <label>Position note<textarea rows="2" maxlength="2000" value={comments[tree.current]??''} oninput={e=>comment(e.currentTarget.value)}></textarea></label>
    {#if $preferences.drawing}<div class="controls">
     <button aria-pressed={tapping} onclick={()=>{loadGeneration++;firstSquare='';tapping=!tapping;}}>{tapping?'Cancel marking':'Tap to mark'}</button>
@@ -251,4 +264,4 @@
 .tap-grid{position:absolute;inset:0 0 auto;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);z-index:5}
 .tap-grid button{background:transparent;border:0;padding:0;border-radius:0}
 .tap-grid button[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--accent)}
-</style>
+.distance .board{max-width:min(80dvh,840px)}.distance .controls button{min-height:44px}</style>

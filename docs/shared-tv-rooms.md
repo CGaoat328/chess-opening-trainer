@@ -78,3 +78,7 @@ Persist the final game once in the host's existing local library with stable gam
 - MDN WebRTC connectivity: https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Connectivity
 - MDN secure contexts: https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts
 - MDN local network access: https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Local_network_access
+
+### Implementation checkpoint
+
+The initial shared local command adapter lives in `src/lib/board/control-actions.ts`. It resolves moves and mode-specific action capabilities; each activity retains its authoritative handler. Distance controls are reused in puzzles, local chess and analysis. This is not a room protocol: network authorization, serial revisions, command IDs, and server/host validation still need separate implementation. No external service has been enabled.

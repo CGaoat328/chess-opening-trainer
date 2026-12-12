@@ -475,7 +475,7 @@ test('branch practice accepts an alternative saved move without writing exact re
  await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Bc4 *');await saveLine(page);
  await page.getByRole('button',{name:'Practise all prepared branches from here'}).click();
  await expect(page.getByRole('heading',{name:'Branch repertoire practice'})).toBeVisible();
- await move(page,'e2','e4');await move(page,'g1','f3');
+ await move(page,'e2','e4');await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();await move(page,'g1','f3');
  await expect(page.getByText('Prepared branch complete.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Return to exact-line practice'}).click();
  await expect(page.getByText('0 clean / 0 completed drills · 0 consecutive clean')).toBeVisible();
@@ -493,4 +493,13 @@ test('distance puzzle controls reject illegal input and confirm a legal dictated
  await expect(page.getByLabel('Enter or dictate move')).toBeDisabled();
  await page.getByRole('button',{name:'Exit distance mode'}).click();
  await expect(page.getByRole('region',{name:'Distance practice controls'})).toHaveCount(0);
+});
+
+
+test('shared distance analysis commands create and navigate a legal variation',async({page})=>{
+ await go(page,'analysis');await page.getByRole('button',{name:'Distance analysis mode'}).click();const region=page.getByRole('region',{name:'Distance practice controls'});
+ await region.getByLabel('Enter or dictate move').fill('e2 e4');await region.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+ await region.getByLabel('Enter or dictate move').fill('previous move');await region.getByRole('button',{name:'Confirm command'}).click();await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
+ await region.getByLabel('Enter or dictate move').fill('hint');await expect(region.getByText('Unavailable: hint',{exact:true})).toBeVisible();await expect(region.getByRole('button',{name:'Confirm move'})).toBeDisabled();
+ await region.getByLabel('Enter or dictate move').fill('d4');await region.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
 });
