@@ -113,3 +113,27 @@ export async function chooseRemote(scope:string,m:Mutation,remote:Snapshot){
   a.put({scope,key,snapshot:remote});s.delete([scope,key]);set(true);
  };});
 }
+
+
+// A fresh read is not an operation receipt. Never acknowledge or reissue an
+// uncertain write based solely on an inspection. Record a newer snapshot for
+// explicit human conflict resolution, without removing the queued mutation.
+export async function inspectPending(scope:string,m:Mutation,remote:Snapshot){
+ const key=validate(scope,m);
+ if(keyOf(remote)!==key||!Number.isSafeInteger(remote.revision)||remote.revision<=m.baseRevision)throw Error('Inspection requires a newer cloud revision');
+ return tx<boolean>('readwrite',(s,set,a)=>{
+  const q=s.get([scope,key]);
+  q.onsuccess=()=>{
+   const row=q.result as Pending|undefined;
+   if(row?.mutation.operationId!==m.operationId){set(false);return;}
+   const prior=row.conflict?.remote;
+   if(prior&&(prior.revision>remote.revision||prior.revision===remote.revision&&!sameValue(prior.value,remote.value))){s.transaction.abort();return;}
+   const ack=a.get([scope,key]);
+   ack.onsuccess=()=>{
+    const known=(ack.result as Acknowledged|undefined)?.snapshot;
+    if(known&&(known.revision>remote.revision||known.revision===remote.revision&&!sameValue(known.value,remote.value))){s.transaction.abort();return;}
+    s.put({...row,conflict:{remote}});set(true);
+   };
+  };
+ });
+}
