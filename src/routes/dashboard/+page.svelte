@@ -1,5 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
+ import TrainingLog from '$lib/training-dashboard/TrainingLog.svelte';
  import {base} from '$app/paths';
  import {loadDashboard} from '$lib/training-dashboard/load';
  import {score} from '$lib/personal-explorer/index';
@@ -26,6 +27,7 @@
   <div class="metric"><span>Previously studied, due</span><strong>{data.plan.due}</strong><small>{data.plan.newCount} new exercises available</small></div>
   <div class="metric"><span>Repertoire lines</span><strong>{data.lines}</strong><small>White and Black</small></div>
  </div>
+ <TrainingLog due={data.plan.due} fresh={data.plan.newCount}/>
  <div class="layout">
   <section class="panel"><h2>Suggested training today</h2><p class="muted">Recommendations reflect your local data, not a claim about your skill level.</p>{#each data.plan.tasks as task}<a class="task" href={base+task.path}><strong>{task.label}</strong><span>{task.description}</span></a>{/each}</section>
   <section class="panel"><h2>Game results</h2><table><thead><tr><th>Period</th><th>W / D / L</th><th>Score</th></tr></thead><tbody>{#each [{label:'All saved',c:data.totals},{label:'Last 30 UTC dates',c:data.recent}] as row}<tr><td>{row.label}</td><td>{row.c.wins} / {row.c.draws} / {row.c.losses}</td><td>{scoreText(row.c)}</td></tr>{/each}</tbody></table><p class="muted">Score = wins plus half of draws divided by finished games. Unfinished / unknown results excluded from score: {data.totals.unknown} all-time.</p><h2>Puzzle review progress</h2><p>{data.plan.reviewed} of {data.puzzles} current exercises reviewed · {data.reviewTotals.reviews} recorded reviews</p><p>{data.reviewTotals.solved} solved attempts ({pct(data.reviewTotals.solved,data.reviewTotals.reviews)}) · {data.reviewTotals.wrong} incorrect moves · {data.reviewTotals.hints} hints</p><p class="muted">Solved includes assisted attempts; this is not a rating estimate.</p></section>
