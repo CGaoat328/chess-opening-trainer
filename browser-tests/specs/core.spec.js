@@ -208,3 +208,16 @@ test('portable board preferences preserve local settings unless explicitly repla
   await go(p,'settings');await expect(p.getByLabel('Board palette')).toHaveValue('blue');
  }finally{await other.close();}
 });
+
+test('saved analysis workspace retains branches and transfers through backup',async({page,context})=>{
+ await go(page,'analysis');await move(page,'e2','e4');await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Previous move',exact:true}).click();await move(page,'c7','c5');await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
+ await page.getByLabel('Workspace name',{exact:true}).fill('Opening branches');await page.getByLabel('Workspace notes',{exact:true}).fill('Compare replies');await page.getByRole('button',{name:'Flip',exact:true}).click();
+ await page.getByRole('button',{name:'Save new workspace'}).click();await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByLabel('Workspace notes',{exact:true})).toHaveValue('Compare replies');await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);
+ await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const file=await (await pending).path();
+ const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');for(const n of [1,0]){await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(new RegExp('Added '+n+' analysis workspaces'))).toBeVisible();}await go(p,'analysis');await p.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await expect(p.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(p.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();}finally{await other.close();}
+});
+test('device name persists without cloud configuration',async({page})=>{
+ await go(page,'settings');await expect(page.getByText('Cloud sign-in is not configured.',{exact:false})).toBeVisible();await page.getByLabel('Device name',{exact:true}).fill('My laptop');await page.getByRole('button',{name:'Save device name'}).click();await expect(page.getByText('Device name saved locally.')).toBeVisible();await page.reload();await expect(page.getByLabel('Device name',{exact:true})).toHaveValue('My laptop');
+});
