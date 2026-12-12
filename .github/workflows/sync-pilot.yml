@@ -1,0 +1,36 @@
+name: Sync pilot acceptance
+on:
+  pull_request:
+    branches: [main, feature/board-settings-tactics]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BASE_PATH: /chess-opening-trainer
+      VITE_CHESS_SYNC_PILOT: '1'
+      VITE_CHESS_CLOUD_URL: https://example.supabase.co
+      VITE_CHESS_CLOUD_PUBLISHABLE_KEY: sb_publishable_test
+      RUN_SYNC_PILOT: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --prefix browser-tests --no-package-lock --ignore-scripts
+      - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
+      - run: npm --prefix browser-tests test -- sync-pilot.spec.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sync-pilot-test-results
+          path: |
+            browser-tests/playwright-report
+            browser-tests/test-results
+          retention-days: 14
