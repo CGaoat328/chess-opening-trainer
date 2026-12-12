@@ -1,8 +1,10 @@
 # Development roadmap
 
+See [contributor guidance](../AGENTS.md) and [architecture decisions](architecture.md).
+
 ## Baseline on 12 December 2026
 
-The reviewed checkout is the second local-first beta at `2bd7da2` (package 0.5.0). [The original plan](../initial_plan.md) covers the opening trainer, Stockfish and review foundation. Later work is recorded in commit history and feature notes. No AGENTS.md, consolidated phase list after 83 or new release criteria were present. Phase numbers 84–85 below are local review labels derived from the outstanding PDN import item in the personal trainer notes.
+The reviewed checkout is the second local-first beta at `2bd7da2` (package 0.5.0). [The original plan](../initial_plan.md) covers the opening trainer, Stockfish and review foundation. Later work is recorded in commit history and feature notes. At that point no AGENTS.md, consolidated phase list after 83 or new release criteria were present. Phase numbers 84–85 below are local review labels derived from the outstanding PDN import item in the personal trainer notes.
 
 | Area | Implemented at the baseline | Evidence |
 | --- | --- | --- |
@@ -19,9 +21,15 @@ Historical CI run IDs in the feature notes describe earlier commits. Check the c
 - **84 — English checkers file import.** Validate a full file against legal moves before saving. Keep imported records separate from editable games. Support legacy and dated local exports, replay, checkers review, duplicate protection and backup restore.
 - **85 — Library results and identities.** Scope player names to imported PDNs. Credit Black for a first-player win in both local and imported checkers. Verify result filters and file transfer between isolated browser contexts. See [format and limits](personal-trainer.md).
 
+## Current development
+
+- **86 — Dependency review.** Patched framework versions and static build migration. Both dependency audits are clean. See [migration notes](release-stabilization.md).
+- **87 — Handover.** Added contributor instructions and architecture decisions. This file is the active roadmap. Earlier numbered notes remain historical evidence.
+- **88–90 — Next.** Measure realistic imports, improve restart behavior and verify mobile offline operation.
+
 ## Priorities after review
 
-1. **Release gates.** Resolve or explicitly review the open development dependency advisories in an isolated upgrade branch. Recheck runtime audit, static output, both browser projects and offline upgrades. Complete physical iPhone Safari and Home Screen testing, including airplane mode, engine loading and backup recovery. See [release history](release-stabilization.md).
+1. **Release gates.** Recheck runtime audit, static output, both browser projects and offline upgrades. Complete physical iPhone Safari and Home Screen testing, including airplane mode, engine loading and backup recovery. See [release history](release-stabilization.md).
 2. **Import resilience.** Exercise interrupted and rate-limited history updates with authorized accounts, then measure browser storage and responsiveness on diverse long games. The [synthetic benchmark](library-benchmark.md) covers CPU processing only.
 3. **Checkers decisions.** Specify repetition and no-progress rules, automatic versus claimed draws, and resume/undo behavior. Collect target PDN dialects and examples before extending beyond standard-start full paths. Decide how to handle variations and custom positions.
 4. **Cloud decisions.** Confirm owner scope, retention, deletion, quotas, cost limits and conflict policy for each additional record type. Verify the SQL isolation suite in an approved disposable project before enabling any live pilot. The mocked browser suite cannot verify database policies.
