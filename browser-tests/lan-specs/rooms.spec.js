@@ -232,3 +232,22 @@ test('group exercise queue advances on the same phone and restores the original 
   expect(await page.getByLabel('Guest 1 invitation').inputValue()).toBe(invite);
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+
+test('historical review import restores a selected position and lets a phone navigate the original game',async({page,browser})=>{
+ const contexts=[];try{
+  await page.goto(url);
+  const review={version:1,kind:'oct-shared-review',study:{name:'Shared game review',seed:'[Event "Analysis"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. d4 *',studyPath:['e2e4','e7e5'],studyOrientation:'black'}};
+  await page.getByLabel('Shared review file').setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(review))});
+  await expect(page.getByText('Shared game review prepared. The selected position will be restored.',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Create LAN room'}).click();
+  await expect(page.getByText(/Revision 0 · host/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'2. e5 (from 1)',exact:true})).toHaveAttribute('aria-current','true');
+  const editor=await guest(browser,page,'editor',contexts);
+  await expect(editor.getByText(/Revision 0 · editor/)).toBeVisible();
+  await editor.getByRole('button',{name:'Next position',exact:true}).click();
+  await expect(page.getByRole('button',{name:'3. Nf3 (from 2)',exact:true})).toHaveAttribute('aria-current','true');
+  await editor.getByRole('button',{name:'Previous position',exact:true}).click();
+  await expect(page.getByRole('button',{name:'2. e5 (from 1)',exact:true})).toHaveAttribute('aria-current','true');
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
