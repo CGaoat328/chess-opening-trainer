@@ -32,20 +32,23 @@ export function repertoireIndex(lines:Line[],color:Color){
  return index;
 }
 export function createIndex():Index{return {positions:new Map(),gaps:new Map(),matched:0,parsed:0,skipped:0,ambiguous:0,otherColor:0};}
-export function addGame(index:Index,g:Game,filters:Filters,prepared:Map<string,Map<string,string>>){
+export const OPENING_CACHE_PLIES=40;
+export type OpeningMove={before:string;uci:string;san:string;color:'w'|'b'};
+export function parseOpening(g:Game,limit=OPENING_CACHE_PLIES):OpeningMove[]|null{
+ try{const chess=new Chess();chess.loadPgn(g.pgn);const variant=(chess.getHeaders().Variant||'Standard').toLowerCase();if(!['standard','chess','normal'].includes(variant))return null;const history=chess.history({verbose:true});if(!history.length||history[0].before!==DEFAULT_POSITION)return null;return history.slice(0,limit).map(m=>({before:m.before,uci:m.from+m.to+(m.promotion||''),san:m.san,color:m.color}));}catch{return null;}
+}
+export function addGame(index:Index,g:Game,filters:Filters,prepared:Map<string,Map<string,string>>,cached?:OpeningMove[]|null){
  if(g.variant==='checkers')return;
  const side=owner(g,filters.accounts);if(side==='ambiguous'){index.ambiguous++;return;}if(!side)return;
  if(side!==filters.color){index.otherColor++;return;}
  if(filters.speed!=='all'&&speedOf(g)!==filters.speed)return;
  index.matched++;
  try{
-  const chess=new Chess();chess.loadPgn(g.pgn);const headers=chess.getHeaders();const variant=(headers.Variant||'Standard').toLowerCase();
-  if(!['standard','chess','normal'].includes(variant))throw Error('Unsupported variant');
-  const history=chess.history({verbose:true});
-  if(!history.length||history[0].before!==DEFAULT_POSITION)throw Error('Not a standard-start game');
+  const history=cached===undefined||filters.maxPlies>OPENING_CACHE_PLIES?parseOpening(g,Math.max(OPENING_CACHE_PLIES,filters.maxPlies)):cached;
+  if(!history?.length)throw Error('Unsupported or invalid game');
   index.parsed++;const result=outcome(g,side),seen=new Set<string>();let flagged=false;const path:string[]=[];
   for(const m of history.slice(0,filters.maxPlies)){
-   const key=positionKey(m.before),uci=m.from+m.to+(m.promotion||'');
+   const key=positionKey(m.before),uci=m.uci;
    if(!seen.has(key)){
     seen.add(key);const pos=index.positions.get(key)||{...counts(),moves:new Map<string,MoveStats>()};tally(pos,result);
     const move=pos.moves.get(uci)||{...counts(),uci,san:m.san,examples:[]};tally(move,result);if(move.examples.length<10)move.examples.push(g.id);pos.moves.set(uci,move);index.positions.set(key,pos);
