@@ -98,3 +98,7 @@ The companion is an initial trusted-network HTTP prototype. It has no TLS and no
 ### Opening laboratory checkpoint
 
 Shared study rooms can start from an explicitly supplied main-line PGN or FEN. Host Stockfish provides requested study evaluation and legal continuations. Study controls save a copy of the tree to the existing named workspace library or selected path to repertoire; they never overwrite the source. A new bot-test tab carries only the explicitly selected legal line, not the room credentials or original library. The original study remains open. Bot room host runs Stockfish and the invited human seat submits moves; host inactivity pauses mutation. Engine search output is limited to study mode. No group private proposals, annotated branch transfer, compare-board UI, hosted relay or real-device certification yet.
+
+### Group challenge checkpoint
+
+A study host can invite up to eight named-by-index guest controllers, set a prompt and optionally a single legal expected move, and lock one guess per guest. Host explicitly reveals answers; correctness is against the chosen move, not an engine judgment. The shared tree and engine lines are withheld during the round, and guesses are never added to personal recall statistics. The full study returns unchanged when the round ends. This is not yet a private variation sandbox or automatic group puzzle curriculum. The trusted tab and plain LAN transport limitations still apply.

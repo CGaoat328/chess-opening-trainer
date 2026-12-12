@@ -5,12 +5,15 @@ import {navigationTarget} from '../analysis/navigation';
 export type RoomMode='play'|'study'|'bot';
 export type RoomSettings={seed?:string;humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard'};
 export type EngineLine={cp?:number;mate?:number;pv:string[]};
-export type Role='host'|'white'|'black'|'editor'|'spectator';
+export type Role='host'|'white'|'black'|'editor'|'spectator'|'guest';
+export type SeatRole=Exclude<Role,'host'|'guest'>;
+export type GuestInvite={id:string;token:string;name:string};
+export type Challenge={id:string;status:'collecting'|'revealed';prompt:string;submitted:number;participants:number;expected?:string;answers?:{name:string;san:string;correct?:boolean}[]};
 export type Access={roomId:string;token:string};
-export type RoomAction={kind:'move';uci:string}|{kind:'navigate';direction:'start'|'previous'|'next'|'end'|'previous-variation'|'next-variation'}|{kind:'select';node:number}|{kind:'engine';enabled:boolean}|{kind:'evaluation';lines:EngineLine[]}|{kind:'flip'}|{kind:'close'}|{kind:'revoke';role:Exclude<Role,'host'>};
+export type RoomAction={kind:'move';uci:string}|{kind:'navigate';direction:'start'|'previous'|'next'|'end'|'previous-variation'|'next-variation'}|{kind:'select';node:number}|{kind:'engine';enabled:boolean}|{kind:'evaluation';lines:EngineLine[]}|{kind:'flip'}|{kind:'close'}|{kind:'revoke';role:SeatRole}|{kind:'add-guest'}|{kind:'revoke-guest';id:string}|{kind:'challenge-start';prompt:string;expected?:string}|{kind:'guess';uci:string}|{kind:'challenge-reveal'}|{kind:'challenge-end'};
 export type Command={id:string;revision:number;action:RoomAction};
-export type Snapshot={version:1;roomId:string;mode:RoomMode;revision:number;tree:Tree;orientation:'white'|'black';result:string;closed:boolean;hostActive:boolean;humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard';engineEnabled?:boolean;evaluation?:EngineLine[]};
-export type RoomView={role:Role;snapshot:Snapshot;invites?:Partial<Record<Exclude<Role,'host'>,string>>;duplicate?:boolean};
+export type Snapshot={version:1;roomId:string;mode:RoomMode;revision:number;tree:Tree;orientation:'white'|'black';result:string;closed:boolean;hostActive:boolean;humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard';engineEnabled?:boolean;evaluation?:EngineLine[];challenge?:Challenge};
+export type RoomView={role:Role;snapshot:Snapshot;invites?:Partial<Record<SeatRole,string>>;guests?:GuestInvite[];ownGuess?:string;duplicate?:boolean};
 const roles=['white','black','editor','spectator'] as const;
 const directions=['start','previous','next','end','previous-variation','next-variation'] as const;
 const tokenPattern=/^[a-f0-9-]{36}$/i;
@@ -26,6 +29,12 @@ export function parseCommand(x:unknown):Command{
  case 'select':if(!Number.isSafeInteger(a.node)||a.node<0)throw Error('Invalid selected node.');action={kind:'select',node:a.node};break;
  case 'engine':if(typeof a.enabled!=='boolean')throw Error('Invalid engine command.');action={kind:'engine',enabled:a.enabled};break;
  case 'evaluation':if(!Array.isArray(a.lines)||a.lines.length<1||a.lines.length>3)throw Error('Invalid engine lines.');action={kind:'evaluation',lines:a.lines.map(l=>{if(!l||typeof l!=='object'||(l.cp===undefined)===(l.mate===undefined)||l.cp!==undefined&&(!Number.isSafeInteger(l.cp)||Math.abs(l.cp)>100000)||l.mate!==undefined&&(!Number.isSafeInteger(l.mate)||Math.abs(l.mate)>1000)||!Array.isArray(l.pv)||!l.pv.length||l.pv.length>20||!l.pv.every(m=>typeof m==='string'&&/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)))throw Error('Invalid engine line.');return {...(l.cp!==undefined?{cp:l.cp}:{mate:l.mate}),pv:[...l.pv]};})};break;
+ case 'add-guest':action={kind:'add-guest'};break;
+ case 'revoke-guest':if(typeof a.id!=='string'||!tokenPattern.test(a.id))throw Error('Invalid guest identifier.');action={kind:'revoke-guest',id:a.id};break;
+ case 'challenge-start':if(typeof a.prompt!=='string'||!a.prompt.trim()||a.prompt.length>200||a.expected!==undefined&&(typeof a.expected!=='string'||! /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(a.expected)))throw Error('Invalid challenge.');action={kind:'challenge-start',prompt:a.prompt.trim(),...(a.expected?{expected:a.expected}:{})};break;
+ case 'guess':if(typeof a.uci!=='string'||! /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(a.uci))throw Error('Invalid guess.');action={kind:'guess',uci:a.uci};break;
+ case 'challenge-reveal':action={kind:'challenge-reveal'};break;
+ case 'challenge-end':action={kind:'challenge-end'};break;
  case 'flip':action={kind:'flip'};break;
  case 'close':action={kind:'close'};break;
  case 'revoke':if(!roles.includes(a.role))throw Error('Invalid seat.');action={kind:'revoke',role:a.role};break;
@@ -40,16 +49,18 @@ export function roomPosition(tree:Tree){
 }
 export function resultOf(c:Chess){return c.isCheckmate()?(c.turn()==='w'?'0-1':'1-0'):c.isDraw()?'1/2-1/2':'*';}
 export function canMove(s:Snapshot,role:Role){
- if(s.closed||!s.hostActive)return false;
+ if(s.closed||!s.hostActive||s.challenge)return false;
  if(s.mode==='study')return (role==='host'||role==='editor')&&!roomPosition(s.tree).isCheckmate()&&!roomPosition(s.tree).isStalemate();
  if(s.result!=='*')return false;
  const side=s.tree.nodes[s.tree.current].fen.split(' ')[1]==='w'?'white':'black';
  return s.mode==='bot'?(side===s.humanColor?role===side:role==='host'):role===side;
 }
-export function canStudy(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&s.mode==='study'&&(role==='host'||role==='editor');}
+export function canStudy(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&!s.challenge&&s.mode==='study'&&(role==='host'||role==='editor');}
 export class Room {
  readonly id:string;readonly hostToken:string;readonly createdAt:number;
- private invitations:Partial<Record<Exclude<Role,'host'>,string>>;
+ private invitations:Partial<Record<SeatRole,string>>;
+ private guests:GuestInvite[]=[];private nextGuest=1;
+ private expected:string|undefined;private guesses=new Map<string,{name:string;uci:string;san:string}>();
  private state:Snapshot;private lastHost:number;
  private receipts=new Map<string,{token:string;signature:string}>();
  constructor(mode:RoomMode,now=Date.now(),settings:RoomSettings={}){
@@ -71,12 +82,16 @@ export class Room {
  private role(token:string):Role{
   if(token===this.hostToken)return 'host';
   for(const role of roles)if(this.invitations[role]===token&&typeof token==='string'&&token.length)return role;
+  if(this.guests.some(g=>g.token===token))return 'guest';
   throw Error('Room invitation is invalid or revoked.');
  }
  private active(now:number){return now-this.lastHost<=30000;}
  read(token:string,now=Date.now()):RoomView{
   const role=this.role(token);if(role==='host'&&!this.state.closed)this.lastHost=now;
-  return {role,snapshot:structuredClone({...this.state,hostActive:this.active(now)}),...(role==='host'?{invites:{...this.invitations}}:{})};
+  const snapshot=structuredClone({...this.state,hostActive:this.active(now)});
+  if(snapshot.challenge){snapshot.tree=createTree(snapshot.tree.nodes[snapshot.tree.current].fen);delete snapshot.evaluation;snapshot.engineEnabled=false;}
+  const ownGuess=role==='guest'?this.guesses.get(token)?.san:undefined;
+  return {role,snapshot,...(role==='host'?{invites:{...this.invitations},guests:structuredClone(this.guests)}:{}),...(ownGuess?{ownGuess}:{})};
  }
  apply(token:string,input:unknown,now=Date.now()):RoomView{
   const role=this.role(token),command=parseCommand(input),signature=JSON.stringify(command);
@@ -103,7 +118,22 @@ export class Room {
    }
    case 'select':if(!canStudy(s,role))throw Error('Selection is available only to study editors.');s.tree=selectNode(s.tree,a.node);delete s.evaluation;break;
    case 'engine':if(!canStudy(s,role))throw Error('Engine is available only in study.');s.engineEnabled=a.enabled;delete s.evaluation;break;
-   case 'evaluation':if(role!=='host'||s.mode!=='study'||!s.engineEnabled)throw Error('Only the host can publish requested study evaluation.');for(const line of a.lines){const c=roomPosition(s.tree);for(const uci of line.pv){const m=c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});if(m.from+m.to+(m.promotion||'')!==uci)throw Error('Illegal engine continuation.');}}s.evaluation=a.lines;break;
+   case 'evaluation':if(role!=='host'||s.mode!=='study'||!s.engineEnabled||s.challenge)throw Error('Only the host can publish requested study evaluation.');for(const line of a.lines){const c=roomPosition(s.tree);for(const uci of line.pv){const m=c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});if(m.from+m.to+(m.promotion||'')!==uci)throw Error('Illegal engine continuation.');}}s.evaluation=a.lines;break;
+   case 'add-guest':if(role!=='host'||s.mode!=='study'||s.challenge||this.guests.length>=8)throw Error('Guest cannot be added now (maximum eight).');this.guests.push({id:randomId(),token:randomId(),name:'Guest '+this.nextGuest++});break;
+   case 'revoke-guest':if(role!=='host'||s.challenge||!this.guests.some(g=>g.id===a.id))throw Error('Guest cannot be revoked during a challenge.');this.guests=this.guests.filter(g=>g.id!==a.id);break;
+   case 'challenge-start':{
+    if(role!=='host'||s.mode!=='study'||s.challenge||!this.guests.length)throw Error('Only the host can start a challenge with invited guests.');const c=roomPosition(s.tree);if(!c.moves().length)throw Error('No legal guesses in this position.');
+    if(a.expected){const m=c.move({from:a.expected.slice(0,2),to:a.expected.slice(2,4),promotion:a.expected[4]});if(m.from+m.to+(m.promotion||'')!==a.expected)throw Error('Expected move must be legal.');}
+    this.expected=a.expected;this.guesses=new Map();s.challenge={id:randomId(),status:'collecting',prompt:a.prompt,submitted:0,participants:this.guests.length};s.engineEnabled=false;delete s.evaluation;break;
+   }
+   case 'guess':{
+    if(role!=='guest'||s.challenge?.status!=='collecting'||this.guesses.has(token))throw Error('Guess not available or already submitted.');const g=this.guests.find(g=>g.token===token)!;const c=roomPosition(s.tree),m=c.move({from:a.uci.slice(0,2),to:a.uci.slice(2,4),promotion:a.uci[4]});if(m.from+m.to+(m.promotion||'')!==a.uci)throw Error('Guess must specify a legal move.');this.guesses.set(token,{name:g.name,uci:a.uci,san:m.san});s.challenge={...s.challenge,submitted:this.guesses.size};break;
+   }
+   case 'challenge-reveal':{
+    if(role!=='host'||s.challenge?.status!=='collecting')throw Error('Only the host can reveal guesses.');const c=roomPosition(s.tree),expected=this.expected?c.move({from:this.expected.slice(0,2),to:this.expected.slice(2,4),promotion:this.expected[4]}).san:undefined;
+    s.challenge={...s.challenge,status:'revealed',...(expected?{expected}:{}),answers:[...this.guesses.values()].map(g=>({name:g.name,san:g.san,...(this.expected?{correct:g.uci===this.expected}:{})}))};break;
+   }
+   case 'challenge-end':if(role!=='host'||!s.challenge)throw Error('Only the host can end a challenge.');delete s.challenge;this.expected=undefined;this.guesses.clear();break;
    case 'flip':if(role!=='host')throw Error('Only the host controls shared display orientation.');s.orientation=s.orientation==='white'?'black':'white';break;
    case 'close':if(role!=='host')throw Error('Only the host can close the room.');s.closed=true;break;
    case 'revoke':if(role!=='host'||!this.invitations[a.role])throw Error('Cannot revoke this role.');this.invitations[a.role]=randomId();break;
