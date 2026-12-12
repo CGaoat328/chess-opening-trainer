@@ -1,0 +1,78 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+const revision=dir=>execFileSync('git',['rev-parse','--short','HEAD'],{cwd:dir,encoding:'utf8'}).trim();
+const revisions={previous:revision('../.release-baseline'),candidate:revision('..')};
+const origin='http://127.0.0.1:4178';
+const fixture={
+ format:'personal-chess-backup',version:1,createdAt:'2026-01-01T00:00:00Z',accounts:'Alice',
+ games:[{id:'pgn:release-fixture',source:'pgn',pgn:'1. e4 e5 2. Nf3 *',white:'Alice',black:'Bob',result:'*',date:'',opening:'',eco:'',url:'',importedAt:1}],
+ repertoire:[{id:'release-line',name:'Scotch fixture',color:'white',pgn:'1. e4 e5 2. Nf3 Nc6 3. d4 *',notes:'Synthetic notes',createdAt:1,updatedAt:1}],
+ progress:[{id:'release-puzzle',due:100,interval:1,streak:1,reviews:1,solved:1,wrong:0,hints:0,lastReviewed:50}],reports:[],
+ trainingLog:{version:1,goals:{minutes:20,due:10,fresh:5},sessions:[{id:'release-session',day:'2026-01-01',activity:'Tactics',minutes:20}]},
+ drillEvents:[],reviewEvents:[{id:'release-review',puzzleId:'release-puzzle',at:50,grade:'good',solved:true,wrong:0,hints:0}],
+ boardPreferences:{theme:'blue',input:'both',coordinates:true,legalMoves:false,animation:true,duration:150,drawing:true}
+};
+async function choose(request,version){
+ expect((await request.post(origin+'/__release_switch',{headers:{'x-test-build':version}})).status()).toBe(204);
+}
+async function ready(page,version){
+ await expect(page.locator('footer a[href*="/commit/"]').first()).toHaveText(revisions[version]);
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:90000});
+}
+async function restore(page,data,added){
+ await page.locator('input[type=file]').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+ await page.getByRole('button',{name:'Merge into this device',exact:true}).click();
+ await expect(page.getByText(new RegExp('Restored '+added+' games'))).toBeVisible();
+}
+async function backup(page){
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download JSON backup',exact:true}).click();
+ return JSON.parse(await readFile(await (await pending).path(),'utf8'));
+}
+function comparable(data){
+ const {createdAt,checksum,...rest}=data;return rest;
+}
+async function switchBuild(page,context,request,version){
+ await choose(request,version);
+ // Exercise the real service worker update, without unregistering or clearing
+ // any site data. The waiting worker activates when the old client closes.
+ await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
+ await expect.poll(()=>page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting),{timeout:90000}).toBe(true);
+ await page.close();
+ const next=await context.newPage();
+ await next.goto('./backup');
+ // Allow asynchronous activation after the last old client closes.
+ await expect.poll(async()=>{
+  const sha=await next.locator('footer a[href*="/commit/"]').first().textContent({timeout:10000}).catch(()=>null);
+  if(sha!==revisions[version])await next.reload({waitUntil:'domcontentloaded'});
+  return sha;
+ },{timeout:60000,intervals:[1000,2000,3000]}).toBe(revisions[version]);
+ await ready(next,version);return next;
+}
+
+test('same-origin beta upgrade and rollback retain compatible library records and cache',async({context,request})=>{
+ await choose(request,'previous');
+ let page=await context.newPage();
+ try{
+  await page.goto('./backup');await ready(page,'previous');
+  await restore(page,fixture,1);
+  const original=await backup(page);
+  expect(original.games).toEqual(fixture.games);
+  expect(original.repertoire).toEqual(fixture.repertoire);
+  page=await switchBuild(page,context,request,'candidate');
+  expect(comparable(await backup(page))).toEqual(comparable(original));
+  await restore(page,fixture,0);
+  const additional={...fixture,games:[{...fixture.games[0],id:'pgn:release-second',pgn:'1. d4 d5 *'}]};
+  await restore(page,additional,1);
+  const upgraded=await backup(page);
+  expect(upgraded.games).toHaveLength(2);
+  expect(upgraded.checksum).toMatch(/^[a-f0-9]{64}$/);
+  page=await switchBuild(page,context,request,'previous');
+  expect(comparable(await backup(page))).toEqual(comparable(upgraded));
+  await restore(page,fixture,0);
+  await page.goto('./my-games');
+  await expect(page.getByText('2 games saved',{exact:true})).toBeVisible();
+  await test.info().attach('release-evidence',{body:JSON.stringify({revisions,initial:original.games.length,upgraded:upgraded.games.length,rollback:2,storageCleared:false}),contentType:'application/json'});
+ }finally{await page.close();await choose(request,'previous');}
+});
