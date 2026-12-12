@@ -46,7 +46,15 @@ sw.addEventListener('fetch', event => {
    for (const candidate of alternatives) {
     if (!known.has(candidate)) continue;
     const hit = await cache.match(candidate);
-    if (hit) return hit;
+    if (hit) {
+     // A cached slash alias may carry a different response URL or redirect metadata.
+     // Reconstruct the HTML navigation response without transport-only headers.
+     const headers = new Headers(hit.headers);
+     headers.delete('content-encoding');
+     headers.delete('content-length');
+     headers.delete('location');
+     return new Response(await hit.arrayBuffer(), {status:200,headers});
+    }
    }
    try { return await fetch(request); }
    catch { return new Response('This page is not available offline. Reconnect and open the app.', {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}); }

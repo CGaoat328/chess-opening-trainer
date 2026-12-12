@@ -1,0 +1,19 @@
+import {describe,it,expect} from 'vitest';
+import {DEFAULT_POSITION} from 'chess.js';
+import {Engine} from './engine';
+class FakeWorker{
+ onmessage:((e:MessageEvent)=>void)|null=null;
+ onerror:((e:ErrorEvent)=>void)|null=null;
+ onmessageerror:((e:MessageEvent)=>void)|null=null;
+ terminated=false;commands:string[]=[];
+ constructor(private behavior:'normal'|'silent'|'crash'='normal'){}
+ postMessage(cmd:string){this.commands.push(cmd);queueMicrotask(()=>{if(this.terminated||this.behavior==='silent')return;if(this.behavior==='crash'){this.onerror?.({message:'test crash'} as ErrorEvent);return;}if(cmd==='uci')this.emit('id name test\nuciok');if(cmd==='isready')this.emit('readyok');if(cmd.startsWith('go '))this.emit('info depth 1 score cp 20 pv e2e4\nbestmove e2e4');});}
+ emit(data:string){this.onmessage?.({data} as MessageEvent);}
+ terminate(){this.terminated=true;}
+ asWorker(){return this as unknown as Worker;}
+}
+describe('Stockfish worker reliability',()=>{
+ it('recovers from an initialization timeout on the next request',async()=>{const first=new FakeWorker('silent'),second=new FakeWorker();let calls=0;const engine=new Engine(()=> (++calls===1?first:second).asWorker(),20);await expect(engine.init()).rejects.toThrow('timed out');expect(first.terminated).toBe(true);await expect(engine.bestMove(DEFAULT_POSITION)).resolves.toEqual({uci:'e2e4'});expect(calls).toBe(2);});
+ it('resets on worker error instead of poisoning the queue',async()=>{const first=new FakeWorker('crash'),second=new FakeWorker();let calls=0;const engine=new Engine(()=> (++calls===1?first:second).asWorker(),100);await expect(engine.bestMove(DEFAULT_POSITION)).rejects.toThrow('test crash');await expect(engine.bestMove(DEFAULT_POSITION)).resolves.toEqual({uci:'e2e4'});});
+ it('skips aborted queued analysis and keeps later jobs usable',async()=>{const worker=new FakeWorker();const engine=new Engine(()=>worker.asWorker(),100);const controller=new AbortController();const first=engine.bestMove(DEFAULT_POSITION),cancelled=engine.evaluate(DEFAULT_POSITION,{signal:controller.signal});controller.abort();await expect(cancelled).rejects.toMatchObject({name:'AbortError'});await expect(first).resolves.toEqual({uci:'e2e4'});await expect(engine.evaluate(DEFAULT_POSITION)).resolves.toMatchObject({bestUci:'e2e4',cp:20});expect(worker.commands.filter(s=>s.startsWith('go '))).toHaveLength(2);});
+});

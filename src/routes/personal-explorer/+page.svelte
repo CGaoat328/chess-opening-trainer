@@ -7,26 +7,24 @@
  import {listLines} from '$lib/repertoire/storage';
  import {positionKey} from '$lib/opening-catalogue/catalogue';
  import {createTree,addMove,selectNode,pathTo,type Tree} from '$lib/analysis/tree';
- import {addGame,createIndex,repertoireIndex,score,type Account,type Filters,type Index,type Gap} from '$lib/personal-explorer/index';
- import type {Game,Source} from '$lib/personal-history/history';
+ import {openHistoryCache,openingBatch} from '$lib/personal-explorer/cache';
+ import {parseAccounts,readAccounts,saveAccounts} from '$lib/personal-history/accounts';
+ import {addGame,createIndex,repertoireIndex,score,owner,speedOf,type Filters,type Index,type Gap} from '$lib/personal-explorer/index';
+ import type {Game} from '$lib/personal-history/history';
  import type {Color} from '$lib/repertoire/model';
  let games=$state.raw<Game[]>([]),accounts=$state(''),color=$state<Color>('white'),speed=$state('all'),maxPlies=$state(24),busy=$state(false),progress=$state(0),message=$state(''),index=$state.raw<Index|null>(null),scanColor=$state<Color>('white'),scanDescription=$state('');
  let tree=$state<Tree>(createTree()),gap=$state<Gap|null>(null);
  let current=$derived(tree.nodes[tree.current]),fen=$derived(current.fen),path=$derived(pathTo(tree)),row=$derived(index?.positions.get(positionKey(fen))),moves=$derived(row?[...row.moves.values()].sort((a,b)=>b.games-a.games||a.san.localeCompare(b.san)):[]);
  let gaps=$derived(index?[...index.gaps.values()].sort((a,b)=>b.games-a.games||b.losses-a.losses):[]);
  let generation=0;
- onMount(()=>{try{accounts=localStorage.getItem('personal-explorer-accounts')||'';}catch{}readGames().then(g=>games=g).catch(e=>message=String(e));});
+ onMount(()=>{accounts=readAccounts();readGames().then(g=>games=g).catch(e=>message=String(e));});
  onDestroy(()=>{generation++;});
- function parseAccounts():Account[]{
-  const rows=accounts.split(/\n|,/).map(s=>s.trim()).filter(Boolean);
-  return rows.map(row=>{const i=row.indexOf(':'),source=i>=0?row.slice(0,i).trim().toLowerCase():'any',username=(i>=0?row.slice(i+1):row).trim();if(!['any','chess.com','lichess','pgn','local'].includes(source)||!username)throw Error('Use platform:username or a username on each line.');return {source:source as Source|'any',username};});
- }
  async function scan(){
-  if(busy)return;const token=++generation;
-  try{const identities=parseAccounts();if(!identities.length)throw Error('Enter at least one account name.');const filters:Filters={accounts:identities,color,speed,maxPlies};const prepared=repertoireIndex(listLines(),color),data=createIndex();localStorage.setItem('personal-explorer-accounts',accounts);busy=true;progress=0;message='Scanning saved games…';games=await readGames();if(token!==generation)return;
-   for(let i=0;i<games.length;i++){if(token!==generation)return;addGame(data,games[i],filters,prepared);if(i%10===0){progress=i+1;await new Promise<void>(resolve=>setTimeout(resolve,0));}}
-   if(token!==generation)return;index=data;scanColor=filters.color;scanDescription=filters.accounts.map(a=>a.source+':'+a.username).join(', ')+' · '+filters.color+' · '+filters.speed+' · '+filters.maxPlies+' plies';tree=createTree();gap=null;progress=games.length;message='Scan complete. '+(prepared.size?'Repertoire comparison enabled.':'No saved repertoire for this side; add prepared lines to detect gaps.');
-  }catch(e){if(token===generation)message=String(e);}finally{if(token===generation)busy=false;}
+  if(busy)return;const token=++generation;let db:IDBDatabase|null=null;
+  try{const identities=parseAccounts(accounts);if(!identities.length)throw Error('Enter at least one account name.');const filters:Filters={accounts:identities,color,speed,maxPlies};const prepared=repertoireIndex(listLines(),color),data=createIndex();accounts=saveAccounts(accounts);busy=true;progress=0;message='Scanning saved games…';games=await readGames();if(token!==generation)return;
+   db=await openHistoryCache();let reused=0,parsed=0;for(let i=0;i<games.length;i+=25){if(token!==generation)return;const batch=games.slice(i,i+25);const eligible=batch.filter(g=>g.variant!=='checkers'&&owner(g,identities)===filters.color&&(filters.speed==='all'||speedOf(g)===filters.speed));const cached=await openingBatch(db,eligible);if(token!==generation)return;reused+=cached.reused;parsed+=cached.parsed;for(const g of batch)addGame(data,g,filters,prepared,cached.moves.get(g.id));progress=Math.min(i+25,games.length);await new Promise<void>(resolve=>setTimeout(resolve,0));}
+   if(token!==generation)return;index=data;scanColor=filters.color;scanDescription=filters.accounts.map(a=>a.source+':'+a.username).join(', ')+' · '+filters.color+' · '+filters.speed+' · '+filters.maxPlies+' plies';tree=createTree();gap=null;progress=games.length;message='Scan complete. '+reused+' cached games reused, '+parsed+' parsed. '+(prepared.size?'Repertoire comparison enabled.':'No saved repertoire for this side; add prepared lines to detect gaps.');
+  }catch(e){if(token===generation)message=String(e);}finally{db?.close();if(token===generation)busy=false;}
  }
  function cancel(){generation++;busy=false;message='Scan cancelled. Previous completed results retained.';}
  function play(uci:string){try{tree=addMove(tree,uci);gap=null;}catch(e){message=String(e);}}
@@ -41,7 +39,7 @@
  <h1>Personal opening explorer</h1><p>Explore positions from your saved games. Combine accounts or inspect them separately without uploading game records.</p>
  <section class="panel">
   <label>Accounts (one per line; optional platform prefix)<textarea rows="3" bind:value={accounts} disabled={busy} placeholder={'chess.com:yourname\nchess.com:secondname\nlichess:yourname'}></textarea></label>
-  <div class="controls"><label>My side <select bind:value={color} disabled={busy}><option value="white">White</option><option value="black">Black</option></select></label><label>Time control <select bind:value={speed} disabled={busy}>{#each ['all','bullet','blitz','rapid','classical','daily','unknown'] as s}<option value={s}>{s}</option>{/each}</select></label><label>Opening depth <select bind:value={maxPlies} disabled={busy}><option value={16}>8 moves</option><option value={24}>12 moves</option><option value={40}>20 moves</option></select></label><button onclick={scan} disabled={busy}>Scan saved games</button>{#if busy}<button onclick={cancel}>Cancel</button>{/if}<a href={base+'/my-games'}>Import more games</a></div>
+  <div class="controls"><label>My side <select bind:value={color} disabled={busy}><option value="white">White</option><option value="black">Black</option></select></label><label>Time control <select bind:value={speed} disabled={busy}>{#each ['all','bullet','blitz','rapid','classical','daily','unknown'] as s}<option value={s}>{s}</option>{/each}</select></label><label>Opening depth <select bind:value={maxPlies} disabled={busy}><option value={16}>8 moves</option><option value={24}>12 moves</option><option value={40}>20 moves</option></select></label><button onclick={scan} disabled={busy}>Scan saved games</button>{#if busy}<button onclick={cancel}>Cancel</button>{/if}<a href={base+'/my-games'}>Import more games</a><a href={base+'/accounts'}>Manage accounts</a></div>
   {#if busy}<progress value={progress} max={Math.max(1,games.length)}></progress><p>{progress} / {games.length} games checked</p>{/if}
   <p aria-live="polite">{message||games.length+' games in your library.'}</p>
  </section>

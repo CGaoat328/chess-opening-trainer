@@ -3,6 +3,7 @@
 	import 'chessground/assets/chessground.brown.css';
 	import 'chessground/assets/chessground.cburnett.css';
 	import './board-theme.css';
+	import { preferences, boardOptions } from './preferences';
 	import { untrack } from 'svelte';
 	import { Chessground } from 'chessground';
 	import type { Api } from 'chessground/api';
@@ -41,6 +42,7 @@
 
 	let el: HTMLElement;
 	let cg: Api | undefined;
+	let previousFen: string | undefined;
 
 	function config(): Config {
 		return {
@@ -49,20 +51,19 @@
 			orientation,
 			lastMove,
 			check,
-			animation: { enabled: true, duration: 150 },
+			...boardOptions($preferences),
 			// Accept synthetic (non-isTrusted) events so automated e2e tests can move pieces.
 			trustAllEvents: true,
 			movable: {
 				free: false,
 				color: movableColor,
 				dests: movableColor ? (dests ?? new Map()) : new Map(),
-				showDests: true,
+				showDests: $preferences.legalMoves,
 				events: { after: (orig, dest) => onUserMove?.(orig as Key, dest as Key) }
 			},
-			draggable: { showGhost: true },
 			premovable: { enabled: false },
 			drawable: {
-				enabled: allowDrawing,
+				enabled: allowDrawing && $preferences.drawing,
 				autoShapes: shapes,
 				// Brighter than chessground defaults — the stock green vanishes on green squares.
 				brushes: {
@@ -77,6 +78,7 @@
 
 	$effect(() => {
 		cg = Chessground(el, untrack(config));
+		previousFen = untrack(() => fen);
 		return () => {
 			cg?.destroy();
 			cg = undefined;
@@ -84,7 +86,10 @@
 	});
 
 	$effect(() => {
-		cg?.set(config());
+		const next = config();
+		if (previousFen === fen) delete next.fen;
+		else { cg?.cancelMove(); previousFen = fen; }
+		cg?.set(next);
 	});
 </script>
 

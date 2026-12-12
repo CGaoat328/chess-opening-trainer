@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { base } from '$app/paths';
 	import { AUTHOR, AUTHOR_URL, BMC_URL, LICENSE_URL, REPO_URL, VERSION } from '$lib/About.svelte';
+	import {navigation} from '$lib/navigation';
 	import knight from '$lib/assets/favicon.svg';
 </script>
 
@@ -16,20 +17,8 @@
 			them — with instant feedback on every move. Record local chess and checkers games, import your full available Chess.com or Lichess history, and review chess games with local Stockfish. Free and open-source; game records are stored on this device.
 		</p>
 
-		<div class="actions">
-			<a class="start" href="{base}/personal-puzzles">Personal puzzles</a>
-			<a class="start" href="{base}/bulk-analysis">Game insights</a>
-			<a class="start" href="{base}/personal-explorer">Personal explorer</a>
-			<a class="start" href="{base}/repertoire">My repertoire</a>
-			<a class="start" href="{base}/openings">Opening explorer</a>
-			<a class="start" href="{base}/train">Train openings</a>
-			<a class="start" href="{base}/play">Local play</a>
-			<a class="start" href="{base}/my-games">My games</a>
-			<a class="start" href="{base}/analysis">Analysis board</a>
-			<a class="start" href="{base}/checkers-review">Checkers review</a>
-			<a class="start" href="{base}/backup">Backup and restore</a>
-			<a class="start" href="{base}/review">Game review</a>
-		</div>
+		<p><a class="start" href={base+'/dashboard'}>Open training dashboard</a></p>
+		<div class="groups">{#each navigation as group}<section class="group"><h2>{group.name}</h2>{#each group.links as link}<a class="dashboard-link" href={base+link.path}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
 
 		<div class="bmc-row">
 			<a class="bmc" href={BMC_URL} target="_blank" rel="noopener noreferrer">
@@ -61,7 +50,7 @@
 
 	.card {
 		text-align: center;
-		max-width: 560px;
+		width:100%;max-width:1120px;
 		padding: 2rem;
 	}
 
@@ -94,8 +83,6 @@
 		line-height: 1.6;
 		max-width: 470px;
 	}
-
-	.actions { display: flex; gap: 0.65rem; flex-wrap: wrap; justify-content: center; }
 
 	.start {
 		display: inline-block;
@@ -163,4 +150,5 @@
 	.meta .sep {
 		opacity: 0.5;
 	}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;text-align:left;align-items:start}.group{padding:12px;background:var(--panel);border:1px solid var(--border);border-radius:10px}.group h2{font-size:17px;margin:0 0 10px}.dashboard-link{display:grid;gap:3px;padding:9px 8px;text-decoration:none;color:var(--text);border-radius:6px}.dashboard-link:hover{background:var(--panel-raised)}.dashboard-link span{font-size:12px;color:var(--text-dim)}@media(max-width:600px){.card{padding:12px}.groups{grid-template-columns:1fr}.name{font-size:2rem}}
 </style>

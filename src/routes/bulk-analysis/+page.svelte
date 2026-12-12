@@ -2,26 +2,28 @@
  import {onMount,onDestroy} from 'svelte';
  import {base} from '$app/paths';
  import {readGames} from '$lib/personal-history/storage';
- import type {Game,Source} from '$lib/personal-history/history';
- import {owner,speedOf,type Account} from '$lib/personal-explorer/index';
+ import {safeAccounts,readAccounts,saveAccounts} from '$lib/personal-history/accounts';
+ import type {Game} from '$lib/personal-history/history';
+ import {owner,speedOf} from '$lib/personal-explorer/index';
  import {reports} from '$lib/bulk-analysis/storage';
- import {signature,validReport,type Quality,type SavedReport} from '$lib/bulk-analysis/model';
+ import {type Quality,type SavedReport} from '$lib/bulk-analysis/model';
+ import {verifiedReports} from '$lib/bulk-analysis/verified';
  import {runBatch,type Progress} from '$lib/bulk-analysis/run';
  import {summarizeWeaknesses,type Example} from '$lib/bulk-analysis/weaknesses';
  import {Chess} from 'chess.js';
  let games=$state.raw<Game[]>([]),saved=$state.raw<SavedReport[]>([]),accounts=$state(''),side=$state('both'),speed=$state('all'),quality=$state<Quality>(100),busy=$state(false),loading=$state(true),status=$state(''),errors=$state<string[]>([]),progress=$state<Progress|null>(null);
  let signal:{cancelled:boolean}|null=null,alive=true;
- let identities=$derived.by(()=>accounts.split(/\n|,/).map(s=>s.trim()).filter(Boolean).map(row=>{const i=row.indexOf(':'),source=i>=0?row.slice(0,i).trim().toLowerCase():'any',username=(i>=0?row.slice(i+1):row).trim();return {source:source as Source|'any',username};}));
+ let identities=$derived(safeAccounts(accounts));
  let eligible=$derived(games.filter(g=>{const c=owner(g,identities);return g.variant!=='checkers'&&c!==null&&c!=='ambiguous'&&(side==='both'||side===c)&&(speed==='all'||speedOf(g)===speed);}));
  let eligibleIds=$derived(new Set(eligible.map(g=>g.id)));
  let selectedReports=$derived(saved.filter(r=>r.quality===quality&&eligibleIds.has(r.gameId)));
  let summary=$derived.by(()=>{const map=new Map(eligible.map(g=>[g.id,g]));return summarizeWeaknesses(selectedReports.flatMap(r=>{const g=map.get(r.gameId);const c=g?owner(g,identities):null;return c==='white'||c==='black'?[{saved:r,color:c}]:[];}));});
- async function refresh(){loading=true;try{const library=await readGames(),stored=await reports();const signatures=new Map<string,string>(),map=new Map(library.map(g=>[g.id,g]));const valid:SavedReport[]=[];for(const r of stored){const g=map.get(r.gameId);if(!g)continue;let sig=signatures.get(g.id);if(!sig){sig=await signature(g);signatures.set(g.id,sig);}if(validReport(r,sig,r.quality))valid.push(r);}if(alive){games=library;saved=valid;}}catch(e){if(alive)status=String(e);}finally{if(alive)loading=false;}}
- onMount(()=>{try{accounts=localStorage.getItem('personal-explorer-accounts')||'';}catch{}void refresh();});
+ async function refresh(){loading=true;try{const library=await readGames(),stored=await reports();const valid=await verifiedReports(library,stored,()=>!alive);if(alive){games=library;saved=valid;}}catch(e){if(alive)status=String(e);}finally{if(alive)loading=false;}}
+ onMount(()=>{accounts=readAccounts();void refresh();});
  onDestroy(()=>{alive=false;if(signal)signal.cancelled=true;});
  async function start(){if(busy||loading)return;if(!identities.length||identities.some(a=>!a.username||!['any','chess.com','lichess','pgn','local'].includes(a.source))){status='Enter valid account names, one per line (platform:username).';return;}if(!eligible.length){status='No matching games. Import games or change filters.';return;}
   busy=true;status='Analyzing locally. Keep this tab open.';errors=[];const token={cancelled:false};signal=token;
-  try{localStorage.setItem('personal-explorer-accounts',accounts);const p=await runBatch([...eligible],quality,saved,token,v=>{if(alive)progress=v;},(g,e)=>{if(alive)errors=[...errors,g.white+' vs '+g.black+': '+e].slice(-100);},r=>{if(alive)saved=[...saved.filter(x=>x.id!==r.id),r];});if(alive)status=(token.cancelled?'Paused. ':'Finished. ')+p.completed+' newly saved, '+p.cached+' already analyzed, '+p.failed+' failed. Resume by starting again.';}catch(e){if(alive)status=String(e);}finally{if(alive)busy=false;signal=null;}
+  try{accounts=saveAccounts(accounts);const p=await runBatch([...eligible],quality,saved,token,v=>{if(alive)progress=v;},(g,e)=>{if(alive)errors=[...errors,g.white+' vs '+g.black+': '+e].slice(-100);},r=>{if(alive)saved=[...saved.filter(x=>x.id!==r.id),r];});if(alive)status=(token.cancelled?'Paused. ':'Finished. ')+p.completed+' newly saved, '+p.cached+' already analyzed, '+p.failed+' failed. Resume by starting again.';}catch(e){if(alive)status=String(e);}finally{if(alive)busy=false;signal=null;}
  }
  function pause(){if(signal){signal.cancelled=true;status='Pausing after the current engine evaluation…';}}
  function best(e:Example){if(!e.best)return '—';try{return new Chess(e.fen).move({from:e.best.slice(0,2),to:e.best.slice(2,4),promotion:e.best[4]}).san;}catch{return e.best;}}
@@ -31,7 +33,7 @@
 <svelte:head><title>Bulk analysis and weaknesses | Chess Opening Trainer</title></svelte:head>
 <section class="wrap">
  <h1>Bulk analysis &amp; weaknesses</h1><p>Analyze saved chess games with local Stockfish, retain completed reports and find repeated mistakes in your own moves.</p>
- <section class="panel"><label>Accounts (one per line)<textarea bind:value={accounts} disabled={busy} rows="3" placeholder={'chess.com:yourname\nlichess:yourname'}></textarea></label><div class="controls"><label>Side <select bind:value={side} disabled={busy}><option value="both">Both</option><option value="white">White</option><option value="black">Black</option></select></label><label>Time control <select bind:value={speed} disabled={busy}>{#each ['all','bullet','blitz','rapid','classical','daily','unknown'] as s}<option value={s}>{s}</option>{/each}</select></label><label>Search budget per position <select bind:value={quality} disabled={busy}><option value={100}>Quick (100 ms)</option><option value={300}>Standard (300 ms)</option><option value={800}>Deep (800 ms)</option></select></label><button onclick={start} disabled={busy||loading}>Analyze / resume</button>{#if busy}<button onclick={pause}>Pause</button>{/if}<a href={base+'/my-games'}>Import games</a></div>
+ <section class="panel"><label>Accounts (one per line)<textarea bind:value={accounts} disabled={busy} rows="3" placeholder={'chess.com:yourname\nlichess:yourname'}></textarea></label><div class="controls"><label>Side <select bind:value={side} disabled={busy}><option value="both">Both</option><option value="white">White</option><option value="black">Black</option></select></label><label>Time control <select bind:value={speed} disabled={busy}>{#each ['all','bullet','blitz','rapid','classical','daily','unknown'] as s}<option value={s}>{s}</option>{/each}</select></label><label>Search budget per position <select bind:value={quality} disabled={busy}><option value={100}>Quick (100 ms)</option><option value={300}>Standard (300 ms)</option><option value={800}>Deep (800 ms)</option></select></label><button onclick={start} disabled={busy||loading}>Analyze / resume</button>{#if busy}<button onclick={pause}>Pause</button>{/if}<a href={base+'/my-games'}>Import games</a><a href={base+'/accounts'}>Manage accounts</a></div>
  <p>{eligible.length} eligible games · {selectedReports.length} saved at this quality</p><p class="muted">Runs only while this page is open. Resuming skips completed reports with matching game data and quality; a partially analyzed game restarts. Short search budgets may misclassify moves. Existing opening-book labels are excluded from weakness totals.</p>
  {#if progress}<progress max={Math.max(1,progress.total)} value={progress.done}></progress><p>{progress.done} / {progress.total} checked · {progress.completed} saved · {progress.cached} cached · {progress.failed} failed</p>{#if busy}<p>{progress.game} · position {progress.position} / {progress.positions}</p>{/if}{/if}<p aria-live="polite">{loading?'Loading saved reports…':status}</p>{#if errors.length}<details><summary>Recent analysis errors ({errors.length})</summary>{#each errors as e}<p>{e}</p>{/each}</details>{/if}</section>
  <section class="panel"><h2>Recurring weaknesses</h2><p><a href={base+'/personal-puzzles'}>Practise mistakes from saved analysis →</a></p><div class="summary"><div><strong>{summary.games}</strong><span>Analyzed games</span></div><div><strong>{summary.moves}</strong><span>Your graded moves</span></div><div><strong>{summary.errors}</strong><span>Misses / mistakes / blunders</span></div><div><strong>{pct(summary.errors,summary.moves)}</strong><span>Serious error rate</span></div></div><p class="muted">Groups overlap. Phase and advantage categories are heuristics, not proof of a tactical weakness. Small samples are less reliable.</p>

@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest';
+import {normalize,defaults,boardOptions} from './preferences';
+describe('board preferences',()=>{it('defaults invalid storage',()=>{expect(normalize(null)).toEqual(defaults);expect(normalize({theme:'bad',duration:999})).toMatchObject({theme:'green',duration:500});});it('maps click and drag mode',()=>{expect(boardOptions(normalize({input:'click'})).draggable.enabled).toBe(false);expect(boardOptions(normalize({input:'drag'})).selectable.enabled).toBe(false);});});

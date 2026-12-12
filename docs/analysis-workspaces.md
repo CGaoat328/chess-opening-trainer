@@ -1,0 +1,7 @@
+# Saved analysis workspaces — phase 64
+
+From Analysis board, enter a name and optional notes, then Save new workspace. Open a saved item to restore its entire legal variation tree, selected node and orientation. Update workspace overwrites only the explicitly opened/saved workspace at its expected revision (updatedAt); another tab's edit aborts the operation. Save new workspace creates a separate copy. Delete requires confirmation and does not reset the currently displayed board. Workspaces are manually saved, not autosaved. Loading another workspace asks before replacing a nonempty move tree; PGN/FEN loads and reset retain their existing behavior. Saved engine evaluations and drawn annotations are not included. PGN line export remains a single branch.
+
+IndexedDB stores each workspace separately. Validation checks canonical root FEN, legal moves, SAN and resulting FEN, parent ordering, child links, duplicate sibling moves, selection, orientation, names and timestamps. Bounds: 10,000 nodes and 512 plies per branch. Optional workspaces array in v1 backups supports older files and merges missing IDs without overwriting existing records. Plain and encrypted backup wrappers both include it; older versions may ignore it. Deleted workspaces can reappear when older backups are restored. No live sync is enabled.
+
+Tests cover branch preservation and malformed trees; new browser scenario checks saving, reopening and repeat backup transfer. Current physical iPhone acceptance remains outstanding.

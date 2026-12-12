@@ -899,6 +899,7 @@
 	.row {
 		display: flex;
 		gap: 0.5rem;
+		flex-wrap: wrap;
 	}
 
 	input {
@@ -990,7 +991,7 @@
 	.meta {
 		color: var(--text-dim);
 		font-size: 0.82rem;
-		white-space: nowrap;
+		white-space: normal;
 	}
 
 	.review {
