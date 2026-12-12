@@ -114,3 +114,23 @@ test('repeated restores preserve IDs, reports, training and repertoire',async({p
  const result=JSON.parse(await readFile(await (await pending).path(),'utf8'));
  for(const key of ['games','reports','progress','repertoire'])expect(result[key]).toEqual(data[key]);
 });
+
+
+test('merge preview is read-only and recalculates after a prior restore',async({page})=>{
+ await page.goto('./backup');
+ await page.locator('input[type=file]').setInputFiles(file);
+ await page.getByRole('button',{name:'Preview merge',exact:true}).click();
+ const preview=page.getByRole('region',{name:'Merge preview'});
+ await expect(preview.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Games',exact:true})}).getByRole('cell')).toHaveText(['1','0','0']);
+ expect(await page.evaluate(()=>localStorage.getItem('personal-explorer-accounts'))).toBeNull();
+ expect(await page.evaluate(()=>localStorage.getItem('oct-restore-pending-v1'))).toBeNull();
+ await page.getByRole('button',{name:'Merge into this device'}).click();
+ await expect(page.getByText(/Restored 1 games/)).toBeVisible();
+ await page.locator('input[type=file]').setInputFiles(file);
+ await page.getByRole('button',{name:'Preview merge',exact:true}).click();
+ await expect(preview.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Games',exact:true})}).getByRole('cell')).toHaveText(['0','1','0']);
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ await expect(preview).toHaveCount(0);
+ await page.goto('./my-games');
+ await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+});
