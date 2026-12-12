@@ -8,7 +8,7 @@ export function fingerprint(line:Line,parsed:ParsedLine=parseLine(line.pgn)){
 export function validEvent(x:unknown):x is DrillEvent{
  if(!x||typeof x!=='object'||Array.isArray(x))return false;
  const e=x as Record<string,unknown>;
- return typeof e.id==='string'&&e.id.length>0&&typeof e.lineId==='string'&&e.lineId.length>0&&typeof e.fingerprint==='string'&&e.fingerprint.length>0&&count(e.completedAt)&&count(e.wrong)&&count(e.hints)&&count(e.backtracks);
+ return typeof e.id==='string'&&e.id.length>0&&typeof e.lineId==='string'&&e.lineId.length>0&&typeof e.fingerprint==='string'&&e.fingerprint.length>0&&count(e.completedAt)&&e.completedAt<=8640000000000000&&count(e.wrong)&&count(e.hints)&&count(e.backtracks);
 }
 export function decodeEvents(raw:string|null):DrillEvent[]{
  if(raw===null)return [];
