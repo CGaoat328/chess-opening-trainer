@@ -76,8 +76,8 @@ export function canMove(s:Snapshot,role:Role){
  return s.mode==='bot'?(side===s.humanColor?role===side:role==='host'):role===side;
 }
 export function canCheckers(s:Snapshot,role:Role){return s.mode==='checkers'&&!!s.checkers&&!s.closed&&s.hostActive&&s.result==='*'&&role===(s.checkers.position.turn===1?'black':'white');}
-export function canStudy(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&!s.challenge&&s.mode==='study'&&(role==='host'||role==='editor'||role==='presenter');
-export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&(role==='host'||role==='presenter');}}
+export function canStudy(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&!s.challenge&&s.mode==='study'&&(role==='host'||role==='editor'||role==='presenter');}
+export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&&(role==='host'||role==='presenter');}
 export class Room {
  readonly id:string;readonly hostToken:string;readonly createdAt:number;
  private invitations:Partial<Record<SeatRole,string>>;
