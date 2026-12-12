@@ -17,6 +17,8 @@
  import {saveGames,readGames} from '$lib/personal-history/storage';
  import {createTree,addMove,selectNode,pathTo,playedMoves,fromPgn,pvSan,type Tree} from '$lib/analysis/tree';
  import VariationNode from '$lib/analysis/VariationNode.svelte';
+ import {loadCatalogue} from '$lib/opening-catalogue/load';
+ import {identify,positionKey,type Catalogue} from '$lib/opening-catalogue/catalogue';
 
  let tree=$state<Tree>(createTree()),orientation=$state<'white'|'black'>('white'),input=$state(''),notice=$state('');
  let enabled=$state(false),arrows=$state(true),multiPv=$state(3),moveTime=$state(600),pending=$state(false),result=$state<EvalResult|null>(null),evalError=$state('');
@@ -28,8 +30,12 @@
  let shapes=$derived<DrawShape[]>(arrows&&result?.bestUci?[{orig:result.bestUci.slice(0,2) as Key,dest:result.bestUci.slice(2,4) as Key,brush:'blue'}]:[]);
  let lines=$derived(result?.lines.map(l=>({...l,san:pvSan(fen,l.pv)}))||[]);
  let score=$derived(terminalEval(fen)||result);
+ let catalogue=$state.raw<Catalogue|null>(null),catalogueError=$state('');
+ let named=$derived(catalogue?identify(catalogue,path.map(n=>n.fen)):[]);
+ let continuations=$derived(catalogue?.continuations.get(positionKey(fen))||[]);
+ function prepareOpenings(id:string|null=null){catalogueError='';loadCatalogue().then(c=>{catalogue=c;if(id){const e=c.entries.find(e=>e.id===id);if(!e){notice='Opening not found.';return;}const t=fromPgn(e.pgn);tree=selectNode(t,t.nodes.length-1);notice=e.name+' loaded. Use the move tree to follow the opening from the start.';}}).catch(e=>catalogueError=String(e));}
  let generation=0;
- onMount(()=>{loaded=true;const id=new URLSearchParams(location.search).get('game');if(id){readGames().then(games=>{const g=games.find(g=>g.id===id&&g.variant!=='checkers');if(!g){notice='Saved chess game not found on this device.';return;}tree=fromPgn(g.pgn);notice='Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
+ onMount(()=>{loaded=true;const params=new URLSearchParams(location.search);const id=params.get('game');prepareOpenings(id?null:params.get('opening'));if(id){readGames().then(games=>{const g=games.find(g=>g.id===id&&g.variant!=='checkers');if(!g){notice='Saved chess game not found on this device.';return;}tree=fromPgn(g.pgn);notice='Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
  $effect(()=>{
   const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
   result=null;evalError='';pending=false;
@@ -87,6 +93,11 @@
     {#each lines as line}<div class="pv"><strong>{formatEval(line.score)}</strong><span>{line.san.join(' ')}</span><button disabled={!line.pv.length||!!promotion} onclick={()=>playUci(line.pv[0])}>Play</button></div>{/each}
     {#if !enabled}<p class="muted">Enable evaluation to compare candidate moves.</p>{/if}
    </div>
+   <div class="panel"><div class="heading"><h2>Opening theory</h2><a href={base+'/openings'}>Browse catalogue</a></div>
+    {#if catalogueError}<p>{catalogueError}</p><button onclick={()=>prepareOpenings()}>Retry</button>{:else if !catalogue}<p class="muted">Preparing opening index…</p>{:else}
+    {#if named.length}<strong>{named[0].eco} · {named[0].name}</strong>{#if named.length>1}<details><summary>Other names at this position ({named.length-1})</summary>{#each named.slice(1) as e}<p>{e.eco} · {e.name}</p>{/each}</details>{/if}<p class="muted">Most recent named position on this move path.</p>{:else}<p class="muted">No named opening reached yet.</p>{/if}
+    {#if continuations.length}<p class="muted">Named theory continuations (number of catalogue lines, not game frequency)</p><div class="controls">{#each continuations as m}<button disabled={!!promotion} onclick={()=>playUci(m.uci)}>{m.san} · {m.openings}</button>{/each}</div>{:else}<p class="muted">No further named catalogue moves at this position.</p>{/if}
+    {/if}</div>
    <div class="panel"><h2>Move tree</h2><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div><div class="controls"><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={download} disabled={path.length<2}>Download line</button><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div>
    <div class="panel"><h2>Load PGN or FEN</h2><textarea bind:value={input} placeholder="Paste a game or position…" rows="4" aria-label="PGN or FEN"></textarea><div class="controls"><button onclick={load}>Load position / game</button><a href={base+'/my-games'}>My games</a></div><p aria-live="polite">{notice}</p></div>
   </section>
