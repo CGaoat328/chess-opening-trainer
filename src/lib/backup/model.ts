@@ -1,3 +1,4 @@
+import {parseAccounts} from '$lib/personal-history/accounts';
 import {Chess} from 'chess.js';
 import {replay} from '$lib/local-play/checkers';
 import {validateLine,type Line} from '$lib/repertoire/model';
@@ -16,9 +17,14 @@ const number=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x
 function require(condition:unknown,message:string):asserts condition{if(!condition)throw Error(message);}
 function unique(rows:{id:string}[],label:string){require(new Set(rows.map(r=>r.id)).size===rows.length,'Duplicate '+label+' IDs');}
 export function decode(raw:string):Backup{
- const b:unknown=JSON.parse(raw);
- require(object(b)&&b.format==='personal-chess-backup'&&b.version===1,'Unsupported backup format or version');
+ let b:unknown;
+ try{b=JSON.parse(raw.replace(/^\uFEFF/,''));}
+ catch{throw Error('Damaged JSON. Select an intact backup or export a fresh copy.');}
+ require(object(b)&&b.format==='personal-chess-backup', 'Unrecognized backup. Choose a trainer backup file.');
+ require(b.version===1,'Unsupported backup version. Open it with a compatible trainer or update the app.');
  require(text(b.createdAt)&&text(b.accounts)&&Array.isArray(b.games)&&Array.isArray(b.repertoire)&&Array.isArray(b.reports)&&Array.isArray(b.progress),'Incomplete backup');
+ require(Number.isFinite(Date.parse(b.createdAt)),'Invalid backup date');
+ parseAccounts(b.accounts);
  for(const g of b.games){require(object(g)&&['id','source','pgn','white','black','result','date','opening','eco','url'].every(k=>text(g[k]))&&number(g.importedAt)&&(['chess.com','lichess','pgn','local'].includes(String(g.source))||(g.source==='pdn'&&g.variant==='checkers')),'Invalid game record');
  require(!!g.id&&['1-0','0-1','1/2-1/2','*'].includes(String(g.result)),'Invalid game ID or result');
  require(g.variant===undefined||g.variant==='chess'||g.variant==='checkers','Unsupported game type');

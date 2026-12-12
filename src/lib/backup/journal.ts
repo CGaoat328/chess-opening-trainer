@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// IndexedDB transactions cannot span databases or localStorage. Save a durable
+// undo record before publishing any additions, and gate startup on recovery.
+const stores = {
+ games:'personal-chess-history', reports:'personal-chess-reports',
+ progress:'personal-chess-training', events:'personal-chess-training',
+ workspaces:'oct-analysis-workspaces'
+} as const;
+type Group = keyof typeof stores;
+type Row = {id:string};
+type Edit = {key:string;before:string|null;after:string};
+type Plan = {rows:Record<Group,Row[]>; edits:Edit[]};
+const journal='oct-restore-v1';
+const pending='oct-restore-pending-v1';
+export function needsRecovery(){
+ try{return localStorage.getItem(pending)!==null;}catch{return false;}
+}
+
+async function transaction(name:string,store:string,work:(s:IDBObjectStore)=>void){
+ const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+  const req=indexedDB.open(name);
+  req.onupgradeneeded=()=>{
+   if(name===journal)req.result.createObjectStore('undo');
+   else req.transaction!.abort();
+  };
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+ });
+ try{
+  await new Promise<void>((resolve,reject)=>{
+   const tx=db.transaction(store,'readwrite');
+   tx.oncomplete=()=>resolve();
+   tx.onabort=()=>reject(tx.error??Error('Storage transaction aborted'));
+   try{work(tx.objectStore(store));}catch(error){tx.abort();reject(error);}
+  });
+ }finally{db.close();}
+}
+
+async function clear(){
+ await transaction(journal,'undo',s=>s.delete('pending'));
+ localStorage.removeItem(pending);
+}
+
+async function rollback(){
+ if(!needsRecovery())return;
+ let plan:Plan|undefined;
+ await transaction(journal,'undo',s=>{
+  const q=s.get('pending');
+  q.onsuccess=()=>{plan=q.result;};
+ });
+ // The flag can outlive a completed journal deletion.
+ if(!plan){localStorage.removeItem(pending);return;}
+ for(const {key,before,after} of [...plan.edits].reverse()){
+  if(localStorage.getItem(key)!==after)continue;
+  if(before===null)localStorage.removeItem(key);
+  else localStorage.setItem(key,before);
+ }
+ for(const group of Object.keys(stores) as Group[]){
+  const additions=plan.rows[group];
+  if(!additions.length)continue;
+  await transaction(stores[group],group,s=>{
+   for(const row of additions){
+    const q=s.get(row.id);
+    q.onsuccess=()=>{
+     // Preserve later edits from other tabs. Only reverse exact additions.
+     if(JSON.stringify(q.result)===JSON.stringify(row))s.delete(row.id);
+    };
+   }
+  });
+ }
+ await clear();
+}
+
+export function exclusive<T>(fn:()=>Promise<T>):Promise<T>{
+ return navigator.locks?navigator.locks.request(journal,fn):fn();
+}
+export function recoverRestore(){return exclusive(rollback);}
+
+export async function publish(plan:Plan){
+  if(needsRecovery())throw Error('Reload this app to finish the previous recovery first.');
+  localStorage.setItem(pending,'1');
+  try{
+   await transaction(journal,'undo',s=>s.add(plan,'pending'));
+   for(const group of Object.keys(stores) as Group[]){
+    if(!plan.rows[group].length)continue;
+    await transaction(stores[group],group,s=>{
+     for(const row of plan.rows[group])s.add(row);
+    });
+   }
+   for(const {key,before,after} of plan.edits){
+    if(localStorage.getItem(key)!==before)throw Error('Another tab changed this library. Close it and retry.');
+    localStorage.setItem(key,after);
+   }
+   await clear();
+  }catch(error){
+   try{await rollback();}
+   catch{throw Error('Recovery pending. Free device space without clearing site data, close other tabs and reload.');}
+   throw error;
+  }
+}

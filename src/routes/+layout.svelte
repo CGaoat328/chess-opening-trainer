@@ -1,5 +1,7 @@
 <script lang="ts">
 	import '../app.css';
+ import {needsRecovery,recoverRestore} from '$lib/backup/journal';
+ let recovering=$state(needsRecovery()),recoveryFailed=$state(false);
 	import '$lib/board/board-theme.css';
 	import {preferences,loadPreferences} from '$lib/board/preferences';
 	import {navigation} from '$lib/navigation';
@@ -17,7 +19,8 @@
 	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('nav'))closeMenus();}
 	function escapeMenu(event:KeyboardEvent){if(event.key==='Escape')closeMenus();}
 	onMount(() => {
-		loadPreferences();
+		if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryFailed=true);
+  else loadPreferences();
 		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
 		refresh();
 		window.addEventListener('online', refresh);
@@ -62,7 +65,9 @@
 		>
 	</header>
 	<main>
-		{@render children()}
+		{#if recoveryFailed}<p role="alert">Recovery pending. Close other tabs, free space without clearing site data and reload.</p>
+  {:else if recovering}<p role="status">Recovering interrupted restore…</p>
+  {:else}{@render children()}{/if}
 	</main>
 	<footer>
 		<span title="Initial online download required">{offlineReady ? (online ? 'Offline files ready' : 'Offline mode') : (online ? 'Offline files not ready' : 'Disconnected')}</span> ·
