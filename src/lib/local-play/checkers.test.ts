@@ -7,3 +7,23 @@ it('forces a complete multiple jump',()=>{const s=position({17:1,26:-1,44:-1,55:
 it('crowns a man and ends the turn',()=>{const s=position({42:1,51:-1,53:-1});const n=play(s,[42,60]);expect(n.board[60]).toBe(2);expect(n.turn).toBe(-1);});
 it('replays legal history',()=>{const s=initial(),m=legal(s)[0];expect(replay([m.path])[1]).toEqual(play(s,m.path));});
 });
+import {drawClaims,startPosition} from './checkers';
+it('requires an intended third occurrence with identical side to move',()=>{
+ const fen='B:BK1:WK32';
+ const loop=[[1,8],[62,55],[8,1],[55,62]];
+ const states=replay([...loop,...loop.slice(0,3)],fen);
+ expect(drawClaims(states).repeat).toContain('28-32');
+ expect(drawClaims(states.slice(0,-1)).repeat).toEqual([]);
+ expect(drawClaims(states.slice(0,4)).repeat).toEqual([]);
+});
+it('requires 40 complete moves by both sides and resets on a capture or man advance',()=>{
+ const loop=[[1,8],[62,55],[8,1],[55,62]];
+ const states=replay(Array.from({length:20},()=>loop).flat(),'B:BK1,10:WK32');
+ expect(drawClaims(states.slice(0,-1)).quiet).toBe(false);
+ expect(drawClaims(states).quiet).toBe(true);
+ const last=states.at(-1)!;
+ const man=legal(last).find(m=>last.board[m.path[0]]===1)!;
+ expect(drawClaims([...states,play(last,man.path)]).quiet).toBe(false);
+ const capture=startPosition('B:BK1:W6,K32');
+ expect(drawClaims([...states,capture,play(capture,legal(capture)[0].path)]).quiet).toBe(false);
+});

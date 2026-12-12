@@ -49,3 +49,33 @@ test('local checkers exports dated PDN for another library and scoped result fil
   await expect(page.locator('.notation')).toContainText('9-13');
  }finally{await other.close();}
 });
+
+test('a pending offer survives reload and an agreed draw can be undone',async({page})=>{
+ await page.goto('./play');
+ await page.getByRole('button',{name:'New checkers game'}).click();
+ await page.getByLabel('Square 9, Black man',{exact:true}).click();
+ await page.getByLabel('Square 13',{exact:true}).click();
+ await page.getByRole('button',{name:'Offer draw as Black'}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await page.getByRole('button',{name:'Accept draw'}).click();
+ await expect(page.getByText('Draw agreed')).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.locator('.saved').filter({hasText:'1/2-1/2'}).click();
+ await expect(page.getByText('Game ended: 1/2-1/2')).toBeVisible();
+ await page.getByRole('button',{name:'Undo turn'}).click();
+ await expect(page.getByText('Black to move',{exact:true})).toBeVisible();
+ await expect(page.getByText('Draw agreed')).toHaveCount(0);
+});
+
+test('custom checkers main line and alternative start from the supplied kings',async({page})=>{
+ await page.goto('./my-games');
+ const text='[GameType "21"]\n[FEN "B:BK1:WK32"]\n\n1. 1-5 (1. 1-6) 32-28 *';
+ await page.locator('input[type=file]').setInputFiles({name:'kings.pdn',mimeType:'text/plain',buffer:Buffer.from(text)});
+ await page.locator('.game').click();
+ await page.getByLabel('Checkers line').selectOption({label:'Variation 1'});
+ await page.locator('.notation button').first().click();
+ await expect(page.getByLabel('Square 6, Black king',{exact:true})).toBeVisible();
+ await page.getByLabel('Checkers line').selectOption({label:'Main line'});
+ await expect(page.getByLabel('Square 1, Black king',{exact:true})).toBeVisible();
+});

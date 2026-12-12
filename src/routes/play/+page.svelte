@@ -7,7 +7,7 @@
  import {base} from '$lib/base';
  import {Chess,type Square} from 'chess.js';
  import type {Key} from 'chessground/types';
- import {initial,legal,play,notation,replay,type Position} from '$lib/local-play/checkers';
+ import {drawClaims,initial,legal,play,notation,replay,type Position} from '$lib/local-play/checkers';
  import CheckersBoard from '$lib/local-play/CheckersBoard.svelte';
  import {readLocalGames,saveLocal} from '$lib/personal-history/storage';
  import type {Game} from '$lib/personal-history/history';
@@ -21,6 +21,12 @@
  let boardFen=$state(chess.fen()),boardTurn=$state<Color>('white'),boardOrientation=$state<Color>('white'),boardDests=$state.raw(new Map<Key,Key[]>()),boardMovable=$state<Color|undefined>(undefined),boardCheck=$state(false),boardLast=$state<[Key,Key]|undefined>(undefined),boardRevision=$state(0);
  let chessMoves=$state<string[]>([]),promotion=$state<{from:Square;to:Square}|null>(null);
  let checkers=$state<Position>(initial()),paths=$state<number[][]>([]),prefix=$state<number[]>([]);
+ let drawOffer=$state<Game['drawOffer']>(),drawReason=$state('');
+ const claims=$derived(variant==='checkers'&&checkers.result==='*'&&!prefix.length?drawClaims(replay(paths)):{quiet:false,repeat:[]});
+ function finishDraw(reason:string){
+  if(checkers.result!=='*'||computerTurn()||prefix.length)return;
+  drawReason=reason;drawOffer=undefined;checkers={...checkers,result:'1/2-1/2'};persist();
+ }
  let candidates=$derived(legal(checkers).filter(m=>prefix.every((x,i)=>m.path[i]===x)));
  let targets=$derived([...new Set(candidates.map(m=>m.path[prefix.length]).filter(x=>x!==undefined))]);
  let preview=$derived.by(()=>{const b=checkers.board.slice();if(prefix.length>1){const p=b[prefix[0]];b[prefix[0]]=0;for(let i=1;i<prefix.length;i++){if(Math.abs(Math.floor(prefix[i]/8)-Math.floor(prefix[i-1]/8))===2)b[(prefix[i]+prefix[i-1])/2]=0;}b[prefix[prefix.length-1]]=p;}return {...checkers,board:b};});
@@ -46,13 +52,14 @@
  function syncChess(){boardDests=legalDestinations(chess);const color=chess.turn()==='w'?'white':'black';status=chessResult()!=='*'?'Game ended: '+chessResult():color+' to move'+(chess.isCheck()?' · Check':'');chessMoves=chess.history();const last=chess.history({verbose:true}).at(-1);boardFen=chess.fen();boardTurn=color;boardCheck=chess.isCheck();boardMovable=chess.isGameOver()||promotion||computerTurn()?undefined:color;boardLast=last?[last.from as Key,last.to as Key]:undefined;}
  function after(from:Key,to:Key){if(chess.isGameOver()||promotion||computerTurn())return;const matches=chess.moves({verbose:true}).filter(m=>m.from===from&&m.to===to);if(matches.some(m=>m.promotion)){promotion={from:from as Square,to:to as Square};boardRevision++;syncChess();return;}moveChess(from as Square,to as Square);}
  function moveChess(from:Square,to:Square,p?:string){try{chess.move({from,to,promotion:p});promotion=null;syncChess();persist();scheduleBot();}catch(e){message=String(e);boardRevision++;syncChess();}}
- function checkClick(i:number){if(checkers.result!=='*'||computerTurn())return;if(prefix.length<2&&legal(checkers).some(m=>m.path[0]===i)){prefix=[i];return;}if(!prefix.length||!targets.includes(i))return;const next=[...prefix,i];const complete=candidates.find(m=>m.path.length===next.length&&next.every((x,k)=>m.path[k]===x));if(complete){checkers=play(checkers,next);paths=[...paths,next];prefix=[];persist();scheduleBot();}else prefix=next;}
+ function checkClick(i:number){if(checkers.result!=='*'||computerTurn())return;if(prefix.length<2&&legal(checkers).some(m=>m.path[0]===i)){prefix=[i];return;}if(!prefix.length||!targets.includes(i))return;const next=[...prefix,i];const complete=candidates.find(m=>m.path.length===next.length&&next.every((x,k)=>m.path[k]===x));if(complete){drawOffer=undefined;checkers=play(checkers,next);paths=[...paths,next];prefix=[];persist();scheduleBot();}else prefix=next;}
  function persist(){if(!id)return;const result=variant==='chess'?chessResult():checkers.result;let pgn='',pdn='';const clean=(s:string)=>s.replace(/["\\\r\n]/g,' ');
  if(variant==='chess'){chess.setHeader('White',clean(white));chess.setHeader('Black',clean(black));chess.setHeader('Date',date.replaceAll('-','.'));chess.setHeader('Result',result);pgn=chess.pgn();}else{const states=replay(paths),moves=paths.map((path,i)=>notation(legal(states[i]).find(m=>m.path.join(',')===path.join(','))!));pdn='[GameType "21"]\n[Date "'+date.replaceAll('-','.')+'"]\n[Black "'+clean(black)+'"]\n[White "'+clean(white)+'"]\n[Result "'+result+'"]\n\n'+moves.map((m,i)=>(i%2===0?Math.floor(i/2+1)+'. ':'')+m).join(' ')+' '+result;}
- const game:Game={id,source:'local',variant,mode,humanColor,difficulty,pgn,pdn,paths:paths.map(p=>[...p]),white,black,result,date,opening:'',eco:'',url:'',importedAt:Date.now()};pendingSaves++;busy=true;saveQueue=saveQueue.catch(()=>{}).then(async()=>{await saveLocal(game);games=await readLocalGames();message='Saved on this device.';}).catch(e=>{message='Save failed: '+String(e);}).finally(()=>{pendingSaves--;busy=pendingSaves>0;});}
- function newGame(kind:'chess'|'checkers'){cancelBot();variant=kind;mode=setupMode;humanColor=setupColor;difficulty=setupDifficulty;id='local:'+crypto.randomUUID();date=new Date().toISOString().slice(0,10);chess=new Chess();checkers=initial();paths=[];prefix=[];promotion=null;white=mode==='computer'?(humanColor==='white'?'You':'Computer'):'White';black=mode==='computer'?(humanColor==='black'?'You':'Computer'):'Black';boardOrientation=mode==='computer'?humanColor:'white';boardRevision++;syncChess();persist();scheduleBot();}
- function resume(g:Game){try{const next=new Chess();const nextPaths=g.paths||[];if(g.variant!=='checkers')next.loadPgn(g.pgn);const nextCheckers=g.variant==='checkers'?replay(nextPaths).at(-1)!:initial();cancelBot();variant=g.variant||'chess';mode=g.mode||'local';humanColor=g.humanColor||'white';difficulty=g.difficulty||'medium';setupMode=mode;setupColor=humanColor;setupDifficulty=difficulty;id=g.id;date=g.date;white=g.white;black=g.black;prefix=[];promotion=null;chess=next;paths=nextPaths;checkers=nextCheckers;boardOrientation=mode==='computer'?humanColor:'white';boardRevision++;syncChess();message='Game loaded.';scheduleBot();}catch(e){message=String(e);}}
- function undo(){cancelBot();if(variant==='chess'){chess.undo();if(mode==='computer'&&computerTurn()&&chess.history().length)chess.undo();promotion=null;syncChess();}else{prefix=[];paths=paths.slice(0,-1);checkers=replay(paths).at(-1)!;if(mode==='computer'&&computerTurn()&&paths.length){paths=paths.slice(0,-1);checkers=replay(paths).at(-1)!;}}persist();scheduleBot();}
+ const game:Game={id,source:'local',...(variant==='checkers'?{drawOffer,drawReason:drawReason||undefined}:{}),variant,mode,humanColor,difficulty,pgn,pdn,paths:paths.map(p=>[...p]),white,black,result,date,opening:'',eco:'',url:'',importedAt:Date.now()};pendingSaves++;busy=true;saveQueue=saveQueue.catch(()=>{}).then(async()=>{await saveLocal(game);games=await readLocalGames();message='Saved on this device.';}).catch(e=>{message='Save failed: '+String(e);}).finally(()=>{pendingSaves--;busy=pendingSaves>0;});}
+ function newGame(kind:'chess'|'checkers'){cancelBot();variant=kind;drawOffer=undefined;drawReason='';mode=setupMode;humanColor=setupColor;difficulty=setupDifficulty;id='local:'+crypto.randomUUID();date=new Date().toISOString().slice(0,10);chess=new Chess();checkers=initial();paths=[];prefix=[];promotion=null;white=mode==='computer'?(humanColor==='white'?'You':'Computer'):'White';black=mode==='computer'?(humanColor==='black'?'You':'Computer'):'Black';boardOrientation=mode==='computer'?humanColor:'white';boardRevision++;syncChess();persist();scheduleBot();}
+ function resume(g:Game){try{const next=new Chess();const nextPaths=g.paths||[];if(g.variant!=='checkers')next.loadPgn(g.pgn);const nextCheckers=g.variant==='checkers'?replay(nextPaths).at(-1)!:initial();cancelBot();variant=g.variant||'chess';mode=g.mode||'local';humanColor=g.humanColor||'white';difficulty=g.difficulty||'medium';setupMode=mode;setupColor=humanColor;setupDifficulty=difficulty;id=g.id;date=g.date;white=g.white;black=g.black;prefix=[];promotion=null;chess=next;paths=nextPaths;drawOffer=g.drawOffer;drawReason=g.drawReason||'';
+ checkers=g.variant==='checkers'&&g.result==='1/2-1/2'?{...nextCheckers,result:g.result}:nextCheckers;boardOrientation=mode==='computer'?humanColor:'white';boardRevision++;syncChess();message='Game loaded.';scheduleBot();}catch(e){message=String(e);}}
+ function undo(){cancelBot();if(variant==='chess'){chess.undo();if(mode==='computer'&&computerTurn()&&chess.history().length)chess.undo();promotion=null;syncChess();}else{prefix=[];drawOffer=undefined;drawReason='';paths=paths.slice(0,-1);checkers=replay(paths).at(-1)!;if(mode==='computer'&&computerTurn()&&paths.length){paths=paths.slice(0,-1);checkers=replay(paths).at(-1)!;}}persist();scheduleBot();}
  onDestroy(cancelBot);
  onMount(()=>{readLocalGames().then(g=>{games=g;const latest=g.find(x=>x.source==='local'&&x.result==='*');if(latest)resume(latest);else newGame('chess');ready=true;}).catch(e=>message=String(e));});
 </script>
@@ -62,6 +69,26 @@
 <div class="controls"><button disabled={!ready||busy} onclick={()=>newGame('chess')}>New chess game</button><button disabled={!ready||busy} onclick={()=>newGame('checkers')}>New checkers game</button><a href={base+'/my-games'}>Game library</a></div>
 {#if ready}<div class="columns"><div><h2>{variant==='chess'?'Chess':'English checkers'}</h2><p>{mode==='computer'?'Computer · '+difficulty+' · You play '+humanColor:mode==='record'?'Physical game recording':'Local two players'}</p>{#if botThinking}<p aria-live="polite">Computer thinking…</p>{/if}{#if botError}<p role="alert">{botError}</p><button onclick={scheduleBot}>Retry computer move</button>{/if}{#if mode==='computer'}<button onclick={()=>{cancelBot();mode='local';syncChess();persist();}}>Continue as two players</button>{/if}<p>{variant==='chess'?status:checkers.result!=='*'?'Game ended: '+checkers.result:(checkers.turn===1?'Black':'White')+' to move'+(legal(checkers).some(m=>m.captures.length)?' · Capture required':'')}</p>
 {#if variant==='chess'}<div class="chessboard">{#key boardRevision}<Board fen={boardFen} turnColor={boardTurn} orientation={boardOrientation} dests={boardDests} movableColor={boardMovable} check={boardCheck} lastMove={boardLast} allowDrawing onUserMove={after}/>{/key}</div>{#if promotion}<div class="controls">Promote to: {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)moveChess(promotion.from,promotion.to,p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;syncChess();}}>Cancel</button></div>{/if}{:else}<CheckersBoard position={preview} selected={prefix.at(-1)??-1} targets={computerTurn()?[]:targets} onclick={checkClick}/>{/if}
+ {#if variant==='checkers'}
+  {#if drawReason}<p role="status">{drawReason}</p>{/if}
+  {#if checkers.result==='*'&&!computerTurn()&&!prefix.length}
+   <div class="controls">
+    {#if mode!=='computer'&&paths.length}
+     {#if drawOffer==='pending'}
+      <span>Draw offered. Moving declines.</span>
+      <button onclick={()=>finishDraw('Draw agreed')}>Accept draw</button>
+      <button onclick={()=>{drawOffer='declined';persist();}}>Decline draw</button>
+     {:else if !drawOffer}
+      <button onclick={()=>{drawOffer='pending';persist();}}>Offer draw as {checkers.turn===1?'White':'Black'}</button>
+     {/if}
+    {/if}
+    {#if claims.quiet}<button onclick={()=>finishDraw('40 moves each without progress')}>Claim 40-move draw</button>{/if}
+    {#each claims.repeat as move}
+     <button onclick={()=>finishDraw('Third occurrence with intended move '+move)}>Claim repetition with {move}</button>
+    {/each}
+   </div>
+  {/if}
+ {/if}
 <div class="controls"><button onclick={undo} disabled={variant==='chess'?!chessMoves.length:!paths.length}>Undo turn</button>{#if variant==='chess'}<button onclick={()=>boardOrientation=boardOrientation==='white'?'black':'white'}>Flip board</button>{/if}</div><p>{variant==='chess'?chessMoves.map((m,i)=>(i%2===0?Math.floor(i/2+1)+'. ':'')+m).join(' '):paths.length+' recorded turns'}</p></div>
 <div><h2>Players</h2><label>White <input bind:value={white} onchange={persist}/></label><label>Black <input bind:value={black} onchange={persist}/></label><p aria-live="polite">{busy?'Saving…':message}</p><h2>Saved local games</h2>{#each games.filter(g=>g.source==='local') as g (g.id)}<button class="saved" disabled={busy} onclick={()=>resume(g)}>{g.variant||'chess'} · {g.mode||'local'} · {g.white} vs {g.black} · {g.result} · {g.date}</button>{/each}</div></div>{:else}<p>{message||'Loading local storage…'}</p>{/if}</section>
 <style>.wrap{max-width:1150px;margin:auto}.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}.chessboard{width:100%;max-width:min(620px,calc(100dvh - 170px));aspect-ratio:1;position:relative;margin:12px auto}.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}label{display:grid;gap:4px;margin:10px 0}.saved{display:block;width:100%;text-align:left;margin:6px 0}button{padding:8px 12px} @media(max-width:720px){.columns{grid-template-columns:minmax(0,1fr)}.chessboard{max-width:100%}}</style>
