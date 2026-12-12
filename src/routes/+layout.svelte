@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import { onMount } from 'svelte';
 	import favicon from '$lib/assets/favicon.svg';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
@@ -7,10 +8,23 @@
 
 	let { children } = $props();
 	let aboutOpen = $state(false);
+	let offlineReady = $state(false);
+	let online = $state(true);
+	onMount(() => {
+		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
+		refresh();
+		window.addEventListener('online', refresh);
+		window.addEventListener('offline', refresh);
+		navigator.serviceWorker?.addEventListener('controllerchange', refresh);
+		return () => { window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', refresh); };
+	});
 </script>
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
+	<link rel="manifest" href="{base}/manifest.webmanifest" />
+	<meta name="theme-color" content="#262421" />
+	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<title>OpenChessTrainer</title>
 </svelte:head>
 
@@ -36,6 +50,7 @@
 		{@render children()}
 	</main>
 	<footer>
+		<span title="Initial online download required">{offlineReady ? (online ? 'Offline files ready' : 'Offline mode') : (online ? 'Offline files not ready' : 'Disconnected')}</span> ·
 		v{VERSION} ·
 		<a href="{REPO_URL}/commit/{GIT_SHA}" target="_blank" rel="noopener">{GIT_SHA}</a>
 	</footer>

@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Chess & Checkers Trainer",
+  "short_name": "Chess Trainer",
+  "description": "Personal chess practice, saved games, review and local checkers.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#262421",
+  "theme_color": "#262421",
+  "icons": [
+    {
+      "src": "trainer-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
