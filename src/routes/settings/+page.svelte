@@ -7,7 +7,7 @@
  let draft=$state<Preferences>({...defaults}),fen=$state(new Chess().fen()),message=$state('');
  let position=$derived(new Chess(fen)),turn=$derived<'white'|'black'>(position.turn()==='w'?'white':'black');
  let dests=$derived.by(()=>{const map=new Map<Key,Key[]>();for(const m of position.moves({verbose:true})){const a=m.from as Key,b=m.to as Key,ls=map.get(a)||[];if(!ls.includes(b))ls.push(b);map.set(a,ls);}return map;});
- onMount(()=>{loadPreferences();draft={...$preferences};});
+ onMount(()=>{loadPreferences();draft={...$preferences};return ()=>loadPreferences();});
  function apply(){try{savePreferences({...draft});message='Saved board settings on this device.';}catch(e){message=String(e);}}
  function change(){preferences.set({...draft});message='Previewing settings. Save to keep them.';}
  function reset(){draft={...defaults};change();}
