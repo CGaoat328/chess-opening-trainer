@@ -1,6 +1,8 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {Chess} from 'chess.js';
 const revision=dir=>execFileSync('git',['rev-parse','--short','HEAD'],{cwd:dir,encoding:'utf8'}).trim();
 const revisions={previous:revision('../.release-baseline'),candidate:revision('..')};
 const origin='http://127.0.0.1:4178';
@@ -13,6 +15,15 @@ const fixture={
  drillEvents:[],reviewEvents:[{id:'release-review',puzzleId:'release-puzzle',at:50,grade:'good',solved:true,wrong:0,hints:0}],
  boardPreferences:{theme:'blue',input:'both',coordinates:true,legalMoves:false,animation:true,duration:150,drawing:true}
 };
+const game=fixture.games[0],chess=new Chess();chess.loadPgn(game.pgn);
+const moves=chess.history({verbose:true}).map(m=>({san:m.san,uci:m.from+m.to+(m.promotion??''),fenBefore:m.before,fenAfter:m.after}));
+fixture.reports=[{id:JSON.stringify([game.id,100,1]),gameId:game.id,version:1,quality:100,completedAt:2,signature:createHash('sha256').update(game.pgn).digest('hex'),moves,
+ report:{moves:moves.map((m,ply)=>({ply,san:m.san,quality:'good',accuracy:90,winPctAfter:50})),evals:Array.from({length:moves.length+1},()=>({cp:0,pv:[],bestUci:null})),accuracy:{white:90,black:90},counts:{white:{},black:{}}}}];
+const start=new Chess(),nodes=[{id:0,parent:null,fen:start.fen(),san:'',uci:'',children:[1]}];
+const first=start.move('e4');nodes.push({id:1,parent:0,fen:first.after,san:first.san,uci:'e2e4',children:[2,3]});
+const e5=start.move('e5');nodes.push({id:2,parent:1,fen:e5.after,san:e5.san,uci:'e7e5',children:[]});
+start.undo();const c5=start.move('c5');nodes.push({id:3,parent:1,fen:c5.after,san:c5.san,uci:'c7c5',children:[]});
+fixture.workspaces=[{id:'release-workspace',name:'Synthetic branches',notes:'Workspace notes',createdAt:1,updatedAt:2,orientation:'black',tree:{nodes,current:3},comments:{2:'Open game',3:'Sicilian'},annotations:{3:[{orig:'c7',dest:'c5',brush:'green'}]}}];
 async function choose(request,version){
  expect((await request.post(origin+'/__release_switch',{headers:{'x-test-build':version}})).status()).toBe(204);
 }
@@ -60,6 +71,8 @@ test('same-origin beta upgrade and rollback retain compatible library records an
   const original=await backup(page);
   expect(original.games).toEqual(fixture.games);
   expect(original.repertoire).toEqual(fixture.repertoire);
+  expect(original.reports).toEqual(fixture.reports);
+  expect(original.workspaces).toEqual(fixture.workspaces);
   page=await switchBuild(page,context,request,'candidate');
   expect(comparable(await backup(page))).toEqual(comparable(original));
   await restore(page,fixture,0);
