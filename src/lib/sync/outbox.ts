@@ -1,4 +1,4 @@
-import {keyOf,sameValue,type Mutation,type Snapshot} from './protocol';
+import {keyOf,sameValue,type Kind,type Mutation,type Snapshot} from './protocol';
 export type ApplyResult={status:'applied';snapshot:Snapshot}|{status:'conflict';snapshot:Snapshot|null};
 export type Transport={scope:string;apply(mutation:Mutation):Promise<ApplyResult>};
 export type Pending={scope:string;key:string;mutation:Mutation;queuedAt:number;conflict?:{remote:Snapshot|null}};
@@ -53,10 +53,10 @@ export async function rebaseLocal(scope:string,m:Mutation,remote:Snapshot,newOpe
  return tx<Mutation|undefined>('readwrite',(s,set)=>{const q=s.get([scope,key]);q.onsuccess=()=>{const row=q.result as Pending|undefined;const saved=row?.conflict?.remote;if(row?.mutation.operationId!==m.operationId||!saved||saved.revision!==remote.revision||!sameValue(saved.value,remote.value)){set(undefined);return;}s.put({scope,key,mutation:next,queuedAt:Date.now()});set(next);};});
 }
 export type DrainResult={applied:number;conflicts:{pending:Pending;remote:Snapshot|null}[];error:string|null};
-export async function drain(outbox:Outbox,transport:Transport,limit=20):Promise<DrainResult>{
+export async function drain(outbox:Outbox,transport:Transport,limit=20,kind?:Kind):Promise<DrainResult>{
  if(!Number.isInteger(limit)||limit<1||limit>100)throw Error('Invalid batch size');
  const result:DrainResult={applied:0,conflicts:[],error:null};
- for(const pending of (await outbox.list(transport.scope)).filter(row=>!row.conflict).slice(0,limit)){
+ for(const pending of (await outbox.list(transport.scope)).filter(row=>!row.conflict&&(kind===undefined||row.mutation.kind===kind)).slice(0,limit)){
   if(pending.scope!==transport.scope)throw Error('Outbox scope mismatch');
   try{
    const m=pending.mutation;validate(pending.scope,m);
