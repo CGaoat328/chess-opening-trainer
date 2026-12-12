@@ -17,6 +17,7 @@
 		</p>
 
 		<div class="actions">
+			<a class="start" href="{base}/repertoire">My repertoire</a>
 			<a class="start" href="{base}/openings">Opening explorer</a>
 			<a class="start" href="{base}/train">Train openings</a>
 			<a class="start" href="{base}/play">Local play</a>
