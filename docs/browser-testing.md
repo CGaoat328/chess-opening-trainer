@@ -21,3 +21,7 @@ The tests use a local proxy on 4174 and preview on 4173. Run the isolated sync w
 - Test actual Chess.com/Lichess API imports, public explorer authorization/rate limits, very large libraries, interrupted imports, backup encryption/restore, engine quality, and touch navigation.
 - Review npm audit output and upstream dependency support before production release.
 - Preserve the GitHub Actions Pages source and project base path. Verify the deployed build identity after an authorized release.
+
+## Shared room LAN acceptance
+
+The browser workflow additionally builds the root-path app and starts the loopback LAN companion on port 4180. The separate LAN suite uses independent browser contexts for host/controllers/spectators, not same-profile BroadcastChannel. It exercises chess turn enforcement and host reload, private group guesses and study save, host Stockfish response, and checkers draw/duplicate save. Both Chromium and iPhone-sized WebKit run the same scenarios. Locally: unset BASE_PATH, run `npm run build`, then `npm --prefix browser-tests test -- --config lan.config.js` after browser dependencies are installed. This does not certify physical Wi-Fi, TV, iOS microphone or Bluetooth behavior.

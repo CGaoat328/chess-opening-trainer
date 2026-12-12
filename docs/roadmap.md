@@ -145,3 +145,7 @@ Host adds up to eight individually invited challenge guests, starts a round from
 ### Phase 104M — shared English checkers (initial candidate)
 
 Room activity now includes two-player English checkers, using existing mandatory capture, complete jump paths, crowning, turn and result logic. Independent black/white controllers submit complete legal paths; spectators and host display cannot play. Phone supports tap path or typed full PDN move, draw offers/responses and legal draw claims. Completed games save once to local PDN library. No remote bot checkers, clocks, flipped checkers presentation or native gamepad checkers path input yet. Includes correction of FEN seed syntax that blocked the preceding room builds. CI required.
+
+### Phase 105 — initial shared-room release acceptance
+
+Extended browser workflow with an independent-profile LAN suite against the real companion on loopback, using a separate root-path build after the existing Pages tests. Four scenarios cover chess controllers and host reload, private challenge projection/reveal and workspace save, bot response without shared engine evaluation, and checkers draw/duplicate PDN save. Existing test assertions remain. Release remains gated on all CI, real devices, pairing/security review and explicit merge authorization; hosted relay and QR pairing are not complete.

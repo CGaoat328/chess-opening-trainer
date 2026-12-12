@@ -29,6 +29,12 @@ jobs:
       - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
         working-directory: .
       - run: npm --prefix browser-tests test
+      - name: Build root-path LAN companion client
+        run: npm run build
+        env:
+          BASE_PATH: ''
+      - name: Independent-profile LAN browser acceptance
+        run: npm --prefix browser-tests test -- --config lan.config.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -36,4 +42,6 @@ jobs:
           path: |
             browser-tests/playwright-report
             browser-tests/test-results
+            browser-tests/lan-report
+            browser-tests/lan-results
           retention-days: 14
