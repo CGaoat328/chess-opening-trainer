@@ -1,0 +1,18 @@
+import {readGames,saveGames} from '$lib/personal-history/storage';
+import {listLines,saveLine} from '$lib/repertoire/storage';
+import {reports,saveReport} from '$lib/bulk-analysis/storage';
+import {readProgress,saveProgress} from '$lib/personal-puzzles/storage';
+import {missing,matchingReports,type Backup} from './model';
+export async function exportBackup():Promise<Backup>{const [games,engine,progress]=await Promise.all([readGames(),reports(),readProgress()]);return {format:'personal-chess-backup',version:1,createdAt:new Date().toISOString(),games,repertoire:listLines(),reports:engine,progress,accounts:localStorage.getItem('personal-explorer-accounts')||''};}
+export async function restoreBackup(b:Backup,onProgress:(message:string)=>void){
+ const current=await exportBackup();
+ const games=missing(b.games,current.games),repertoire=missing(b.repertoire,current.repertoire),progress=missing(b.progress,current.progress);
+ const engine=await matchingReports(missing(b.reports,current.reports),[...current.games,...games]);
+ const result={games:0,repertoire:0,reports:0,progress:0,accounts:false};
+ onProgress('Restoring games…');result.games=await saveGames(games);
+ onProgress('Restoring repertoire…');for(const line of repertoire){if(listLines().some(l=>l.id===line.id))continue;saveLine(line);result.repertoire++;}
+ onProgress('Restoring engine reports…');for(const r of engine){await saveReport(r);result.reports++;}
+ onProgress('Restoring training progress…');for(const p of progress){await saveProgress(p);result.progress++;}
+ if(!localStorage.getItem('personal-explorer-accounts')&&b.accounts){localStorage.setItem('personal-explorer-accounts',b.accounts);result.accounts=true;}
+ return result;
+}
