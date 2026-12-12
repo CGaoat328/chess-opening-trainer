@@ -1,0 +1,11 @@
+import {describe,it,expect} from 'vitest';
+import {decode,missing,matchingReports,type Backup} from './model';
+import {initial,legal} from '$lib/local-play/checkers';
+const empty:Backup={format:'personal-chess-backup',version:1,createdAt:'2026-01-01',games:[],repertoire:[],reports:[],progress:[],accounts:''};
+describe('backup validation',()=>{
+ it('round trips versioned backups',()=>{expect(decode(JSON.stringify(empty))).toEqual(empty);});
+ it('rejects unknown format and incomplete data',()=>{expect(()=>decode(JSON.stringify({...empty,version:2}))).toThrow();expect(()=>decode('{}')).toThrow();});
+ it('keeps local IDs when merging',()=>{expect(missing([{id:'a',value:2},{id:'b',value:3}],[{id:'a',value:1}])).toEqual([{id:'b',value:3}]);});
+ it('validates checkers history and duplicate IDs',()=>{const g={id:'local:x',source:'local',variant:'checkers',pgn:'',pdn:'',white:'White',black:'Black',result:'*',date:'2026-01-01',opening:'',eco:'',url:'',importedAt:0,paths:[legal(initial())[0].path]};expect(decode(JSON.stringify({...empty,games:[g]})).games).toHaveLength(1);expect(()=>decode(JSON.stringify({...empty,games:[g,g]}))).toThrow();expect(()=>decode(JSON.stringify({...empty,games:[{...g,paths:[[0,1]]}]}))).toThrow();});
+ it('ignores orphan reports',async()=>{expect(await matchingReports([{gameId:'missing'} as Backup['reports'][number]],[])).toEqual([]);});
+});

@@ -26,6 +26,8 @@
 			<a class="start" href="{base}/play">Local play</a>
 			<a class="start" href="{base}/my-games">My games</a>
 			<a class="start" href="{base}/analysis">Analysis board</a>
+			<a class="start" href="{base}/checkers-review">Checkers review</a>
+			<a class="start" href="{base}/backup">Backup and restore</a>
 			<a class="start" href="{base}/review">Game review</a>
 		</div>
 
