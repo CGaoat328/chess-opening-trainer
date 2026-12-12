@@ -160,3 +160,31 @@ Record candidate commit, OS/browser, phone/controller models, network type, and 
 | OFFLINE-01 | Safari and installed PWA, airplane mode and relaunch | Cached routes and engine available; saved synthetic records retained |
 
 If a check fails, capture the exact action, expected/actual behavior, time and redacted error output. Keep release gates open until evidence is reviewed. See [offline acceptance](offline-pwa.md) and [release stabilization](release-stabilization.md).
+
+
+## Optional persistent two-player LAN rooms (Phase 107 candidate)
+
+The default companion still keeps rooms in memory. To opt into same-room restart recovery for two-player chess and English checkers, use a dedicated private directory on a local disk, outside the static build directory and outside the repository. The directory must already exist. On Windows use a directory restricted to your own user account (review its ACL); on Unix use mode 0700. Do not put it in a shared or synced directory.
+
+PowerShell example, after building the root-path application:
+
+```powershell
+$roomState = Join-Path $env:LOCALAPPDATA 'OpenChessTrainer\RoomState'
+New-Item -ItemType Directory -Force -Path $roomState | Out-Null
+npm.cmd run room:lan -- --host 0.0.0.0 --port 4180 --state-dir "$roomState"
+```
+
+Use the same private directory, host address and port when restarting. Existing controller and host links remain usable for retained rooms. A restored unfinished room pauses until its host reconnects. Game history, revision, seat revocations, draw offers and recent command receipts are retained. The existing two-hour host inactivity expiry and maximum eight-room limit remain in force. Study and bot rooms are not durable in this version. The HTTPS pilot deliberately rejects this option.
+
+Each accepted game command is written to a checksummed versioned state file before success is returned. Writes use a flushed temporary file followed by replacement; Unix also flushes the directory. Windows directory flushing is not implemented, so abrupt power-loss durability is not guaranteed. Only one server may use a state directory. If a write fails, the room API fails closed; stop the server and investigate instead of deleting or resetting state. A corrupt or unsupported file blocks startup, rather than silently starting an empty authority. No migration from arbitrary files is supported.
+
+The private state file contains **bearer invitation credentials**, unlike exported game checkpoints. Keep it out of Git, ordinary backups shared with others, screenshots and served directories. File permissions and single-writer locking are checked; Windows directory ACLs require operator verification. This storage is not encrypted by the app, not a public hosting service and not protected against a malicious local account. Keep disk encryption and filesystem access controls enabled.
+
+Stop normally with Ctrl+C to release the state lock. After an abrupt termination, the lock file may remain. Verify that the prior server process is completely stopped before manually removing only the stale `rooms.lock` in the private directory. Do not remove the state file or bypass a live lock. A corrupted or failed state file should be preserved for diagnosis; the separate manual game checkpoint remains the recovery fallback.
+
+### Additional acceptance cases
+
+- Restart the companion with synthetic chess and checkers games, reconnect the original host and seat URLs, confirm history and correct turn, and reject revoked invitations.
+- Retry a previously committed command with its original ID after restart; the revision must not advance again.
+- Attempt a second server using the same directory, an overlapping static directory, a corrupt file and a failed write; confirm safe refusal with no silently discarded state.
+- Check actual Windows permissions, normal shutdown, abrupt stop/stale-lock recovery, and physical phone reconnection. No Windows power-loss, physical-device or production acceptance is implied by the automated Linux tests.
