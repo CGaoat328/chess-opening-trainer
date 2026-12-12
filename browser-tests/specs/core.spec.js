@@ -285,3 +285,30 @@ test('library filters and grouping preserve original games and export only match
  const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Export filtered PGNs'}).click();const fs=await import('node:fs/promises');const pgn=await fs.readFile(await (await pending).path(),'utf8');expect(pgn).toContain('2026.01.02');expect(pgn).not.toContain('2025.12.31');
  await page.getByRole('button',{name:'Clear library filters'}).click();await expect(page.getByText('2 matching games',{exact:true})).toBeVisible();await expect(page.getByText('2 games saved',{exact:true})).toBeVisible();
 });
+
+test('PDN files validate before saving, replay and round trip without duplicates',async({page})=>{
+ await go(page,'my-games');
+ const pdn='[GameType "21"]\n[Black "River"]\n[White "Hill"]\n[Result "*"]\n\n1. 9-13 21-17 2. 5-9 17-14 3. 9x18 *';
+ const upload=text=>page.locator('input[type=file]').setInputFiles({name:'games.PDN',mimeType:'text/plain',buffer:Buffer.from(text)});
+ await upload(pdn+'\n\n'+pdn.replace('9x18','9-18'));
+ await expect(page.getByText(/PDN game 2/)).toBeVisible();
+ await expect(page.getByText('0 games saved')).toBeVisible();
+ await upload(pdn);
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.reload();
+ await page.getByText('More library filters').click();
+ await page.getByLabel('Library source').selectOption('pdn');
+ await page.locator('.game').filter({hasText:'Hill'}).click();
+ await page.getByRole('button',{name:'3. 9x18'}).click();
+ await expect(page.locator('.nav span')).toHaveText('5 / 5');
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export filtered PDNs'}).click();
+ const file=await pending;
+ const fs=await import('node:fs/promises');
+ const exported=await fs.readFile(await file.path(),'utf8');
+ expect(exported).toBe(pdn);
+ await upload(exported);
+ await expect(page.getByText(/Finished: 0 new games, 1 duplicates skipped/)).toBeVisible();
+ await page.getByRole('link',{name:'Analyze checkers game'}).click();
+ await expect(page.getByRole('heading',{name:'Checkers review'})).toBeVisible();
+});
