@@ -465,3 +465,18 @@ test('paused repertoire drill resumes the same attempt and records assistance on
  await page.getByRole('button',{name:/^Resume Scotch/}).click();
  await expect(page.getByText('0 clean / 1 completed drills · 0 consecutive clean')).toBeVisible();
 });
+
+
+test('branch practice accepts an alternative saved move without writing exact recall',async({page})=>{
+ await go(page,'repertoire');
+ await page.getByLabel('Name',{exact:true}).fill('Branch Scotch');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await saveLine(page);
+ await page.getByLabel('Name',{exact:true}).fill('Branch Italian');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Bc4 *');await saveLine(page);
+ await page.getByRole('button',{name:'Practise all prepared branches from here'}).click();
+ await expect(page.getByRole('heading',{name:'Branch repertoire practice'})).toBeVisible();
+ await move(page,'e2','e4');await move(page,'g1','f3');
+ await expect(page.getByText('Prepared branch complete.',{exact:true}).first()).toBeVisible();
+ await page.getByRole('button',{name:'Return to exact-line practice'}).click();
+ await expect(page.getByText('0 clean / 0 completed drills · 0 consecutive clean')).toBeVisible();
+});

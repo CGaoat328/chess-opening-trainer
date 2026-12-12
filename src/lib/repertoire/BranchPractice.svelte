@@ -1,0 +1,60 @@
+<script lang="ts">
+ import {onMount,onDestroy} from 'svelte';
+ import {Chess,DEFAULT_POSITION} from 'chess.js';
+ import {base} from '$lib/base';
+ import Board from '$lib/board/Board.svelte';
+ import Explore from '$lib/board/Explore.svelte';
+ import {legalDestinations} from '$lib/board/interaction';
+ import type {Key} from 'chessground/types';
+ import type {DrawShape} from 'chessground/draw';
+ import {readGames} from '$lib/personal-history/storage';
+ import {parseAccounts,readAccounts} from '$lib/personal-history/accounts';
+ import {owner,selectPersonalGames} from '$lib/personal-explorer/index';
+ import {openHistoryCache,openingBatch} from '$lib/personal-explorer/cache';
+ import {branchBook,followBranch,ownTurn,advanceBranch,branchAttempt,branchBack,branchNotation,frequencySlots,addFrequencies,type BranchBook,type Frequencies} from './branch-practice';
+ import type {Line,Color} from './model';
+ let {lines,side,root=DEFAULT_POSITION,prefix=[]}:{lines:Line[];side:Color;root?:string;prefix?:string[]}=$props();
+ let book=$state.raw<BranchBook|null>(null),frequencies=$state.raw<Frequencies>(new Map()),path=$state<string[]>([]),floor=$state(0),mode=$state<'common'|'varied'>('common'),wrong=$state(0),hints=$state(0),backtracks=$state(0),hint=$state(false),revision=$state(0),loading=$state(false),notice=$state(''),error=$state(''),promotion=$state<{from:Key;to:Key}|null>(null);
+ let generation=0;
+ let current=$derived(book?followBranch(book,path):null),fen=$derived(current?.fen||root),position=$derived(new Chess(fen)),turn=$derived(position.turn()==='w'?'white' as const:'black' as const),done=$derived(!!current&&!current.children.size),dests=$derived(legalDestinations(position));
+ let shapes=$derived<DrawShape[]>(hint&&current?[...current.children.values()].map(e=>({orig:e.uci.slice(0,2) as Key,dest:e.uci.slice(2,4) as Key,brush:'green'})):[]);
+ function reset(){if(!book)return;try{path=advanceBranch(book,prefix,frequencies,mode);floor=path.length;wrong=0;hints=0;backtracks=0;hint=false;promotion=null;revision++;notice='Play any prepared continuation.';}catch(e){error=String(e);}}
+ onMount(()=>{try{book=branchBook(lines,side,root);frequencies=frequencySlots(book);reset();}catch(e){error=String(e);}});
+ onDestroy(()=>{generation++;});
+ async function loadFrequency(){
+  if(!book||loading)return;const b=book,token=++generation;loading=true;error='';let db:IDBDatabase|null=null;
+  try{const accounts=parseAccounts(readAccounts());if(!accounts.length)throw Error('Save account identities before using personal reply frequency.');
+   if(root!==DEFAULT_POSITION)throw Error('Personal opening frequency requires a standard starting position.');
+   const games=selectPersonalGames(await readGames(),accounts).eligible.filter(g=>owner(g,accounts)===side);
+   if(token!==generation)return;
+   const counts=frequencySlots(b);let indexed=0;db=await openHistoryCache();
+   for(let i=0;i<games.length;i+=25){if(token!==generation)return;const batch=await openingBatch(db,games.slice(i,i+25));if(token!==generation)return;for(const m of batch.moves.values())if(m?.length){addFrequencies(b,counts,m);indexed++;}notice='Checking personal replies: '+Math.min(i+25,games.length)+' / '+games.length;await new Promise<void>(resolve=>setTimeout(resolve,0));}
+   if(token!==generation)return;frequencies=counts;notice='Loaded reply frequency from '+indexed+' indexed games (first 40 plies). Used for subsequent opponent moves; unobserved replies use stable order.';
+  }catch(e){if(token===generation)error=String(e);}finally{db?.close();if(token===generation)loading=false;}
+ }
+ function cancel(){generation++;loading=false;notice='Frequency scan cancelled; previous counts retained.';}
+ function submit(uci:string){if(!book||!current||done||loading)return;promotion=null;hint=false;const next=branchAttempt(book,path,uci,frequencies,mode);if(next){path=next;notice=followBranch(book,path)?.children.size?'Prepared move accepted.':'Prepared branch complete.';}else{wrong++;notice='Not a prepared continuation for this move sequence. Retry or request a hint.';}revision++;}
+ function move(from:Key,to:Key){if(position.moves({verbose:true}).some(m=>m.from===from&&m.to===to&&m.promotion)){promotion={from,to};revision++;return;}submit(from+to);}
+ function back(){if(!book)return;const next=branchBack(book,path,floor);if(next.length===path.length)return;path=next;backtracks++;hint=false;promotion=null;revision++;notice='Retry this decision.';}
+</script>
+<section class="branch" aria-labelledby="branch-title">
+ <h2 id="branch-title">Branch repertoire practice</h2>
+ <p>Play as {side}. Accepts any saved continuation sharing the played move sequence. This unscored mode does not award exact-line recall or complete a daily-plan task.</p>
+ {#if error}<p role="alert">{error}</p>{/if}
+ {#if book&&current&&book.lineCount}
+  <div class="controls"><label>Opponent replies <select bind:value={mode} disabled={loading}><option value="common">Most frequent prepared reply</option><option value="varied">Vary prepared replies</option></select></label><button onclick={loadFrequency} disabled={loading||root!==DEFAULT_POSITION}>Load personal reply frequency</button>{#if loading}<button onclick={cancel}>Cancel scan</button>{/if}<button onclick={reset} disabled={loading}>Restart branch</button></div>
+  <p class="muted">{book.lineCount} saved lines share this root. Common mode uses observed counts when loaded, stable order otherwise. Varied mode samples prepared choices uniformly.</p>
+  <div class="board">{#key revision}<Board {fen} orientation={side} turnColor={turn} {dests} movableColor={!done&&!loading&&!promotion&&ownTurn(current,side)?side:undefined} {shapes} check={position.isCheck()} allowDrawing onUserMove={move}/>{/key}</div>
+  <Explore {root} moves={path} {fen} {side}/>
+  <p>Position reached: {branchNotation(book,path)||'Starting position'}</p>
+  <div class="controls"><button onclick={back} disabled={loading||path.length<=floor}>Back in branch</button><button onclick={()=>{if(!hint){hints++;hint=true;}}} disabled={done||loading}>Hint prepared moves</button></div>
+  {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}
+  {#if hint}<p>Prepared options: {[...current.children.values()].map(e=>e.san).join(' / ')}</p>{/if}
+  {#if done}<p><strong>Prepared branch complete.</strong> {current.ends.join(' / ')||'End of preparation'}</p>{/if}
+  <p>Incorrect moves: {wrong} · Hints: {hints} · Backtracks: {backtracks}</p>
+  <p aria-live="polite">{notice}</p>
+ {:else}<p>No valid saved branch starts at this position. <a href={base+'/analysis'}>Prepare a line first.</a></p>{/if}
+</section>
+<style>
+ .branch{min-width:0}.board{width:100%;max-width:560px;margin:12px auto}.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.controls label{display:grid;gap:4px}.muted{font-size:13px;color:var(--text-dim)}button,select{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;max-width:100%}button:disabled{opacity:.5}p{overflow-wrap:anywhere}
+</style>

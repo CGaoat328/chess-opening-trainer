@@ -76,6 +76,7 @@
   <p class="muted">{r.graded<2?'Limited graded sample. ':''}{r.lines.some(l=>l.needsPractice)?'Recall difficulty on a related line.':''}</p>
   {#if r.example}<a href={base+'/analysis?game='+encodeURIComponent(r.example.gameId)+'&ply='+r.example.ply}>Study graded example</a>{:else if r.examples.length}<a href={gameLink(r.examples[0],r.fen)}>Study observed example</a>{/if}
   {#if r.puzzleId} · <a href={base+'/personal-puzzles?puzzle='+encodeURIComponent(r.puzzleId)}>Practise this mistake</a>{/if}
+  · <a href={base+'/repertoire?branch='+encodeURIComponent(r.path.join(' '))+'&side='+scanColor}>Practise prepared branches here</a>
   {#each r.lines as l (l.id)}<div><a href={base+'/repertoire?line='+encodeURIComponent(l.id)}>Review {l.name}</a></div>{/each}
  </div>{:else}<p>No repeated repertoire decisions meet the threshold. Add games, saved lines or verified analysis.</p>{/each}</div>
  {#if priorities.length>50}<p>Showing 50 ranked decisions.</p>{/if}
