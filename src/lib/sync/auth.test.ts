@@ -8,3 +8,15 @@ describe('local device and auth foundation',()=>{
  it('rejects mismatched identity and expires sessions',async()=>{let now=0;const result=()=>new Response(JSON.stringify({access_token:'token',expires_in:1,user:{id:'u'}}));const f=vi.fn<typeof fetch>().mockResolvedValueOnce(result()).mockResolvedValueOnce(new Response('{"id":"other"}')).mockResolvedValueOnce(result()).mockResolvedValueOnce(new Response('{"id":"u"}'));const a=new AuthSession(config,f,()=>now);await expect(a.verify('test@example.com','123456')).rejects.toThrow();expect(a.info()).toBeNull();await a.verify('test@example.com','123456');now=1001;expect(a.credentials()).toBeNull();});
  it('clears local credentials even when logout fails',async()=>{const f=vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('{"access_token":"token","expires_in":60,"user":{"id":"u"}}')).mockResolvedValueOnce(new Response('{"id":"u"}')).mockRejectedValueOnce(Error('offline'));const a=new AuthSession(config,f);await a.verify('test@example.com','123456');await expect(a.signOut()).rejects.toThrow();expect(a.credentials()).toBeNull();expect(f.mock.calls[2][0]).toContain('scope=local');});
 });
+
+it('calls the default browser fetch with the global receiver',async()=>{
+ const request=vi.fn(async function(this:unknown){
+  if(this!==globalThis)throw new TypeError('Illegal invocation');
+  return new Response('{}');
+ });
+ vi.stubGlobal('fetch',request);
+ try{
+  await new AuthSession(config).requestCode('test@example.com');
+  expect(request).toHaveBeenCalledOnce();
+ }finally{vi.unstubAllGlobals();}
+});
