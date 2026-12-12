@@ -11,7 +11,7 @@ export interface EvalResult extends EvalScore {
 	 * White-normalized like the top-level one. Shorter than `multiPv` when the
 	 * position has fewer legal moves.
 	 */
-	lines: { score: EvalScore; pv: string[] }[];
+	lines: { score: EvalScore; pv: string[]; depth?: number }[];
 }
 
 const ENGINE_JS = 'stockfish-18-lite-single.js';
@@ -112,10 +112,10 @@ export class Engine {
 			this.send(`position fen ${fen}`);
 			// Deepest line seen per multipv rank; the engine re-emits all ranks each
 			// iteration, so the last one for a rank is its final line.
-			const byRank = new Map<number, { score: EvalScore; pv: string[] }>();
+			const byRank = new Map<number, { score: EvalScore; pv: string[]; depth: number }>();
 			const infoListener = (line: string) => {
 				const info = parseInfoLine(line);
-				if (info) byRank.set(info.multipv, { score: info.score, pv: info.pv });
+				if (info) byRank.set(info.multipv, { score: info.score, pv: info.pv, depth: info.depth });
 			};
 			this.listeners.add(infoListener);
 			try {
@@ -124,7 +124,7 @@ export class Engine {
 				const { uci } = await best;
 				const lines = [...byRank.entries()]
 					.sort((a, b) => a[0] - b[0])
-					.map(([, l]) => ({ score: normalizeToWhite(l.score, sideToMove), pv: l.pv }));
+					.map(([, l]) => ({ score: normalizeToWhite(l.score, sideToMove), pv: l.pv, depth: l.depth }));
 				const top = lines[0];
 				opts.signal?.throwIfAborted();
 				return { ...(top?.score ?? {}), bestUci: uci, pv: top?.pv ?? [], lines };
