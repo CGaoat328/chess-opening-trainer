@@ -1,5 +1,5 @@
 import {randomId} from './id';
-import {Chess,DEFAULT_POSITION} from 'chess.js';
+import {Chess} from 'chess.js';
 import {createTree,addMove,selectNode,pathTo,type Tree} from '../analysis/tree';
 import {navigationTarget} from '../analysis/navigation';
 export type RoomMode='play'|'study'|'bot';
@@ -70,7 +70,7 @@ export class Room {
   const humanColor=settings.humanColor??'white',difficulty=settings.difficulty??'medium';
   if(!['white','black'].includes(humanColor)||!['easy','medium','hard'].includes(difficulty))throw Error('Invalid bot settings.');
   const seed=settings.seed?.trim(),c=new Chess();
-  if(seed){if(/^[prnbqkPRNBQK1-8]+(?:\\/[prnbqkPRNBQK1-8]+){7}\\s/.test(seed))c.load(seed);else c.loadPgn(seed);}
+  if(seed){if(seed.split(/\s+/)[0].split('/').length===8)c.load(seed);else c.loadPgn(seed);}
   const history=c.history({verbose:true});if(history.length>512)throw Error('Opening seed exceeds move limit.');let tree=createTree(history[0]?.before||c.fen());for(const m of history)tree=addMove(tree,m.from+m.to+(m.promotion||''));
   if(mode==='bot'&&c.isGameOver())throw Error('Choose a playable bot starting position.');
   this.id=randomId();this.hostToken=randomId();this.createdAt=now;this.lastHost=now;
