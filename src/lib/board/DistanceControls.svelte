@@ -8,9 +8,9 @@
  let {fen,enabled,message,onMove,actions=[],contextKey=fen}:{fen:string;enabled:boolean;message:string;onMove:(uci:string)=>void|Promise<void>;actions?:ControlAction[];contextKey?:string}=$props();
  let dispatching=$state(false);
  let padAvailable=$state(false),padActive=$state(false),padLabel=$state(''),padIndex=-1,padDeviceId='',padFrame=0,padState=emptyPad(),actionMode=$state(false),actionIndex=$state(0);
- let selectedAction=$derived(available[actionIndex%Math.max(1,available.length)]);
  let context=$derived<ControlContext>({key:contextKey,fen,canMove:enabled,actions});
  let available=$derived(actions.filter(a=>a.enabled));
+ let selectedAction=$derived(available[actionIndex%Math.max(1,available.length)]);
  let canInput=$derived(enabled||available.length>0);
  let command=$state(''),status=$state(''),speak=$state(false),speechAvailable=$state(false),micAvailable=$state(false),listening=$state(false),consent=$state(false),remoteIndex=$state(0),recognition:Recognition|undefined,ctor:RecognitionCtor|undefined,spoken='';
  let legal=$derived(enabled?new Chess(fen).moves({verbose:true}):[]);
@@ -35,7 +35,7 @@
   if(a==='hint'){runAction('hint');return;}
   if(a==='previous'){runAction('previous');return;}
   if(a==='next'){runAction('next');return;}
-  if(a==='confirm'){if(actionMode&&selectedAction)runAction(selectedAction.id);else if(candidate&&enabled)void execute({kind:'move',uci:candidate.from+candidate.to+(candidate.promotion||''),san:candidate.san});else if(selectedAction)runAction(selectedAction.id);return;}
+  if(a==='confirm'){if(actionMode){if(selectedAction)runAction(selectedAction.id);}else if(candidate&&enabled)void execute({kind:'move',uci:candidate.from+candidate.to+(candidate.promotion||''),san:candidate.san});return;}
   const direction=a==='left'||a==='up'?-1:1;
   if(actionMode&&available.length)actionIndex=(actionIndex+direction+available.length)%available.length;else if(legal.length)remoteIndex=(remoteIndex+direction+legal.length)%legal.length;
  }
