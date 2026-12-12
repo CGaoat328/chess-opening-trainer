@@ -4,6 +4,7 @@
  import {Chess} from 'chess.js';
  import type {Key} from 'chessground/types';
  import type {DrawShape} from 'chessground/draw';
+ import {legalDestinations} from '$lib/board/interaction';
  import Board from '$lib/board/Board.svelte';
  import {listLines,saveLine,deleteLine} from '$lib/repertoire/storage';
  import {fingerprint,mastery,readEvents,appendEvent,type DrillEvent} from '$lib/repertoire/mastery';
@@ -16,7 +17,7 @@
  let visible=$derived(lines.filter(l=>(!dueOnly||(stats.get(l.id)?.due??0)<=clock)&&(filter==='all'||l.color===filter)&&[l.name,l.notes,l.pgn].join(' ').toLowerCase().includes(query.toLowerCase())));
  let fen=$derived(parsed?(ply===0?parsed.start:parsed.steps[ply-1].after):new Chess().fen());
  let position=$derived(new Chess(fen)),step=$derived(parsed?.steps[ply]),turn=$derived<Color>(position.turn()==='w'?'white':'black');
- let dests=$derived.by(()=>{const map=new Map<Key,Key[]>();for(const m of position.moves({verbose:true})){const k=m.from as Key,a=map.get(k)||[];if(!a.includes(m.to as Key))a.push(m.to as Key);map.set(k,a);}return map;});
+ let dests=$derived(legalDestinations(position));
  let shapes=$derived<DrawShape[]>(hint&&step?[{orig:step.uci.slice(0,2) as Key,dest:step.uci.slice(2,4) as Key,brush:'green'}]:[]);
  function refresh(){try{lines=listLines().sort((a,b)=>b.updatedAt-a.updatedAt);}catch(e){message=String(e);}}
  onMount(()=>{refresh();const requested=new URLSearchParams(location.search).get('line');const match=lines.find(l=>l.id===requested);if(match)choose(match);clock=Date.now();try{events=readEvents(localStorage);}catch(e){masteryError=String(e);}const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
