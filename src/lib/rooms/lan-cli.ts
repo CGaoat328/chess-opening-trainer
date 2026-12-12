@@ -7,6 +7,7 @@ export const ROOM_CLI_HELP = [
 	'  --host 127.0.0.1 | 0.0.0.0  (default: loopback only)',
 	'  --port PORT                   (default: 4180)',
 	'  --dir DIRECTORY               (default: build; root-path build required)',
+	'  --state-dir DIRECTORY         (optional private LAN game persistence)',
 	'  --tls-cert FILE --tls-key FILE --public-host HOSTNAME',
 	'                                (all required together for HTTPS)',
 	'  --help                        (print this message and exit)',
@@ -16,12 +17,13 @@ export const ROOM_CLI_HELP = [
 	'Never port-forward the HTTP companion.'
 ].join('\n');
 
-const FLAGS = new Set(['--host', '--port', '--dir', '--tls-cert', '--tls-key', '--public-host']);
+const FLAGS = new Set(['--host', '--port', '--dir', '--tls-cert', '--tls-key', '--public-host', '--state-dir']);
 
 export type LanCli = {
 	host: '127.0.0.1' | '0.0.0.0';
 	port: number;
 	directory: string;
+	stateDirectory?: string;
 	tls?: { certPath: string; keyPath: string; publicHost: string; creationKey: string };
 };
 
@@ -53,10 +55,12 @@ export function parseLanCli(args: readonly string[], creationKey = ''): LanCli {
 		throw Error('Choose an integer port between 1 and 65535.');
 	}
 	const directory = values.get('--dir') ?? 'build';
+	const stateDirectory = values.get('--state-dir');
 	const certPath = values.get('--tls-cert');
 	const keyPath = values.get('--tls-key');
 	const publicHost = values.get('--public-host');
 	if (certPath !== undefined || keyPath !== undefined || publicHost !== undefined) {
+		if(stateDirectory!==undefined)throw Error('Durable room storage is available only for trusted HTTP LAN rooms.');
 		if (!certPath || !keyPath || !publicHost || !validHostname(publicHost)) {
 			throw Error('Provide --tls-cert, --tls-key and --public-host (hostname only).');
 		}
@@ -65,7 +69,7 @@ export function parseLanCli(args: readonly string[], creationKey = ''): LanCli {
 		}
 		return {host, port, directory, tls: {certPath, keyPath, publicHost: publicHost.toLowerCase(), creationKey}};
 	}
-	return {host, port, directory};
+	return {host, port, directory,...(stateDirectory!==undefined?{stateDirectory}:{})};
 }
 
 
