@@ -10,7 +10,7 @@ With Node 24 and the project dependencies installed, run the production suites f
 BASE_PATH=/chess-opening-trainer npm run build
 npm install --prefix browser-tests --no-package-lock --ignore-scripts
 npm --prefix browser-tests exec -- playwright install chromium webkit
-npm --prefix browser-tests test -- core.spec.js checkers.spec.js imports.spec.js pwa.spec.js
+npm --prefix browser-tests test -- core.spec.js checkers.spec.js imports.spec.js pwa.spec.js restore.spec.js
 ```
 
 The tests use a local proxy on 4174 and preview on 4173. Run the isolated sync workflow separately with its synthetic build values. WebKit skips desktop drag, desktop drawing and direct offline emulation. Both browser projects test cached moves while the proxy disconnects the origin.

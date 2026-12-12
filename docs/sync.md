@@ -1,4 +1,6 @@
 # Device transfer and future synchronization
+See [backup compatibility and interrupted recovery](restore.md) before transferring records between versions.
+
 Encrypted backup files can be moved using a private cloud folder, AirDrop or other file transfer. They use Web Crypto AES-256-GCM with random salt/nonce and PBKDF2-SHA-256 (600,000 iterations). Passwords are not stored. Forgotten passphrases cannot be recovered.
 This is manual transfer, not automatic cloud sync. The backup merge keeps existing IDs, so edits/deletions to existing records do not propagate. Do not treat it as bidirectional synchronization.
 An isolated [Supabase repertoire pilot](automatic-sync-design.md) exists for development. For wider rollout, verify authenticated per-user storage, private access rules, deletion tombstones, per-record revisions, conflict handling, versioned report fingerprints, and resumable upload/download. Do not put personal records or service credentials in the public GitHub repository.

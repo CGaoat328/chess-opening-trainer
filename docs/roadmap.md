@@ -29,11 +29,18 @@ Historical CI run IDs in the feature notes describe earlier commits. Check the c
 - **89 — Recovery.** [Resumable public history and PGN imports](sync.md) with committed batches. Live API behavior remains unverified.
 - **90 — PWA acceptance.** [Local installation and offline checks](offline-pwa.md) passed in desktop Chromium and mobile emulation. Physical iPhone acceptance remains open.
 
-## Priorities after review
+## Phases 91–94 on draft PR #16
 
-1. **Release gates.** Recheck runtime audit, static output, both browser projects and offline upgrades. Complete physical iPhone Safari and Home Screen testing, including airplane mode, engine loading and backup recovery. See [release history](release-stabilization.md).
-2. **Import resilience.** Exercise interrupted and rate-limited history updates with authorized accounts, then measure browser storage and responsiveness on diverse long games. The [synthetic benchmark](library-benchmark.md) measures processing and sampled heap. Browser tests verify persistence separately.
-3. **Checkers decisions.** Specify repetition and no-progress rules, automatic versus claimed draws, and resume/undo behavior. Collect target PDN dialects and examples before extending beyond standard-start full paths. Decide how to handle variations and custom positions.
-4. **Cloud decisions.** Confirm owner scope, retention, deletion, quotas, cost limits and conflict policy for each additional record type. Verify the SQL isolation suite in an approved disposable project before enabling any live pilot. The mocked browser suite cannot verify database policies.
+The previous review point was `cb4f905`. The new work is for review on `feature/english-checkers-pdn`. No production release is included.
 
-Per-move text notes and exact mouse modifier parity remain possible analysis work. No priority or acceptance criteria were supplied for them.
+- **91 — [Backup resilience](restore.md).** Keep v1, verify optional checksums, validate a full merge and recover interrupted writes before resuming use. Synthetic failures cover quota, interrupted rollback and legacy history upgrades. Native cross-database atomicity and concurrent writers remain limitations.
+- **92 — [English checkers](checkers.md).** Voluntary claims, draw offers, undo and saved-game recovery. Support bounded GameType 21 setups, abbreviated unambiguous captures and variation replay. The computer does not claim draws. Full PDN conformance and a custom setup editor remain open.
+- **93 — [Sync readiness](automatic-sync-design.md).** Cancellable reconnect, stronger response checks, simulated two-device conflicts and local PostgreSQL isolation checks. Quota and retention proposals require approval and implementation. Keep hosted sync disabled.
+- **94 — [Shared board interactions](analysis-workspaces.md).** Unified chess replay, drawings, move navigation, flip in training, per-position notes, tap marking and independent analysis from practice and review. The interaction audit follows the requested tasks. Exact Chess.com parity and physical device checks remain open.
+
+## Recommended next batch
+
+1. **95 — Release and recovery acceptance.** Test Safari and installed iPhone upgrades, offline engine startup, touch gestures, low storage and real process interruption. Exercise concurrent writers on separate tabs and compare restored IDs and content with originals.
+2. **96 — Interoperability and scale.** Obtain representative third-party PDNs and check them against the official specification. Exercise authorized public account imports, throttling and browser memory on diverse long games. Profile cold opening indexing before changing caching.
+3. **97 — Sync release gates.** Rehearse migration and rollback in an approved disposable Supabase project, including actual auth, RLS, owner quotas, expiry, erasure and cost limits. Keep production disabled until approved.
+4. **98 — Analysis workflow.** Test physical touch and external keyboards, then consider exporting annotated PGN variations and carrying full history into exploration for repetition-sensitive analysis.

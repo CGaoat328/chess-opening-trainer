@@ -17,3 +17,10 @@ Offline use does not require a cloud account. Backup decoding validates records 
 ## Compatibility
 
 Keep the static adapter and base path consistent across build and preview. The Kit 3 migration retains a deprecated alias for existing library imports. Replace it in a dedicated refactor. Preserve versioned backup readers and document when older clients cannot read new record sources. See [release history](release-stabilization.md).
+
+## Decisions for phases 91–94
+
+- **Restore boundary.** Keep the existing stores and portable v1 contract. Stage inserts and local settings in a durable [undo journal](restore.md). Delete the journal to commit. A pending flag gates startup and same-tab route changes. Use Web Locks where supported. Rollback compares stored values before undoing writes. Independent tabs can still race, including an identical insert. Keep other tabs closed during restore.
+- **Rules and records.** Derive draw claims from legal checkers history so undo and reload recompute the same rights. Store offers and adjudicated results separately. Validate every PDN branch from its parent, keep original text and reuse the main path for engine review. See [rules and format boundaries](checkers.md).
+- **Cloud boundary.** Keep the [pilot](automatic-sync-design.md) opt-in, per origin and owner. A pending operation survives interruption. Reconnect permission expires with the panel. Rebase conflicts explicitly and preserve delete revisions. No production migration or change to deployment settings.
+- **Interaction model.** Use one Chessground adapter for chess, keeping user marks separate from hints. Tree node IDs own comments and drawings because equal positions can have different plans. Only a position and orientation cross the [practice-to-analysis handoff](analysis-workspaces.md). The original tab retains its mutable session.
