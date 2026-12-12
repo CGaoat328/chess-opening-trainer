@@ -1,8 +1,8 @@
 import {networkInterfaces} from 'node:os';
-import {stat,readFile} from 'node:fs/promises';
+import {stat} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {createLanServer} from '../src/lib/rooms/lan-server';
-import {parseLanCli,ROOM_CLI_HELP} from '../src/lib/rooms/lan-cli';
+import {parseLanCli,ROOM_CLI_HELP,loadRoomTls} from '../src/lib/rooms/lan-cli';
 const args=process.argv.slice(2);
 if(args.length===1&&args[0]==='--help'){console.log(ROOM_CLI_HELP);process.exit(0);}
 const config=parseLanCli(args,process.env.OCT_ROOM_CREATION_KEY);
@@ -10,7 +10,7 @@ const {host,port}=config,directory=resolve(config.directory);
 if(!(await stat(resolve(directory,'index.html')).catch(()=>null))?.isFile())throw Error('Run a root-path npm run build first.');
 const addresses=Object.values(networkInterfaces()).flatMap(rows=>rows||[]).filter(a=>a.family==='IPv4'&&!a.internal).map(a=>a.address);
 const tls=config.tls,publicHost=tls?.publicHost??'';
-const secure=tls?{cert:await readFile(resolve(tls.certPath)),key:await readFile(resolve(tls.keyPath)),creationKey:tls.creationKey}:undefined;
+const secure=tls?await loadRoomTls(directory,tls):undefined;
 const allowedHosts=tls?[publicHost]:['localhost','127.0.0.1',...(host==='0.0.0.0'?addresses:[])];
 const server=createLanServer({directory,allowedHosts,secure});
 server.listen(port,host,()=>{
