@@ -251,3 +251,30 @@ test('historical review import restores a selected position and lets a phone nav
   await expect(page.getByRole('button',{name:'2. e5 (from 1)',exact:true})).toHaveAttribute('aria-current','true');
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+
+test('timed chess starts and pauses on host command, then saves an agreed draw',async({page,browser})=>{
+ const contexts=[];try{
+  await page.goto(url);await page.getByLabel('Room activity').selectOption('play');
+  await page.getByLabel('Timed chess (Fischer increment)').check();
+  await page.getByLabel('Minutes per side').fill('5');await page.getByLabel('Increment seconds').fill('2');
+  await page.getByRole('button',{name:'Create LAN room'}).click();
+  await expect(page.getByText(/Revision 0 · host/)).toBeVisible();
+  const w=await guest(browser,page,'white',contexts),b=await guest(browser,page,'black',contexts);
+  await expect(w.getByText(/Clock paused · \+2s/)).toBeVisible();
+  await w.getByRole('button',{name:'Hide phone board'}).click();
+  await expect(w.getByLabel('Enter or dictate move')).toBeDisabled();
+  await expect(w.getByRole('button',{name:'Start clock',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Start clock',exact:true}).click();
+  await expect(w.getByLabel('Enter or dictate move')).toBeEnabled();await command(w,'e4');
+  await expect(page.getByText(/Running: black/)).toBeVisible();
+  await page.getByRole('button',{name:'Pause clock',exact:true}).click();
+  await expect(b.getByText(/Clock paused · \+2s/)).toBeVisible();
+  await w.getByRole('button',{name:'Offer chess draw'}).click();
+  await expect(b.getByText('Draw offered by white.')).toBeVisible();
+  b.once('dialog',d=>d.accept());await b.getByRole('button',{name:'Accept chess draw'}).click();
+  await expect(page.getByText('Draw by agreement',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Save completed game'}).click();
+  await expect(page.getByText('Completed game saved to My Games.')).toBeVisible();
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
