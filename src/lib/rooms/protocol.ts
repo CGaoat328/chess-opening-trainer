@@ -1,4 +1,5 @@
 import {randomId} from './id';
+import {validateExerciseCursor,type ExerciseCursor} from './queue-recovery';
 import {emptyGroupHistory,recordGroupRound,summarizeGroup,type GroupSummary} from './group-results';
 import {createClock,validateClock,tickClock,startClock,pauseClock,completeClockMove,type ChessClock,type ClockSettings} from './chess-clock';
 import {validateSharedExercise,type SharedExercise} from './shared-exercise';
@@ -24,10 +25,10 @@ export type GuestInvite={id:string;token:string;name:string};
 export type Challenge={id:string;status:'collecting'|'revealed';prompt:string;submitted:number;participants:number;external?:true;hintAvailable?:true;hintFrom?:string;expected?:string;answers?:{name:string;san:string;correct?:boolean}[]};
 export type Proposal={id:string;guest:string;base:number;fen:string;generation:number;moves:string[];san:string[];note:string};
 export type Access={roomId:string;token:string};
-export type RoomAction={kind:'move';uci:string}|{kind:'navigate';direction:'start'|'previous'|'next'|'end'|'previous-variation'|'next-variation'}|{kind:'select';node:number}|{kind:'engine';enabled:boolean}|{kind:'evaluation';lines:EngineLine[]}|{kind:'display';layout:DisplayLayout;marks:boolean;compare?:[number,number]}|{kind:'edit-branch';remove:boolean}|{kind:'play-engine-line';index:number}|{kind:'bot-reset'}|{kind:'flip'}|{kind:'close'}|{kind:'revoke';role:SeatRole}|{kind:'clock-start'}|{kind:'clock-pause'}|{kind:'clock-adjudicate';draw:boolean}|{kind:'chess-resign'}|{kind:'chess-offer'}|{kind:'chess-accept'}|{kind:'chess-decline'}|{kind:'checker-move';path:number[]}|{kind:'checker-offer'}|{kind:'checker-accept'}|{kind:'checker-decline'}|{kind:'checker-claim';claim:'quiet'|'repetition';move?:string}|{kind:'annotate';node:number;marks:Mark[]}|{kind:'note';node:number;text:string}|{kind:'propose';base:number;fen:string;generation:number;moves:string[];note:string}|{kind:'proposal-decision';id:string;accept:boolean}|{kind:'add-guest'}|{kind:'revoke-guest';id:string}|{kind:'challenge-start';prompt:string;expected?:string}|{kind:'challenge-exercise';exercise:SharedExercise}|{kind:'guess';uci:string}|{kind:'challenge-hint'}|{kind:'challenge-reveal'}|{kind:'challenge-end'}|{kind:'group-results-reset'};
+export type RoomAction={kind:'move';uci:string}|{kind:'navigate';direction:'start'|'previous'|'next'|'end'|'previous-variation'|'next-variation'}|{kind:'select';node:number}|{kind:'engine';enabled:boolean}|{kind:'evaluation';lines:EngineLine[]}|{kind:'display';layout:DisplayLayout;marks:boolean;compare?:[number,number]}|{kind:'edit-branch';remove:boolean}|{kind:'play-engine-line';index:number}|{kind:'bot-reset'}|{kind:'flip'}|{kind:'close'}|{kind:'revoke';role:SeatRole}|{kind:'clock-start'}|{kind:'clock-pause'}|{kind:'clock-adjudicate';draw:boolean}|{kind:'chess-resign'}|{kind:'chess-offer'}|{kind:'chess-accept'}|{kind:'chess-decline'}|{kind:'checker-move';path:number[]}|{kind:'checker-offer'}|{kind:'checker-accept'}|{kind:'checker-decline'}|{kind:'checker-claim';claim:'quiet'|'repetition';move?:string}|{kind:'annotate';node:number;marks:Mark[]}|{kind:'note';node:number;text:string}|{kind:'propose';base:number;fen:string;generation:number;moves:string[];note:string}|{kind:'proposal-decision';id:string;accept:boolean}|{kind:'add-guest'}|{kind:'revoke-guest';id:string}|{kind:'challenge-start';prompt:string;expected?:string}|{kind:'challenge-exercise';exercise:SharedExercise;cursor?:ExerciseCursor}|{kind:'guess';uci:string}|{kind:'challenge-hint'}|{kind:'challenge-reveal'}|{kind:'challenge-end'}|{kind:'group-results-reset'};
 export type Command={id:string;revision:number;action:RoomAction};
 export type Snapshot={version:1;roomId:string;mode:RoomMode;revision:number;treeGeneration:number;gameEpoch:number;presentation:Presentation;tree:Tree;orientation:'white'|'black';result:string;clock?:ChessClock;chessDrawOffer?:ChessSeat;chessEnding?:ChessEnding;closed:boolean;hostActive:boolean;humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard';engineEnabled?:boolean;evaluation?:EngineLine[];challenge?:Challenge;comments?:Record<string,string>;annotations?:Record<string,Mark[]>;checkers?:CheckersState};
-export type RoomView={role:Role;snapshot:Snapshot;invites?:Partial<Record<SeatRole,string>>;guests?:GuestInvite[];ownGuess?:string;groupSummary?:GroupSummary;proposals?:Proposal[];duplicate?:boolean};
+export type RoomView={role:Role;snapshot:Snapshot;invites?:Partial<Record<SeatRole,string>>;guests?:GuestInvite[];ownGuess?:string;groupSummary?:GroupSummary;exerciseCursor?:ExerciseCursor;proposals?:Proposal[];duplicate?:boolean};
 const roles=['white','black','editor','spectator','presenter'] as const;
 const directions=['start','previous','next','end','previous-variation','next-variation'] as const;
 const tokenPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -62,7 +63,7 @@ export function parseCommand(x:unknown):Command{
  case 'add-guest':action={kind:'add-guest'};break;
  case 'revoke-guest':if(typeof a.id!=='string'||!tokenPattern.test(a.id))throw Error('Invalid guest identifier.');action={kind:'revoke-guest',id:a.id};break;
  case 'challenge-start':if(typeof a.prompt!=='string'||!a.prompt.trim()||a.prompt.length>200||a.expected!==undefined&&(typeof a.expected!=='string'||! /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(a.expected)))throw Error('Invalid challenge.');action={kind:'challenge-start',prompt:a.prompt.trim(),...(a.expected?{expected:a.expected}:{})};break;
- case 'challenge-exercise':action={kind:'challenge-exercise',exercise:validateSharedExercise(a.exercise)};break;
+ case 'challenge-exercise':action={kind:'challenge-exercise',exercise:validateSharedExercise(a.exercise),...(a.cursor===undefined?{}:{cursor:validateExerciseCursor(a.cursor)})};break;
  case 'guess':if(typeof a.uci!=='string'||! /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(a.uci))throw Error('Invalid guess.');action={kind:'guess',uci:a.uci};break;
  case 'challenge-hint':action={kind:'challenge-hint'};break;
  case 'challenge-reveal':action={kind:'challenge-reveal'};break;
@@ -104,7 +105,7 @@ export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&
  private invitations:Partial<Record<SeatRole,string>>;
  private guests:GuestInvite[]=[];private nextGuest=1;private groupHistory=emptyGroupHistory();
  private proposals:{owner:string;value:Proposal}[]=[];
- private expected:string|undefined;private challengeExercise:SharedExercise|undefined;private guesses=new Map<string,{name:string;uci:string;san:string;afterHint:boolean}>();
+ private expected:string|undefined;private challengeExercise:SharedExercise|undefined;private exerciseCursor:ExerciseCursor|undefined;private guesses=new Map<string,{name:string;uci:string;san:string;afterHint:boolean}>();
  private state:Snapshot;private lastHost:number;private seedTree:Tree;private awaitingHost=false;
  private receipts=new Map<string,{token:string;signature:string}>();
  constructor(mode:RoomMode,now=Date.now(),settings:RoomSettings={}){
@@ -223,7 +224,7 @@ export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&
   const snapshot=structuredClone({...this.state,hostActive:this.active(now)});
   if(snapshot.challenge){snapshot.tree=createTree(this.challengeExercise?.fen??snapshot.tree.nodes[snapshot.tree.current].fen);if(this.challengeExercise)snapshot.orientation=this.challengeExercise.orientation;delete snapshot.evaluation;delete snapshot.comments;delete snapshot.annotations;snapshot.presentation={layout:'board',marks:false};snapshot.engineEnabled=false;}
   const ownGuess=role==='guest'?this.guesses.get(token)?.san:undefined;
-  return {role,snapshot,...(role==='host'?{invites:{...this.invitations},guests:structuredClone(this.guests),...(this.groupHistory.rounds.length?{groupSummary:summarizeGroup(this.groupHistory)}:{})}:{}),...(ownGuess?{ownGuess}:{}),...(!snapshot.challenge&&(role==='host'||role==='guest')?{proposals:structuredClone(this.proposals.filter(p=>role==='host'||p.owner===token).map(p=>p.value))}:{})};
+  return {role,snapshot,...(role==='host'?{invites:{...this.invitations},guests:structuredClone(this.guests),...(this.exerciseCursor?{exerciseCursor:{...this.exerciseCursor}}:{}),...(this.groupHistory.rounds.length?{groupSummary:summarizeGroup(this.groupHistory)}:{})}:{}),...(ownGuess?{ownGuess}:{}),...(!snapshot.challenge&&(role==='host'||role==='guest')?{proposals:structuredClone(this.proposals.filter(p=>role==='host'||p.owner===token).map(p=>p.value))}:{})};
  }
  apply(token:string,input:unknown,now=Date.now()):RoomView{
   const role=this.role(token),command=parseCommand(input),signature=JSON.stringify(command);
@@ -295,11 +296,11 @@ export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&
    case 'challenge-start':{
     if(role!=='host'||s.mode!=='study'||s.challenge||!this.guests.length)throw Error('Only the host can start a challenge with invited guests.');const c=roomPosition(s.tree);if(!c.moves().length)throw Error('No legal guesses in this position.');
     if(a.expected){const m=c.move({from:a.expected.slice(0,2),to:a.expected.slice(2,4),promotion:a.expected[4]});if(m.from+m.to+(m.promotion||'')!==a.expected)throw Error('Expected move must be legal.');}
-    this.challengeExercise=undefined;this.expected=a.expected;this.guesses=new Map();s.challenge={id:randomId(),status:'collecting',prompt:a.prompt,submitted:0,participants:this.guests.length,...(this.expected?{hintAvailable:true as const}:{})};s.engineEnabled=false;delete s.evaluation;break;
+    this.challengeExercise=undefined;this.exerciseCursor=undefined;this.expected=a.expected;this.guesses=new Map();s.challenge={id:randomId(),status:'collecting',prompt:a.prompt,submitted:0,participants:this.guests.length,...(this.expected?{hintAvailable:true as const}:{})};s.engineEnabled=false;delete s.evaluation;break;
    }
    case 'challenge-exercise':{
     if(role!=='host'||s.mode!=='study'||!this.guests.length||(s.challenge&&!(s.challenge.external&&s.challenge.status==='revealed')))throw Error('Only the host can start an exercise after the current challenge is revealed or ended.');
-    this.challengeExercise=a.exercise;this.expected=a.exercise.expected;this.guesses=new Map();
+    this.challengeExercise=a.exercise;this.exerciseCursor=a.cursor;this.expected=a.exercise.expected;this.guesses=new Map();
     s.challenge={id:randomId(),status:'collecting',prompt:a.exercise.prompt,submitted:0,participants:this.guests.length,external:true,hintAvailable:true};
     // The original study, annotations and orientation stay intact.
     s.engineEnabled=false;delete s.evaluation;break;
@@ -318,7 +319,7 @@ export function canPresent(s:Snapshot,role:Role){return !s.closed&&s.hostActive&
     this.groupHistory=recordGroupRound(this.groupHistory,{id:s.challenge.id,scored:!!this.expected,hinted:!!s.challenge.hintFrom,participants:this.guests.map(g=>g.name),answers:[...this.guesses.values()].map(g=>({name:g.name,afterHint:g.afterHint,...(this.expected?{correct:g.uci===this.expected}:{})}))});break;
    }
    case 'group-results-reset':if(role!=='host'||s.mode!=='study'||s.challenge)throw Error('Only the host can reset group results between challenges.');this.groupHistory=emptyGroupHistory();break;
-   case 'challenge-end':if(role!=='host'||!s.challenge)throw Error('Only the host can end a challenge.');delete s.challenge;this.challengeExercise=undefined;this.expected=undefined;this.guesses.clear();break;
+   case 'challenge-end':if(role!=='host'||!s.challenge)throw Error('Only the host can end a challenge.');delete s.challenge;this.challengeExercise=undefined;this.exerciseCursor=undefined;this.expected=undefined;this.guesses.clear();break;
    case 'display':if(s.challenge?.external||!canPresent(s,role))throw Error('Only the presenter controls the shared display.');if((a.layout==='analysis'||a.layout==='compare')&&(s.mode!=='study'||s.challenge))throw Error('Study presentation only.');if(a.layout==='compare'&&(!a.compare||a.compare.some(id=>!s.tree.nodes[id])))throw Error('Choose two existing study positions.');s.presentation={layout:a.layout,marks:a.marks,...(a.compare?{compare:a.compare}:{})};break;
    case 'play-engine-line':{if(!canStudy(s,role)||!s.engineEnabled)throw Error('Study evaluation is unavailable.');const line=s.evaluation?.[a.index];if(!line)throw Error('Engine line changed.');let t=s.tree;for(const uci of line.pv){t=addMove(t,uci);if(t.nodes.length>2048||pathTo(t).length>513)throw Error('Room study limit reached.');}s.tree=t;delete s.evaluation;break;}
    case 'edit-branch':{if(role!=='host'||!canStudy(s,role)||this.proposals.length)throw Error('Host branch editing requires no pending proposals.');const edited=editBranch({tree:s.tree,comments:s.comments||{},annotations:s.annotations||{}},a.remove);s.tree=edited.tree;s.comments=edited.comments;s.annotations=edited.annotations;s.treeGeneration++;s.presentation={layout:'board',marks:s.presentation.marks};delete s.evaluation;break;}
