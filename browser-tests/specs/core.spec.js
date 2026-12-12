@@ -420,3 +420,26 @@ test('saved opening practice counts the committed drill only once',async({page})
  await page.getByRole('button',{name:'Refresh session progress'}).click();
  await expect(page.getByText('1 completed · 0 skipped · 0 remaining',{exact:true})).toBeVisible();
 });
+
+
+test('repertoire priorities separate repeated preparation gaps from ungraded deviations',async({page})=>{
+ await go(page,'repertoire');
+ await page.getByLabel('Name',{exact:true}).fill('Priority main line');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');
+ await saveLine(page);
+ await go(page,'my-games');
+ const pgn=['1. e4 c5 2. c3 *','1. e4 c5 2. Nf3 *','1. e4 e5 2. Bc4 *','1. e4 e5 2. Bc4 Nc6 *'].map((moves,i)=>'[Event "Priority '+i+'"]\n[White "PriorityWhite"]\n[Black "PriorityBlack"]\n[Result "*"]\n\n'+moves).join('\n\n');
+ await page.locator('input[type=file]').setInputFiles({name:'priority.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 4 new games/)).toBeVisible();
+ await go(page,'personal-explorer');
+ await page.getByLabel('Accounts (one per line; optional platform prefix)').fill('pgn:PriorityWhite');
+ await page.getByRole('button',{name:'Scan saved games'}).click();
+ const region=page.getByRole('region',{name:'Repertoire study priorities'});
+ await expect(region.getByText('0 of 4 indexed games have a verified saved report.',{exact:false})).toBeVisible();
+ await expect(region.getByText('c5 · 2 / 4 games (50.0%)',{exact:true})).toBeVisible();
+ await expect(region.getByText('Bc4 · Repeated deviation · 2 / 2 games',{exact:true})).toBeVisible();
+ await expect(region.getByText('No graded evidence for this move',{exact:true})).toBeVisible();
+ await region.getByRole('link',{name:'Prepare a response',exact:true}).click();
+ await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
+ await expect(page.getByText(/Observed opponent reply loaded/)).toBeVisible();
+});

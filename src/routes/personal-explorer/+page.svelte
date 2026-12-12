@@ -64,7 +64,7 @@
  </section>
  {#if index}
  <section class="panel"><p class="muted">Results for {scanDescription}</p><div class="summary"><div><strong>{index.parsed}</strong><span>Games indexed</span></div><div><strong>{index.positions.size}</strong><span>Opening positions</span></div><div><strong>{index.gaps.size}</strong><span>Distinct first gaps</span></div><div><strong>{index.skipped}</strong><span>Unsupported / invalid</span></div></div><p class="muted">{index.ambiguous} games between owned accounts excluded. {index.otherColor} matched games on the other side excluded. Time controls are estimated from PGN tags. Only standard-start chess games are indexed.</p></section>
- <section class="panel"><h2>Repertoire study priorities</h2>
+ <section class="panel" aria-labelledby="priorities-heading"><h2 id="priorities-heading">Repertoire study priorities</h2>
  <p>Repeated decisions at prepared positions, using at least two distinct indexed games. Deviations are not automatically errors; even a prepared move may have repeated engine-graded errors. Missing opponent replies are separate preparation opportunities.</p>
  <p class="muted">{verifiedCount} of {index.parsed} indexed games have a verified saved report. Graded counts exclude book moves; report search budgets may differ. Recall difficulty refers to a whole saved line, not necessarily this exact move.</p>
  {#if evidenceNotice}<p role="alert">{evidenceNotice}</p>{/if}
