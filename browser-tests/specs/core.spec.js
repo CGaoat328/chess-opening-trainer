@@ -312,3 +312,65 @@ test('PDN files validate before saving, replay and round trip without duplicates
  await page.getByRole('link',{name:'Analyze checkers game'}).click();
  await expect(page.getByRole('heading',{name:'Checkers review'})).toBeVisible();
 });
+
+test('position notes and tap arrows follow the selected move',async({page})=>{
+ await go(page,'analysis');
+ const note=page.getByLabel('Position note',{exact:true});
+ await note.fill('Root');
+ await move(page,'e2','e4');
+ await expect(note).toHaveValue('');
+ await note.fill('Challenge the centre');
+ await note.press('Home');
+ await expect(note).toHaveValue('Challenge the centre');
+ await page.getByRole('button',{name:'Flip',exact:true}).click();
+ await page.getByRole('button',{name:'Tap to mark'}).click();
+ for(const square of ['c7','c5']){
+  const button=page.getByRole('button',{name:'Mark '+square,exact:true});
+  if(test.info().project.name==='mobile-webkit')await button.tap();else await button.click();
+ }
+ await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
+ await page.keyboard.press('ArrowLeft');
+ await expect(note).toHaveValue('Root');
+ await page.keyboard.press('End');
+ await expect(note).toHaveValue('Challenge the centre');
+ await page.getByLabel('Workspace name',{exact:true}).fill('Notes test');
+ await page.getByRole('button',{name:'Save new workspace'}).click();
+ await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
+ await page.reload();
+ await page.getByRole('button',{name:'Notes test · 1 moves',exact:true}).click();
+ await expect(note).toHaveValue('Challenge the centre');
+ await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
+});
+
+test('practice position opens an independent analysis tab',async({page})=>{
+ await go(page,'endgames');
+ const link=page.getByRole('link',{name:/Explore from here/});
+ const opened=page.waitForEvent('popup');
+ await link.click();
+ const copy=await opened;
+ await expect(copy.getByText(/Exploring a copy/)).toBeVisible();
+ await expect(copy.locator('cg-board piece:not(.ghost)')).toHaveCount(await page.locator('cg-board piece:not(.ghost)').count());
+ await copy.close();
+ await expect(page.getByRole('button',{name:'Hint',exact:true})).toBeVisible();
+});
+
+test('fast modified arrows and piece dragging on desktop',async({page})=>{
+ test.skip(test.info().project.name!=='desktop-chromium','Mouse gesture');
+ await go(page,'analysis');
+ const board=page.locator('cg-board').first();
+ await board.scrollIntoViewIfNeeded();
+ await board.evaluate(el=>{
+  const r=el.getBoundingClientRect();
+  for(const [type,y] of [['mousedown',6.5],['mouseup',4.5]]){
+   el.dispatchEvent(new MouseEvent(type,{button:2,buttons:type==='mousedown'?2:0,ctrlKey:true,
+    clientX:r.left+r.width*4.5/8,clientY:r.top+r.height*y/8,bubbles:true,cancelable:true}));
+  }
+ });
+ await expect(page.locator('svg.cg-shapes line[stroke="#882020"]')).toHaveCount(1);
+ const b=await board.boundingBox();
+ await page.mouse.move(b.x+b.width*4.5/8,b.y+b.height*6.5/8);
+ await page.mouse.down();
+ await page.mouse.move(b.x+b.width*4.5/8,b.y+b.height*4.5/8,{steps:12});
+ await page.mouse.up();
+ await expect(page.getByRole('button',{name:'Go to 1. e4',exact:true})).toHaveAttribute('aria-current','step');
+});

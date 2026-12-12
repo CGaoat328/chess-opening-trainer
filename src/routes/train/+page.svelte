@@ -1,4 +1,6 @@
 <script lang="ts">
+ import Explore from '$lib/board/Explore.svelte';
+ import {blocksNavigation} from '$lib/browse';
 	import Board from '$lib/board/Board.svelte';
 	import EvalBar from '$lib/board/EvalBar.svelte';
 	import GameOverOverlay from '$lib/board/GameOverOverlay.svelte';
@@ -16,7 +18,7 @@
 	import type { OpeningIndexEntry, OpeningVariation } from '$lib/openings/types';
 	import type { DrawShape } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
-	import { positionAt, isTypingTarget, type BrowsePosition } from '$lib/browse';
+	import { positionAt, type BrowsePosition } from '$lib/browse';
 	import { pgnDate, fileStamp } from '$lib/date';
 	import { VERDICT_GLYPH } from '$lib/verdict';
 	import { getPractice, clearPractice } from '$lib/practice';
@@ -298,8 +300,10 @@
 		viewPly = clamped >= game.history.length ? null : clamped;
 	}
 
-	function onKeydown(e: KeyboardEvent) {
-		if (isTypingTarget(e)) return;
+	let reversed = $state(false);
+ const boardSide = $derived(reversed ? (trainer.userSide === 'white' ? 'black' : 'white') : trainer.userSide);
+ function onKeydown(e: KeyboardEvent) {
+		if (blocksNavigation(e)) return;
 		// Inside an excursion the arrows walk the engine line, not the game.
 		if (excursion) {
 			if (e.key === 'ArrowLeft') {
@@ -315,7 +319,10 @@
 			}
 			return;
 		}
-		if (e.key === 'ArrowLeft') {
+		if (e.key === 'Home' || e.key === 'End') {
+    navTo(e.key === 'Home' ? 0 : game.history.length);
+    e.preventDefault();
+   } else if (e.key === 'ArrowLeft') {
 			navTo(shownPly - 1);
 			e.preventDefault();
 		} else if (e.key === 'ArrowRight') {
@@ -581,13 +588,13 @@
 			{#if showEval}
 				<!-- Mounts with the toggle, not with the first eval result, so the
 				     board doesn't shift sideways when the engine answers. -->
-				<EvalBar score={liveEval} flipped={trainer.userSide === 'black'} />
+				<EvalBar score={liveEval} flipped={boardSide === 'black'} />
 			{/if}
 			<div class="board-wrap" class:excursion={!!excursion}>
-				<Board
+				<Board allowDrawing
 					fen={shownFen}
 					turnColor={shownTurn}
-					orientation={trainer.userSide}
+					orientation={boardSide}
 					dests={game.dests}
 					movableColor={viewingLive && userTurn ? trainer.userSide : undefined}
 					lastMove={shownLastMove}
@@ -604,7 +611,8 @@
 				{/if}
 			</div>
 		</div>
-		{#if excursion}
+		<Explore fen={shownFen} side={boardSide}/>
+   {#if excursion}
 			<div class="browse-note excursion-note">
 				Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
 				<button class="link" onclick={() => exitExcursion(true)}>Back to game</button>
@@ -868,7 +876,8 @@
 
 		{#snippet navButtons()}
 			<div class="nav" role="group" aria-label="Move navigation">
-				<button title="First move" onclick={() => navTo(0)} disabled={shownPly === 0}>⏮</button>
+				<button title="Flip board" aria-label="Flip board" onclick={() => reversed = !reversed}>⇅</button>
+    <button title="First move" onclick={() => navTo(0)} disabled={shownPly === 0}>⏮</button>
 				<button title="Previous move (←)" onclick={() => navTo(shownPly - 1)} disabled={shownPly === 0}>←</button>
 				<button title="Next move (→)" onclick={() => navTo(shownPly + 1)} disabled={viewingLive}>→</button>
 				<button title="Back to live" onclick={() => navTo(game.history.length)} disabled={viewingLive}>⏭</button>

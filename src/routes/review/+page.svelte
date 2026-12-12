@@ -1,4 +1,6 @@
 <script lang="ts">
+ import Explore from '$lib/board/Explore.svelte';
+ import {blocksNavigation} from '$lib/browse';
 	import Board from '$lib/board/Board.svelte';
 	import GameOverOverlay from '$lib/board/GameOverOverlay.svelte';
 	import MoveList from '$lib/trainer/MoveList.svelte';
@@ -27,7 +29,7 @@
 		turnOfFen,
 		type PlayedMove
 	} from '$lib/game.svelte';
-	import { positionAt, isTypingTarget } from '$lib/browse';
+	import { positionAt } from '$lib/browse';
 	import type { DrawShape } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
 	import { Chess, DEFAULT_POSITION } from 'chess.js';
@@ -527,7 +529,7 @@
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		if (!current || isTypingTarget(e)) return;
+		if (!current || blocksNavigation(e)) return;
 		if (excursion) {
 			if (e.key === 'ArrowLeft') {
 				if (excursion.step > 0) excursion.step--;
@@ -542,7 +544,10 @@
 			}
 			return;
 		}
-		if (e.key === 'ArrowLeft') {
+		if (e.key === 'Home' || e.key === 'End') {
+    navTo(e.key === 'Home' ? 0 : moves.length);
+    e.preventDefault();
+   } else if (e.key === 'ArrowLeft') {
 			navTo(viewPly - 1);
 			e.preventDefault();
 		} else if (e.key === 'ArrowRight') {
@@ -673,7 +678,7 @@
 					<EvalBar score={barEval} {flipped} />
 				{/if}
 				<div class="board-wrap">
-					<Board
+					<Board allowDrawing
 						fen={shownFen}
 						turnColor={shownTurn}
 						orientation={flipped ? 'black' : 'white'}
@@ -686,7 +691,8 @@
 					{/if}
 				</div>
 			</div>
-			{#if excursion}
+			<Explore fen={shownFen} side={flipped?'black':'white'}/>
+   {#if excursion}
 				<div class="browse-note excursion-note">
 					Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
 					<button class="link" onclick={exitExcursion}>Back to game</button>

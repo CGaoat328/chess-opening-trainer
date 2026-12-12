@@ -1,20 +1,16 @@
 <script lang="ts">
+ import {blocksNavigation} from '$lib/browse';
  import {readAccounts,saveAccounts,safeAccounts} from '$lib/personal-history/accounts';
- import {preferences} from '$lib/board/preferences';
+ import Board from '$lib/board/Board.svelte';
  import '$lib/board/board-theme.css';
- import {onMount,tick} from 'svelte';
+ import {onMount} from 'svelte';
  import {base} from '$lib/base';
  import {goto} from '$app/navigation';
  import {parsePgn} from '$lib/pgn';
  import {setReviewRequest} from '$lib/review/handoff';
  import type {ViewerGame} from '$lib/review/fetch';
  import {Chess} from 'chess.js';
- import {Chessground} from 'chessground';
- import type {Api} from 'chessground/api';
  import type {Key} from 'chessground/types';
- import 'chessground/assets/chessground.base.css';
- import 'chessground/assets/chessground.brown.css';
- import 'chessground/assets/chessground.cburnett.css';
  import CheckersBoard from '$lib/local-play/CheckersBoard.svelte';
  import {replay as replayCheckers,legal,notation,type Position} from '$lib/local-play/checkers';
  import {importPdn,maxPdnBytes,parsePdn} from '$lib/personal-history/pdn';
@@ -23,16 +19,16 @@
  import {saveGames,readGames} from '$lib/personal-history/storage';
  import {importChessCom,importLichess,importPgn} from '$lib/personal-history/importers';
  let games=$state<Game[]>([]),username=$state(''),source=$state('chess.com'),message=$state(''),busy=$state(false),page=$state(0),filters=$state<Filters>({...defaults}),group=$state<Group>('none');
- let selected=$state<Game|null>(null),positions=$state<string[]>([]),moves=$state<string[]>([]),lastMoves=$state<Key[][]>([]),ply=$state(0),orientation=$state<'white'|'black'>('white'),replayError=$state('');
+ let selected=$state<Game|null>(null),positions=$state<string[]>([]),moves=$state<string[]>([]),lastMoves=$state<[Key,Key][]>([]),ply=$state(0),orientation=$state<'white'|'black'>('white'),replayError=$state('');
  let checkPositions=$state<Position[]>([]),knownAccounts=$state(readAccounts());
  let platformAccounts=$derived(safeAccounts(knownAccounts).filter(a=>a.source===source||a.source==='any'));
  function remember(){try{if(source==='pgn'||!username.trim())throw Error('Enter an online account username.');knownAccounts=saveAccounts(knownAccounts+'\n'+source+':'+username);message='Account saved for personal analysis.';}catch(e){message=String(e);}}
- let board=$state<HTMLDivElement>();let ground:Api|undefined,controller:AbortController|undefined,selection=0;
+ let controller:AbortController|undefined;
  const library=$derived(indexLibrary(games,safeAccounts(knownAccounts))),years=$derived(libraryYears(library)),filtered=$derived(groupedOrder(filterLibrary(library,filters),group)),pageRows=$derived(filtered.slice(page*50,(page+1)*50));
  function clearFilters(){filters={...defaults};group='none';page=0;}
  function exportFiltered(variant:'chess'|'checkers'){const rows=filtered.filter(r=>(r.game.variant||'chess')===variant);if(rows.length)download(variant==='chess'?'filtered-games.pgn':'filtered-games.pdn',rows.map(r=>variant==='chess'?r.game.pgn:r.game.pdn||'').join('\n\n'));}
  const stats=$derived(summarize(games.filter(g=>g.source===source||source==='pgn'),username));
- onMount(()=>{readGames().then(g=>games=g).catch(e=>message=String(e));return ()=>{selection++;controller?.abort();ground?.destroy();};});
+ onMount(()=>{readGames().then(g=>games=g).catch(e=>message=String(e));return ()=>{controller?.abort();};});
  async function run(task:(signal:AbortSignal,sink:(g:Game[],p:string)=>Promise<void>)=>Promise<void>){if(busy)return;busy=true;message='Starting import…';const c=new AbortController();controller=c;let added=0,received=0;
  try{await task(c.signal,async(batch,progress)=>{added+=await saveGames(batch);received+=batch.length;message=progress+' · '+added+' new · '+(received-added)+' already stored';});message='Finished: '+added+' new games, '+(received-added)+' duplicates skipped.';}catch(e){message=(c.signal.aborted?'Cancelled':String(e))+' · '+added+' new games saved. Retry with Update history or select the same file again.';}finally{try{games=await readGames();page=0;}catch(e){message+=' Storage read failed: '+String(e);}busy=false;controller=undefined;}}
  function start(full:boolean){const user=username.trim();if(!/^[A-Za-z0-9_-]{1,50}$/.test(user)){message='Enter a valid public username.';return;}void run((signal,sink)=>source==='lichess'?importLichess(user,sink,signal,full):importChessCom(user,sink,signal,full));}
@@ -50,13 +46,13 @@
   moves=paths.map((p,i)=>notation(legal(checkPositions[i]).find(m=>m.path.join(',')===p.join(','))!));
   branch=index;ply=0;
  }
- async function choose(g:Game){const token=++selection;ground?.destroy();ground=undefined;selected=g;checkPositions=[];replayError='';positions=[];moves=[];lastMoves=[];ply=0;
- try{if(g.variant==='checkers'){variations=g.source==='pdn'&&g.pdn?parsePdn(g.pdn).variations:[];showLine(g,-1);return;}const c=new Chess();c.loadPgn(g.pgn);const h=c.history({verbose:true});positions=[h[0]?.before||c.fen(),...h.map(m=>m.after)];moves=h.map(m=>m.san);lastMoves=h.map(m=>[m.from as Key,m.to as Key]);orientation=g.black.toLowerCase()===username.trim().toLowerCase()?'black':'white';await tick();if(token!==selection||!board)return;ground=Chessground(board,{fen:positions[0],orientation,viewOnly:false,coordinates:$preferences.coordinates,movable:{free:false,color:undefined},drawable:{enabled:$preferences.drawing,visible:true},draggable:{enabled:false},selectable:{enabled:false}});}catch(e){replayError='Unable to replay this game: '+String(e);}}
- function navigate(n:number){if(checkPositions.length){ply=Math.max(0,Math.min(n,checkPositions.length-1));return;}if(!positions.length)return;ply=Math.max(0,Math.min(n,positions.length-1));ground?.set({fen:positions[ply],lastMove:ply?lastMoves[ply-1]:[],drawable:{shapes:[]}});}
- function keys(e:KeyboardEvent){if(e.target instanceof HTMLElement&&(['INPUT','TEXTAREA','SELECT','BUTTON'].includes(e.target.tagName)||e.target.isContentEditable))return;if(!selected)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();navigate(ply+(e.key==='ArrowLeft'?-1:1));}else if(e.key==='Home'||e.key==='End'){e.preventDefault();navigate(e.key==='Home'?0:moves.length);}}
+ function choose(g:Game){selected=g;checkPositions=[];replayError='';positions=[];moves=[];lastMoves=[];ply=0;
+ try{if(g.variant==='checkers'){variations=g.source==='pdn'&&g.pdn?parsePdn(g.pdn).variations:[];showLine(g,-1);return;}const c=new Chess();c.loadPgn(g.pgn);const h=c.history({verbose:true});positions=[h[0]?.before||c.fen(),...h.map(m=>m.after)];moves=h.map(m=>m.san);lastMoves=h.map(m=>[m.from as Key,m.to as Key]);orientation=g.black.toLowerCase()===username.trim().toLowerCase()?'black':'white';}catch(e){replayError='Unable to replay this game: '+String(e);}}
+ function navigate(n:number){if(checkPositions.length){ply=Math.max(0,Math.min(n,checkPositions.length-1));return;}if(!positions.length)return;ply=Math.max(0,Math.min(n,positions.length-1));}
+ function keys(e:KeyboardEvent){if(blocksNavigation(e))return;if(!selected)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();navigate(ply+(e.key==='ArrowLeft'?-1:1));}else if(e.key==='Home'||e.key==='End'){e.preventDefault();navigate(e.key==='Home'?0:moves.length);}}
  function download(name:string,text:string){const url=URL.createObjectURL(new Blob([text],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  function reviewSaved(){if(!selected||selected.variant==='checkers')return;try{const parsed=parsePgn(selected.pgn);if(!parsed.moves.length){message='Record at least one move before analyzing.';return;}const result:ViewerGame['result']=selected.result==='1-0'||selected.result==='0-1'?selected.result:selected.result==='1/2-1/2'?'½-½':'*';setReviewRequest({game:{white:{name:selected.white,rating:Number(parsed.headers.WhiteElo)||undefined},black:{name:selected.black,rating:Number(parsed.headers.BlackElo)||undefined},result,speed:parsed.headers.TimeControl||'import',opening:selected.opening||selected.eco||undefined,pgn:selected.pgn},moves:parsed.moves,orientation});void goto(base+'/review');}catch(e){message='Unable to open Stockfish review: '+String(e);}}
- function flip(){orientation=orientation==='white'?'black':'white';ground?.set({orientation});}
+ function flip(){orientation=orientation==='white'?'black':'white';}
 </script>
 <svelte:window onkeydown={keys}/>
 <svelte:head><title>My Games | Chess Opening Trainer</title></svelte:head>
@@ -67,7 +63,7 @@
  <section class="panel"><h2>Replay &amp; study</h2>{#if selected}<p>{selected.white} – {selected.black} · {selected.result}</p>{#if replayError}<p>{replayError}</p>{:else}{#if checkPositions.length} {#if variations.length}
  <label>Checkers line <select value={branch} onchange={e=>showLine(selected!,Number(e.currentTarget.value))}>
  <option value={-1}>Main line</option>{#each variations as _,i}<option value={i}>Variation {i+1}</option>{/each}
- </select></label>{/if}<CheckersBoard position={checkPositions[ply]}/>{:else}<div class="board" bind:this={board}></div>{/if}<div class="controls nav"><button onclick={()=>navigate(0)}>⏮</button><button onclick={()=>navigate(ply-1)}>◀</button><span>{ply} / {moves.length}</span><button onclick={()=>navigate(ply+1)}>▶</button><button onclick={()=>navigate(moves.length)}>⏭</button>{#if !checkPositions.length}<button onclick={flip}>Flip</button>{/if}</div><div class="notation">{#each moves as move,i}<button class:active={ply===i+1} onclick={()=>navigate(i+1)}>{i%2===0?Math.floor(i/2+1)+'. ':''}{move}</button>{/each}</div>{#if checkPositions.length}<p><a href={base+'/checkers-review?game='+encodeURIComponent(selected.id)}>{branch<0?'Analyze checkers game':'Analyze main game'}</a></p>{:else}<p>Right-click to mark squares or draw arrows. Use ← / → to replay.</p><div class="controls"><button onclick={reviewSaved} disabled={!moves.length}>Analyze game with Stockfish</button><a href={base+'/analysis?game='+encodeURIComponent(selected.id)}>Explore variations</a><a href={'https://lichess.org/analysis/standard/'+encodeURIComponent((positions[ply]||'').replace(/ /g,'_'))} target="_blank" rel="noreferrer">Analyze position on Lichess ↗</a><button onclick={()=>navigator.clipboard.writeText(positions[ply]).then(()=>message='FEN copied.').catch(e=>message=String(e))}>Copy FEN</button></div>{/if}{/if}<div class="controls"><button onclick={()=>download(selected!.variant==='checkers'?'game.pdn':'game.pgn',selected!.variant==='checkers'?selected!.pdn||'':selected!.pgn)}>Export {selected.variant==='checkers'?'PDN':'PGN'}</button>{#if selected.url}<a href={selected.url} target="_blank" rel="noreferrer">Original game ↗</a>{/if}</div>{:else}<p>Select a game to replay it.</p><a href={base+'/play'}>Record a local game</a>{/if}</section></div>
+ </select></label>{/if}<CheckersBoard position={checkPositions[ply]}/>{:else if positions[ply]}<div class="board">{#key selected.id}<Board fen={positions[ply]} {orientation} lastMove={ply?lastMoves[ply-1]:undefined} allowDrawing/>{/key}</div>{/if}<div class="controls nav"><button onclick={()=>navigate(0)}>⏮</button><button onclick={()=>navigate(ply-1)}>◀</button><span>{ply} / {moves.length}</span><button onclick={()=>navigate(ply+1)}>▶</button><button onclick={()=>navigate(moves.length)}>⏭</button>{#if !checkPositions.length}<button onclick={flip}>Flip</button>{/if}</div><div class="notation">{#each moves as move,i}<button class:active={ply===i+1} onclick={()=>navigate(i+1)}>{i%2===0?Math.floor(i/2+1)+'. ':''}{move}</button>{/each}</div>{#if checkPositions.length}<p><a href={base+'/checkers-review?game='+encodeURIComponent(selected.id)}>{branch<0?'Analyze checkers game':'Analyze main game'}</a></p>{:else}<p>Right-click to mark squares or draw arrows. Use ← / → to replay.</p><div class="controls"><button onclick={reviewSaved} disabled={!moves.length}>Analyze game with Stockfish</button><a href={base+'/analysis?game='+encodeURIComponent(selected.id)+'&ply='+ply}>Explore variations</a><a href={'https://lichess.org/analysis/standard/'+encodeURIComponent((positions[ply]||'').replace(/ /g,'_'))} target="_blank" rel="noreferrer">Analyze position on Lichess ↗</a><button onclick={()=>navigator.clipboard.writeText(positions[ply]).then(()=>message='FEN copied.').catch(e=>message=String(e))}>Copy FEN</button></div>{/if}{/if}<div class="controls"><button onclick={()=>download(selected!.variant==='checkers'?'game.pdn':'game.pgn',selected!.variant==='checkers'?selected!.pdn||'':selected!.pgn)}>Export {selected.variant==='checkers'?'PDN':'PGN'}</button>{#if selected.url}<a href={selected.url} target="_blank" rel="noreferrer">Original game ↗</a>{/if}</div>{:else}<p>Select a game to replay it.</p><a href={base+'/play'}>Record a local game</a>{/if}</section></div>
  <section class="panel"><h2>Opening results</h2><p>Descriptive results from PGN opening tags for the entered username and selected source. Not engine-based mistake detection.</p>{#if stats.length}<div class="table-wrap"><table><thead><tr><th>Opening / colour</th><th>Games</th><th>W</th><th>D</th><th>L</th><th>Score</th></tr></thead><tbody>{#each stats as r}<tr><td>{r.name}</td><td>{r.games}</td><td>{r.wins}</td><td>{r.draws}</td><td>{r.losses}</td><td>{((r.wins+r.draws/2)/r.games*100).toFixed(0)}%</td></tr>{/each}</tbody></table></div>{:else}<p>Import games and enter your username to see results.</p>{/if}</section>
 </section>
 <style>

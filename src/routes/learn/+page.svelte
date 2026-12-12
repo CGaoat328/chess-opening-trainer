@@ -1,4 +1,5 @@
 <script lang="ts">
+ import Explore from '$lib/board/Explore.svelte';
  import {Chess} from 'chess.js';
  import Board from '$lib/board/Board.svelte';
  import {legalDestinations} from '$lib/board/interaction';
@@ -14,7 +15,7 @@
 </script>
 <svelte:head><title>Learn chess | Chess Opening Trainer</title></svelte:head>
 <section class="wrap"><h1>Learn chess</h1><p>Start with the pieces, then learn captures, special moves and checkmate. No account or engine needed.</p>
-<div class="layout"><section class="panel"><p>Lesson {index+1} of {lessons.length}</p><h2>{lesson.name}</h2><p>{lesson.instruction}</p><div class="board">{#key revision}<Board {fen} orientation="white" turnColor={turn} {dests} movableColor={complete||promotion?undefined:'white'} showLegalMoves={true} {shapes} check={position.isCheck()} onUserMove={move}/>{/key}</div>
+<div class="layout"><section class="panel"><p>Lesson {index+1} of {lessons.length}</p><h2>{lesson.name}</h2><p>{lesson.instruction}</p><div class="board">{#key revision}<Board allowDrawing {fen} orientation="white" turnColor={turn} {dests} movableColor={complete||promotion?undefined:'white'} showLegalMoves={true} {shapes} check={position.isCheck()} onUserMove={move}/>{/key}</div><Explore fen={fen} side={'white'}/>
 {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}
 <div class="controls"><button disabled={complete} onclick={()=>{hinted=true;message=lesson.hint;}}>Show hint</button><button onclick={()=>choose(index)}>Try again</button><button disabled={index===0} onclick={()=>choose(index-1)}>Previous lesson</button><button disabled={!complete||index===lessons.length-1} onclick={()=>choose(index+1)}>Next lesson</button></div><p aria-live="polite">{message}</p><p>Other legal moves tried: {wrong}</p>{#if done.length===lessons.length}<p>All lessons completed! Try local chess or Endgame practice next.</p>{/if}</section>
 <section class="panel"><h2>Lesson path</h2><p>{done.length} / {lessons.length} completed this session. Progress resets when leaving this page.</p><div class="lessons">{#each lessons as l,i}<button class:active={index===i} onclick={()=>choose(i)}>{i+1}. {l.name}{done.includes(l.id)?' — completed':''}</button>{/each}</div><h2>Coming from checkers?</h2><p>Chess uses all 64 squares. You capture by moving onto an enemy piece, not by jumping over it. Knights can jump over pieces without capturing them. Captures are normally optional, but a checked king must get to safety. You win by checkmate, not by capturing every piece.</p></section></div></section>

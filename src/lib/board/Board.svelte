@@ -85,16 +85,17 @@
 		previousFen = untrack(() => fen);
 		// Chessground 9.x resolves the drawing square in requestAnimationFrame.
 		// A right click released before that frame can otherwise lose a circle.
-		// Only complete same-square clicks; leave normal arrow snapping untouched.
-		const finishQuickCircle = (e: MouseEvent) => {
+		// Use the release square when a fast drag ends before its first frame.
+		const finishQuickDrawing = (e: MouseEvent) => {
 			const drawing = cg?.state.drawable.current;
-			if (e.button !== 2 || !cg || !drawing || drawing.mouseSq !== undefined) return;
+			if (e.button !== 2 || !cg || !drawing || drawing.dest !== undefined) return;
 			const square = cg.getKeyAtDomPos([e.clientX, e.clientY]);
-			if (square === drawing.orig) { drawing.mouseSq = square; drawing.dest = undefined; }
+			drawing.mouseSq = square;
+			drawing.dest = square === drawing.orig ? undefined : square;
 		};
-		document.addEventListener('mouseup', finishQuickCircle, true);
+		document.addEventListener('mouseup', finishQuickDrawing, true);
 		return () => {
-			document.removeEventListener('mouseup', finishQuickCircle, true);
+			document.removeEventListener('mouseup', finishQuickDrawing, true);
 			cg?.destroy();
 			cg = undefined;
 		};
@@ -103,7 +104,11 @@
 	$effect(() => {
 		const next = config();
 		if (previousFen === fen) delete next.fen;
-		else { cg?.cancelMove(); previousFen = fen; }
+		else {
+   cg?.cancelMove();
+   if (userShapes === undefined) cg?.setShapes([]);
+   previousFen = fen;
+  }
 		cg?.set(next);
 		if(userShapes!==undefined&&cg){const current=cg.state.drawable.shapes;const signature=(rows:DrawShape[])=>JSON.stringify(rows.map(m=>[m.orig,m.dest??null,m.brush]));if(signature(current)!==signature(userShapes))cg.setShapes(userShapes.map(m=>({...m})));}
 	});
