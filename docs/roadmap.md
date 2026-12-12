@@ -187,3 +187,5 @@ Synthetic browser coverage now exercises directional selection (including black 
 ### Phase 105 — companion startup and physical acceptance follow-up (candidate)
 
 A separate review branch based on `78bfc0d` hardens CLI startup without changing the active release candidate: reject unknown/duplicate flags, missing values, non-decimal or out-of-range ports, invalid bind hosts, incomplete TLS flags and missing/out-of-range creation keys. Add help output and focused parser tests. The [Windows quick start and physical test record](shared-tv-rooms.md#windows-quick-start-and-release-acceptance-candidate) document trusted-network use and role, input and device acceptance. Tests require CI on this follow-up; physical acceptance and hosted deployment remain unverified. No merge, production sync or deployment.
+
+The [release acceptance register](release-acceptance.md) defines required evidence and blockers for the local-first release and separate hosted-service decisions. The isolated parser passed strict compilation and 27 assertion checks against the verified source blob; integrated Node 24 CI and physical checks are still required.
