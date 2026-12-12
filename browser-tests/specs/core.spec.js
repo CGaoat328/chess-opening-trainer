@@ -91,3 +91,30 @@ test('training goals and manually logged sessions survive reload',async({page})=
   await go(page,'analysis');const board=page.locator('cg-board').first();await board.scrollIntoViewIfNeeded();const b=await board.boundingBox();if(!b)throw Error('Board not visible');
   await page.mouse.move(b.x+4.5*b.width/8,b.y+6.5*b.height/8);await page.mouse.down();await page.mouse.move(b.x+4.5*b.width/8,b.y+4.5*b.height/8,{steps:12});await page.mouse.up();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
  });
+
+test('training backup transfers goals and sessions without duplicating them',async({page,context})=>{
+ await go(page,'dashboard');
+ await expect(page.getByRole('heading',{name:'My training goals'})).toBeVisible();
+ await page.getByLabel('Daily study minutes').fill('35');
+ await page.getByRole('button',{name:'Save goals'}).click();
+ await expect(page.getByRole('status')).toContainText('Training goals saved.');
+ await page.getByLabel('Minutes studied').fill('15');
+ await page.getByRole('button',{name:'Log session'}).click();
+ await expect(page.getByText('15 / 35 min',{exact:true})).toBeVisible();
+ await go(page,'backup');
+ const downloadPromise=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download JSON backup'}).click();
+ const download=await downloadPromise,file=await download.path();
+ const other=await context.browser().newContext({acceptDownloads:true});
+ try{
+  const p=await other.newPage();await go(p,'backup');
+  for(const count of [1,0]){
+   await p.locator('input[type=file]').setInputFiles(file);
+   await p.getByRole('button',{name:'Merge into this device'}).click();
+   await expect(p.getByText(new RegExp('Added '+count+' study sessions'))).toBeVisible();
+  }
+  await go(p,'dashboard');
+  await expect(p.getByLabel('Daily study minutes')).toHaveValue('35');
+  await expect(p.getByText('15 / 35 min',{exact:true})).toBeVisible();
+ }finally{await other.close();}
+});
