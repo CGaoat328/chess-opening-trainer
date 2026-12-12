@@ -1,3 +1,4 @@
+import {validTags} from './study';
 import {Chess} from 'chess.js';
 import {validMarks,type Mark} from './annotations';
 import type {Tree} from './tree';
@@ -8,11 +9,14 @@ const integer=(x:unknown):x is number=>typeof x==='number'&&Number.isSafeInteger
 export function validateWorkspace(x:unknown):Workspace{
  if(!record(x)||typeof x.id!=='string'||!x.id||x.id.length>100||typeof x.name!=='string'||!x.name.trim()||x.name.length>160||typeof x.notes!=='string'||x.notes.length>20000||!time(x.createdAt)||!time(x.updatedAt)||x.updatedAt<x.createdAt||(x.orientation!=='white'&&x.orientation!=='black')||!record(x.tree))throw Error('Invalid analysis workspace');
  const t=x.tree;
+ if(t.headers!==undefined&&!validTags(t.headers))throw Error('Invalid study headers');
  if(!Array.isArray(t.nodes)||!t.nodes.length||t.nodes.length>10000||!integer(t.current)||t.current>=t.nodes.length)throw Error('Invalid workspace tree size or selection');
  const nodes=t.nodes,depths:number[]=[],expected:number[][]=nodes.map(()=>[]),seen=new Set<string>();
  for(let i=0;i<nodes.length;i++){
   const n=nodes[i];
   if(!record(n)||n.id!==i||typeof n.fen!=='string'||typeof n.san!=='string'||typeof n.uci!=='string'||!Array.isArray(n.children)||!n.children.every(integer))throw Error('Invalid variation node');
+  if(n.nags!==undefined&&(!i||!Array.isArray(n.nags)||n.nags.length>32||!n.nags.every(v=>integer(v)&&v<=255)))throw Error('Invalid annotation glyphs');
+  if(n.prefix!==undefined&&(!i||typeof n.prefix!=='string'||n.prefix.length>2000))throw Error('Invalid variation introduction');
   if(i===0){if(n.parent!==null||n.san!==''||n.uci!==''||new Chess(n.fen).fen()!==n.fen)throw Error('Invalid workspace root');depths.push(0);continue;}
   if(!integer(n.parent)||n.parent>=i||! /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(n.uci))throw Error('Invalid variation parent or move');
   const key=n.parent+'|'+n.uci;if(seen.has(key))throw Error('Duplicate sibling move');seen.add(key);

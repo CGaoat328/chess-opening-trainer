@@ -223,7 +223,10 @@
 				? { fen: game.fen, lastMove: game.lastMove, check: game.inCheck, turn: game.turn }
 				: positionAt(game.history, shownPly)
 	);
-	const shownFen = $derived(shown.fen);
+	const exploration = $derived(excursion
+  ? [...game.history.slice(0, excursion.sourcePly + (excursion.line === 'refutation' ? 1 : 0)), ...excursion.steps.slice(0, excursion.step)]
+  : game.history.slice(0, shownPly));
+ const shownFen = $derived(shown.fen);
 	const shownLastMove = $derived(shown.lastMove);
 	const shownCheck = $derived(shown.check);
 	const shownTurn = $derived(shown.turn);
@@ -611,7 +614,7 @@
 				{/if}
 			</div>
 		</div>
-		<Explore fen={shownFen} side={boardSide}/>
+		<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={boardSide}/>
    {#if excursion}
 			<div class="browse-note excursion-note">
 				Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)

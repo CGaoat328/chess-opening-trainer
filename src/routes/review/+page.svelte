@@ -144,7 +144,10 @@
 	// Board state for the browsed position. FEN-derived (not ply parity) so
 	// imported/training games that start mid-game render correctly.
 	const shown = $derived(excursion ? positionAt(excursion.steps, excursion.step) : positionAt(moves, viewPly));
-	const shownFen = $derived(shown.fen);
+	const exploration = $derived(excursion
+  ? [...moves.slice(0, excursion.sourcePly + (excursion.line === 'refutation' ? 1 : 0)), ...excursion.steps.slice(0, excursion.step)]
+  : moves.slice(0, viewPly));
+ const shownFen = $derived(shown.fen);
 	const shownLastMove = $derived(shown.lastMove);
 	const shownCheck = $derived(shown.check);
 	const shownTurn = $derived(shown.turn);
@@ -691,7 +694,7 @@
 					{/if}
 				</div>
 			</div>
-			<Explore fen={shownFen} side={flipped?'black':'white'}/>
+			<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={flipped?'black':'white'}/>
    {#if excursion}
 				<div class="browse-note excursion-note">
 					Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)

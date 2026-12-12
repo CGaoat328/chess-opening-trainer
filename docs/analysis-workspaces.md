@@ -31,3 +31,15 @@ The comparison uses the requested Chess.com Analysis tasks as a reference. The p
 Free branching and permanent marks remain Analysis features. A speculative line does not count as a drill attempt or overwrite a saved game. Physical touch, alternate keyboard layouts and mobile tab suspension remain device checks.
 
 Move notation sits above evaluation, theory and recovery in the side panel. This keeps a late draft insertion from moving the selected line under a pointer or finger. The WebKit backup and move-selection scenario passed three consecutive runs after this adjustment.
+
+## Phase 98 annotated studies
+
+Use Load PGN or FEN to stage a single game. Paste from clipboard only reads on an explicit click. Review the field before loading. If writing the clipboard is blocked, copy from the field. Copy annotated PGN and Download annotated PGN include the complete tree. Copy line PGN and the existing review and repertoire actions still use the selected line.
+
+Supported study data includes ordinary tag pairs, SetUp and FEN, SAN, parenthesized alternatives, brace and semicolon comments, numeric glyphs 0–255, six symbolic suffixes, and green, red, blue or yellow cal and csl drawings. Stored workspace validation checks glyphs and tag sizes. Comments and glyphs stay with the selected position across promotion and deletion. Promote the selected sibling to make it the first continuation. Delete removes its subtree from the current board after confirmation. Update a saved workspace explicitly to persist that edit. Branch edits reset the result to unfinished.
+
+The interchange format normalizes whitespace, move numbering, symbolic glyphs and comment placement. It does not preserve original bytes. Keep the imported record in My Games. Reject illegal branches, repeated siblings, conflicting results, oversized workspaces and unrepresentable drawings. A closing brace in a note requires editing before export. Maximum 4 million input characters, 10,000 nodes, 512 plies per path and 32 glyphs per move. This is a standard chess reader. Unsupported saved games may fall back to main-line replay with a notice. Opening catalogue entries continue to use the original line reader.
+
+The analysis board now rebuilds the selected path for repetition detection and passes the root and UCI moves to Stockfish. Review, training, repertoire and puzzle handoffs carry available moves in a URL fragment. Fragments can remain in browser history. The receiver checks legality and equality with the requested final FEN. Standalone positions and lines beyond 512 plies retain only their final position. Repetition before an imported FEN cannot be inferred.
+
+Tests use synthetic nested studies, a chess.js main-line reread, workspace persistence, branch editing, custom starts and a repeated position transferred through Review. Chess.com support pages were inaccessible, so the Phase 94 shortcut audit remains the comparison baseline. Verify current shortcuts, tag handling, comments, drawings and NAG round trips with both live analysis products before claiming parity. No third-party board code or artwork was added.
