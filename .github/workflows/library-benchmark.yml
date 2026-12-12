@@ -1,0 +1,32 @@
+name: Large library benchmark
+on:
+  pull_request:
+    branches: [main, feature/board-settings-tactics]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Benchmark synthetic games
+        env:
+          RUN_LIBRARY_BENCHMARK: '1'
+        run: npm run test:unit -- --run src/lib/personal-history/library-benchmark.test.ts
+      - name: Summarize benchmark
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const b=JSON.parse(fs.readFileSync("benchmark-results/library.json","utf8")); fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"## Synthetic library benchmark (ms)\n\nNode "+b.node+" "+b.platform+" "+b.arch+"\n\n| Games | PGN split | Import normalization | Stats | Cold opening | Cached opening | Report verification | Heap MiB |\n|---:|---:|---:|---:|---:|---:|---:|---:|\n"+b.rows.map(r=>"| "+[r.games,r.splitMs,r.importMs,r.statsMs,r.coldOpeningMs,r.warmOpeningMs,r.reportVerificationMs,r.heapUsedMiB].join(" | ")+" |").join("\n")+"\n")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: library-benchmark
+          path: benchmark-results/
+          if-no-files-found: warn
+          retention-days: 14
