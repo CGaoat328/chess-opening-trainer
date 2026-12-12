@@ -7,7 +7,7 @@
  import Board from '$lib/board/Board.svelte';
  import {readGames} from '$lib/personal-history/storage';
  import {reports} from '$lib/bulk-analysis/storage';
- import {signature,validReport,type SavedReport} from '$lib/bulk-analysis/model';
+ import {verifiedReports,bestReports} from '$lib/bulk-analysis/verified';
  import {parseAccounts,readAccounts,saveAccounts} from '$lib/personal-history/accounts';
  import {owner} from '$lib/personal-explorer/index';
  import {generatePuzzles,themeCounts,THEMES,type Puzzle} from '$lib/personal-puzzles/model';
@@ -28,8 +28,7 @@
  let historical=$derived.by(()=>{const c=new Chess(selected?.fen);if(selected&&(revealed||solved)){try{c.move({from:selected.best.slice(0,2),to:selected.best.slice(2,4),promotion:selected.best[4]});}catch{}}return c.fen();});
  onMount(()=>{clock=Date.now();const requested=new URLSearchParams(location.search).get('theme');if(requested&&Object.prototype.hasOwnProperty.call(THEMES,requested))theme=requested;accounts=readAccounts();if(accounts.trim())void load();const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
  onDestroy(()=>{alive=false;generation++;});
- async function load(){if(loading||saving)return;const token=++generation;loading=true;message='Loading analyzed games…';try{const ids=parseAccounts(accounts);if(!ids.length)throw Error('Enter at least one account.');const [games,stored,history]=await Promise.all([readGames(),reports(),readProgress()]);const map=new Map(games.map(g=>[g.id,g])),hashes=new Map<string,string>(),best=new Map<string,SavedReport>();
-  for(const r of stored){if(token!==generation)return;const g=map.get(r.gameId);if(!g||g.variant==='checkers')continue;let sig=hashes.get(g.id);if(!sig){sig=await signature(g);hashes.set(g.id,sig);}if(!validReport(r,sig,r.quality))continue;const prior=best.get(g.id);if(!prior||r.quality>prior.quality)best.set(g.id,r);}
+ async function load(){if(loading||saving)return;const token=++generation;loading=true;message='Loading analyzed games…';try{const ids=parseAccounts(accounts);if(!ids.length)throw Error('Enter at least one account.');const [games,stored,history]=await Promise.all([readGames(),reports(),readProgress()]);const map=new Map(games.map(g=>[g.id,g]));const eligible=games.filter(g=>{const c=owner(g,ids);return c==='white'||c==='black';});const best=bestReports(await verifiedReports(eligible,stored,()=>token!==generation));
   if(token!==generation)return;
   const items=[...best.values()].flatMap(saved=>{const c=owner(map.get(saved.gameId)!,ids);return c==='white'||c==='black'?[{saved,color:c}]:[];});
   puzzles=generatePuzzles(items);progress=new Map(history.map(p=>[p.id,p]));clock=Date.now();selected=null;accounts=saveAccounts(accounts);message=puzzles.length+' unique exercises from '+items.length+' analyzed games. Select a position to begin.';
