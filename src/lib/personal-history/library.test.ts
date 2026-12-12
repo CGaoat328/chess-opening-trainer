@@ -9,3 +9,12 @@ describe('library filters',()=>{
  it('sorts known dates first and keeps unknown dates visible',()=>{expect(filterLibrary(rows,defaults).map(r=>r.game.id)).toEqual(['a','b','c','d']);expect(filterLibrary(rows,{...defaults,sort:'oldest'}).map(r=>r.game.id)).toEqual(['b','a','c','d']);expect(libraryYears(rows)).toEqual(['2026','2025']);expect(validDate('2024.02.29')).toBe('2024-02-29');expect(validDate('2026.02.30')).toBe('');});
  it('groups repeated labels contiguously without duplicating records',()=>{const ordered=groupedOrder([rows[0],rows[1],rows[2],rows[3]],'source');expect(ordered.map(r=>r.game.id)).toEqual(['a','c','b','d']);expect(ordered.map(r=>groupLabel(r,'source'))).toEqual(['chess.com','chess.com','lichess','local']);});
 });
+
+it('credits the first mover for 1-0 in both local and imported checkers',()=>{
+ for(const source of ['local','pdn'] as const){
+  const games=['1-0','0-1','1/2-1/2','*'].map(result=>g(result,{variant:'checkers',source,result}));
+  const results=(username:string)=>indexLibrary(games,[{source:'any',username}]).map(row=>row.result);
+  expect(results('Me')).toEqual(['loss','win','draw','unknown']);
+  expect(results('Other')).toEqual(['win','loss','draw','unknown']);
+ }
+});

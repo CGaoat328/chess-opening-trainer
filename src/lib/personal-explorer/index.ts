@@ -18,7 +18,13 @@ export function owner(game:Game,accounts:Account[]):Color|'ambiguous'|null{
  const matches=(name:string)=>accounts.some(a=>a.username.trim()!==''&&(a.source==='any'||a.source===game.source)&&a.username.trim().toLowerCase()===name.toLowerCase());
  const w=matches(game.white),b=matches(game.black);return w&&b?'ambiguous':w?'white':b?'black':null;
 }
-export function outcome(game:Game,color:Color):Outcome{if(game.result==='1/2-1/2')return 'draw';if(game.result!=='1-0'&&game.result!=='0-1')return 'unknown';return (game.result==='1-0')===(color==='white')?'win':'loss';}
+export function outcome(game:Game,color:Color):Outcome{
+ if(game.result==='1/2-1/2')return 'draw';
+ if(game.result!=='1-0'&&game.result!=='0-1')return 'unknown';
+ // Local play records 1-0 for the first mover, Black in English checkers.
+ const first=game.variant==='checkers'?'black':'white';
+ return (game.result==='1-0')===(color===first)?'win':'loss';
+}
 export function speedOf(game:Game):string{
  const tc=tags(game.pgn).TimeControl||'';
  if(/^\d+\/\d+$/.test(tc))return 'daily';
