@@ -22,7 +22,7 @@
  {#if promotion}<div>{#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}
  <DistanceControls {fen} enabled={!promotion&&!busy&&moves.length<40&&tree.nodes.length<256} contextKey={'private:'+revision} {message} onMove={submit} actions={[{id:'previous',label:'Private previous move',enabled:!!moves.length&&!busy,run:back}]}/>
  <p>{moves.map(n=>n.san).join(' ')||'Starting position'}</p>
- <label>Proposal note <textarea bind:value={note} maxlength="1000" rows="2"/></label>
+ <label>Proposal note <textarea bind:value={note} maxlength="1000" rows="2"></textarea></label>
  <div class="controls"><button disabled={!enabled||stale||!moves.length||busy} onclick={propose}>Propose selected line</button><button disabled={busy} onclick={()=>{if(confirm('Replace private variation?'))start();}}>Restart private copy</button><button disabled={busy} onclick={()=>{tree=null;}}>Close private board</button></div>
  <p aria-live="polite">{message}</p>{/if}
 </section>

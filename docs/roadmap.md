@@ -157,3 +157,5 @@ LAN host can display a QR code for an explicitly selected seat or challenge gues
 ### Phase 105 — collaborative study refinement (candidate)
 
 Private guest variations use a local analysis copy, bounded 40-ply proposal path, explicit submission and host acceptance/rejection. Current parent node and FEN must match on submission and acceptance. Other guests do not receive the proposal. Per-position notes and normalized arrows/squares save with shared workspaces. Challenge snapshots withhold annotations, notes and proposals. Pending proposals are ephemeral and do not record training events. No external service. CI required.
+
+Proposal candidate `0776129`: 499 unit tests passed (2 optional skips), but static checking found six errors and two warnings. Follow-up types annotation/note maps, initializes derived marks after the snapshot, closes textareas explicitly and preserves unsaved note input across unchanged polling snapshots. Revalidation required.
