@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {Chess} from 'chess.js';
-import {sharePersonalExercise,readSharedExercise,validateSharedExercise,sharePersonalQueue,readSharedExerciseQueue,validateSharedExerciseQueue} from './shared-exercise';
+import {sharePersonalExercise,readSharedExercise,validateSharedExercise,sharePersonalQueue,readSharedExerciseQueue,validateSharedExerciseQueue,sharePersonalContinuation} from './shared-exercise';
 import {Room,type RoomAction} from './protocol';
 const command=(revision:number,action:RoomAction)=>({id:crypto.randomUUID(),revision,action});
 const puzzle={fen:new Chess().fen(),best:'e2e4',pv:['e2e4','e7e5','g1f3'],color:'white' as const,gameId:'private-game',id:'private-puzzle',played:'d4',loss:500};
@@ -80,5 +80,23 @@ describe('consecutive external group exercises',()=>{
   expect(after.tree).toEqual(before.tree);
   expect(after.comments).toEqual(before.comments);
   expect(after.orientation).toBe(before.orientation);
+ });
+});
+
+
+describe('recorded group continuation',()=>{
+ it('includes the recorded opponent reply between successive decisions',()=>{
+  const c=new Chess(),p={...puzzle,pv:['e2e4','e7e5','g1f3','b8c6','d2d4']};
+  const queue=sharePersonalContinuation(p);
+  expect(queue.exercises.map(e=>e.expected)).toEqual(['e2e4','g1f3','d2d4']);
+  expect(queue.exercises[0].fen).toBe(c.fen());
+  c.move('e4');c.move('e5');
+  expect(queue.exercises[1].fen).toBe(c.fen());
+  c.move('Nf3');c.move('Nc6');
+  expect(queue.exercises[2].fen).toBe(c.fen());
+  expect(readSharedExerciseQueue(JSON.stringify(queue))).toEqual(queue);
+ });
+ it('uses one round if the stored line has no complete further decision',()=>{
+  expect(sharePersonalContinuation({...puzzle,pv:['e2e4','e7e5']}).exercises).toHaveLength(1);
  });
 });
