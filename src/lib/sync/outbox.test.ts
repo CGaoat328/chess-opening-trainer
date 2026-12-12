@@ -16,3 +16,24 @@ describe('sync transport and outbox drain',()=>{
  it('rejects mismatched authenticated identity',async()=>{const req=vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({id:'user-b'})));await expect(connectTransport(config,'token','user-a',req)).rejects.toThrow('does not match');});
  it('sends only authenticated RPC mutations and validates replies',async()=>{const req=vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({id:'user-a'}))).mockResolvedValueOnce(new Response(JSON.stringify({status:'applied',revision:1,deleted:false,payload:'{}'})));const t=await connectTransport(config,'token','user-a',req);expect(t.scope).toBe(scope);expect(await t.apply(m)).toEqual({status:'applied',snapshot});expect(req.mock.calls[1][0]).toBe(config.url+'/rest/v1/rpc/chess_sync_apply');expect(JSON.parse(String(req.mock.calls[1][1]?.body)).p_operation_id).toBe(m.operationId);});
 });
+
+describe('durable conflict handling',()=>{
+ it('passes exact acknowledged revision to persistence before clearing queue',async()=>{
+  const o=memory();const ack=vi.spyOn(o,'acknowledge');
+  await drain(o,{scope,apply:async()=>({status:'applied',snapshot})});
+  expect(ack).toHaveBeenCalledWith(scope,m,snapshot);
+ });
+ it('persists conflicts and does not repeatedly upload blocked records',async()=>{
+  let rows:Pending[]=[pending];const o:Outbox={enqueue:async()=>{},list:async()=>rows,acknowledge:async()=>{throw Error('must not acknowledge conflict');},recordConflict:async(s,x,remote)=>{expect(s).toBe(scope);expect(x).toEqual(m);rows=[{...pending,conflict:{remote}}];}};
+  const apply=vi.fn<Transport['apply']>().mockResolvedValue({status:'conflict',snapshot});
+  expect((await drain(o,{scope,apply})).conflicts).toHaveLength(1);
+  expect(rows[0].conflict?.remote).toEqual(snapshot);
+  expect((await drain(o,{scope,apply})).applied).toBe(0);
+  expect(apply).toHaveBeenCalledTimes(1);
+ });
+ it('retains the pending operation when acknowledgement persistence fails',async()=>{
+  const o=memory();o.acknowledge=async()=>{throw Error('storage unavailable');};
+  expect((await drain(o,{scope,apply:async()=>({status:'applied',snapshot})})).error).toContain('storage unavailable');
+  expect(await o.list(scope)).toEqual([pending]);
+ });
+});
