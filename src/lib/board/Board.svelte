@@ -42,6 +42,7 @@
 
 	let el: HTMLElement;
 	let cg: Api | undefined;
+	let previousFen: string | undefined;
 
 	function config(): Config {
 		return {
@@ -77,6 +78,7 @@
 
 	$effect(() => {
 		cg = Chessground(el, untrack(config));
+		previousFen = untrack(() => fen);
 		return () => {
 			cg?.destroy();
 			cg = undefined;
@@ -84,7 +86,10 @@
 	});
 
 	$effect(() => {
-		cg?.set(config());
+		const next = config();
+		if (previousFen === fen) delete next.fen;
+		else { cg?.cancelMove(); previousFen = fen; }
+		cg?.set(next);
 	});
 </script>
 
