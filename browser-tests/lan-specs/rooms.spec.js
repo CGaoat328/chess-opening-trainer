@@ -115,3 +115,28 @@ test('a saved shared study reopens at its selected variation with new invitation
  await expect(page.getByText('Position note: Sicilian')).toBeVisible();
  expect(await page.getByLabel('editor invitation').inputValue()).not.toBe(oldInvite);
 });
+
+
+test('unfinished chess checkpoint resumes on a new LAN room with the original move history',async({page,browser})=>{
+ const contexts=[];try{
+  await create(page,'play');const white=await guest(browser,page,'white',contexts);
+  const oldInvite=await page.getByLabel('white invitation').inputValue();
+  await expect(white.getByText(/Revision 0 · white/)).toBeVisible();
+  await white.getByRole('button',{name:'Hide phone board'}).click();await command(white,'e4');
+  await expect(page.getByText(/Revision 1 · host/)).toBeVisible();
+  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Export unfinished game checkpoint'}).click();
+  const download=await downloaded,file=await download.path();expect(file).not.toBeNull();
+  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Close room',exact:true}).click();
+  await expect(page.getByText(/Room closed · Revision/)).toBeVisible();
+  await page.getByRole('button',{name:'Leave room',exact:true}).click();await page.reload();
+  await page.getByLabel('Game checkpoint file').setInputFiles(file);
+  await expect(page.getByText(/Prepared chess checkpoint: 1 recorded turns/)).toBeVisible();
+  await page.getByRole('button',{name:'Create LAN room'}).click();
+  await expect(page.getByText(/black to move · Revision 0 · host/)).toBeVisible();
+  expect(await page.getByLabel('white invitation').inputValue()).not.toBe(oldInvite);
+  const black=await guest(browser,page,'black',contexts);await expect(black.getByText(/Revision 0 · black/)).toBeVisible();
+  await black.getByRole('button',{name:'Hide phone board'}).click();await command(black,'e5');
+  await expect(page.getByText(/Revision 1 · host/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'2. e5 (from 1)',exact:true})).toBeVisible();
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
