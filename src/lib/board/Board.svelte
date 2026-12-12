@@ -114,11 +114,12 @@
 	});
 </script>
 
-<div class="board" bind:this={el}></div>
+<div class="board" class:interactive={!!movableColor||allowDrawing} bind:this={el}></div>
 
 <style>
 	.board {
 		width: 100%;
 		aspect-ratio: 1;
 	}
+	.board.interactive { touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
 </style>
