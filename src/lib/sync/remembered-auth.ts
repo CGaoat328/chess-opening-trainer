@@ -13,16 +13,18 @@ export class RememberedAuth{
  readonly key:string;
  private activeId:string|null=null;
  private stopped=false;
- constructor(private auth:AuthSession,config:CloudConfig,private storage:StoragePort,private lock:Lock,private uuid=()=>crypto.randomUUID()){this.key='oct.auth.v1:'+origin(config);}
+ constructor(private auth:AuthSession,config:CloudConfig,private storage:StoragePort,private lock:Lock,private uuid:()=>string=()=>crypto.randomUUID()){this.key='oct.auth.v1:'+origin(config);}
  private read(){return decodeRemembered(this.storage.getItem(this.key));}
  hasRemembered(){return this.storage.getItem(this.key)!==null;}
- private check(){if(this.activeId!==null){try{if(this.read()?.id!==this.activeId){this.auth.clear();this.stopped=true;}}catch{this.auth.clear();this.activeId=null;this.stopped=true;}}}
- info(){this.check();return this.auth.info();}
- credentials(){this.check();return this.auth.credentials();}
+ private check(){if(this.activeId!==null){try{if(this.read()?.id!==this.activeId){this.auth.clear();this.stopped=true;}}catch{this.auth.clear();this.stopped=true;}}}
+ info(){this.check();return this.stopped?null:this.auth.info();}
+ credentials(){this.check();return this.stopped?null:this.auth.credentials();}
  requestCode(email:string){return this.auth.requestCode(email);}
- async verify(email:string,code:string,remember:boolean){
+ async verify(email:string,code:string,remember:boolean){return this.signIn(()=>this.auth.verify(email,code),remember);}
+ async signInPassword(email:string,password:string,remember:boolean){return this.signIn(()=>this.auth.signInPassword(email,password),remember);}
+ private async signIn(action:()=>ReturnType<AuthSession['verify']>,remember:boolean){
   return this.lock(async()=>{if(this.hasRemembered())throw Error('Forget the previous remembered sign-in before changing accounts');
-   this.stopped=false;const s=await this.auth.verify(email,code);
+   this.stopped=false;this.activeId=null;const s=await action();
    if(this.stopped){this.auth.clear();throw Error('Sign-in cancelled');}
    if(remember){const refreshToken=this.auth.rotation();if(!s||!refreshToken){this.auth.clear();throw Error('Server did not return a renewable session');}
     const stored:Stored={version:1,id:this.uuid(),userId:s.userId,refreshToken};
