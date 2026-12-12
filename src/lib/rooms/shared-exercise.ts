@@ -31,3 +31,31 @@ export function readSharedExercise(text:string):SharedExercise{
  if(new TextEncoder().encode(text).length>SHARED_EXERCISE_MAX_BYTES)throw Error('Shared exercise exceeds the transfer limit.');
  return validateSharedExercise(JSON.parse(text));
 }
+
+
+export const SHARED_QUEUE_MAX_COUNT=30;
+export const SHARED_QUEUE_MAX_BYTES=64*1024;
+export type SharedExerciseQueue={version:1;kind:'oct-shared-exercise-queue';exercises:SharedExercise[]};
+export function validateSharedExerciseQueue(input:unknown):SharedExerciseQueue{
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid shared exercise queue.');
+ const q=input as Record<string,unknown>;
+ if(Object.keys(q).some(k=>!['version','kind','exercises'].includes(k))||q.version!==1||q.kind!=='oct-shared-exercise-queue'||!Array.isArray(q.exercises)||!q.exercises.length||q.exercises.length>SHARED_QUEUE_MAX_COUNT)throw Error('Invalid shared exercise queue size or format.');
+ const exercises=q.exercises.map(validateSharedExercise);
+ const keys=exercises.map(e=>e.fen.split(' ').slice(0,4).join(' '));
+ if(new Set(keys).size!==keys.length)throw Error('Duplicate exercise positions.');
+ return {version:1,kind:'oct-shared-exercise-queue',exercises};
+}
+export function sharePersonalQueue(puzzles:readonly Pick<Puzzle,'fen'|'best'|'pv'|'color'>[]):SharedExerciseQueue{
+ const exercises:SharedExercise[]=[],seen=new Set<string>();
+ for(const p of puzzles){
+  if(exercises.length>=SHARED_QUEUE_MAX_COUNT)break;
+  const exercise=sharePersonalExercise(p),key=exercise.fen.split(' ').slice(0,4).join(' ');
+  if(seen.has(key))continue;
+  seen.add(key);exercises.push(exercise);
+ }
+ return validateSharedExerciseQueue({version:1,kind:'oct-shared-exercise-queue',exercises});
+}
+export function readSharedExerciseQueue(text:string):SharedExerciseQueue{
+ if(new TextEncoder().encode(text).length>SHARED_QUEUE_MAX_BYTES)throw Error('Shared exercise queue exceeds the transfer limit.');
+ return validateSharedExerciseQueue(JSON.parse(text));
+}
