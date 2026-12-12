@@ -24,3 +24,10 @@ Keep the static adapter and base path consistent across build and preview. The K
 - **Rules and records.** Derive draw claims from legal checkers history so undo and reload recompute the same rights. Store offers and adjudicated results separately. Validate every PDN branch from its parent, keep original text and reuse the main path for engine review. See [rules and format boundaries](checkers.md).
 - **Cloud boundary.** Keep the [pilot](automatic-sync-design.md) opt-in, per origin and owner. A pending operation survives interruption. Reconnect permission expires with the panel. Rebase conflicts explicitly and preserve delete revisions. No production migration or change to deployment settings.
 - **Interaction model.** Use one Chessground adapter for chess, keeping user marks separate from hints. Tree node IDs own comments and drawings because equal positions can have different plans. Only a position and orientation cross the [practice-to-analysis handoff](analysis-workspaces.md). The original tab retains its mutable session.
+
+## Decisions for phases 95–98
+
+- Coordinate persistent mutations and backup snapshots under the existing Web Lock. Keep storage events advisory and fail closed on pending recovery. Unlocked clients require single-tab operation. See [coordination limits](restore.md).
+- Separate browsing metadata from originals. Stream bounded batches from the existing game store and fetch full records on demand in My Games. Retain source-specific identity and checkpoint keys. See [measurements](library-benchmark.md).
+- Keep the quota and receipt maintenance experiment outside automatic migrations. Rehearse against a disposable copy. Hosted use requires approval and operational cost review. See [recovery plan](automatic-sync-design.md).
+- Extend the analysis tree with optional header, variation introduction and glyph data. Rebuild parent-first IDs after structural edits and remap position notes and marks. Use the legally replayed path for both repetition and engine evaluation. Keep line export separate from [annotated study transfer](analysis-workspaces.md).

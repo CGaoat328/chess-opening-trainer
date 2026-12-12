@@ -38,9 +38,26 @@ The previous review point was `cb4f905`. The new work is for review on `feature/
 - **93 — [Sync readiness](automatic-sync-design.md).** Cancellable reconnect, stronger response checks, simulated two-device conflicts and local PostgreSQL isolation checks. Quota and retention proposals require approval and implementation. Keep hosted sync disabled.
 - **94 — [Shared board interactions](analysis-workspaces.md).** Unified chess replay, drawings, move navigation, flip in training, per-position notes, tap marking and independent analysis from practice and review. The interaction audit follows the requested tasks. Exact Chess.com parity and physical device checks remain open.
 
-## Recommended next batch
+## Phases 95–98 on draft PR #16
 
-1. **95 — Release and recovery acceptance.** Test Safari and installed iPhone upgrades, offline engine startup, touch gestures, low storage and real process interruption. Exercise concurrent writers on separate tabs and compare restored IDs and content with originals.
-2. **96 — Interoperability and scale.** Obtain representative third-party PDNs and check them against the official specification. Exercise authorized public account imports, throttling and browser memory on diverse long games. Profile cold opening indexing before changing caching.
-3. **97 — Sync release gates.** Rehearse migration and rollback in an approved disposable Supabase project, including actual auth, RLS, owner quotas, expiry, erasure and cost limits. Keep production disabled until approved.
-4. **98 — Analysis workflow.** Test physical touch and external keyboards, then consider exporting annotated PGN variations and carrying full history into exploration for repetition-sensitive analysis.
+Development resumed from `06cb78b`. These changes are review candidates. Production synchronization and release remain disabled.
+
+- **95 — Device and storage resilience.** Shared Web Locks, pending-restore notifications, stale repertoire edit checks and single-tab fallback. Tests cover quota injection, interrupted rollback, closing the writer tab, upgrades and repeated transfer. The [iPhone checklist](offline-pwa.md) remains manual. The intermittent WebKit navigation error has no confirmed cause.
+- **96 — Import performance and interoperability.** [History updates](sync.md) serialize per provider, verify archive ownership and handle delayed retries. Scope the library by saved identity. Browse metadata in batches, retrieve originals for replay and export, and support [extended English PDN](checkers.md). [Profiles](library-benchmark.md) cover Node up to 25k and browser storage up to 50k. Live histories and a diverse long-game engine throughput profile remain open.
+- **97 — Sync readiness.** [Disposable SQL rehearsal](automatic-sync-design.md) covers isolation, receipts, quotas, reserved deletion capacity and snapshot restoration. Hosted Auth, retention scheduling, cost controls and disaster recovery objectives require explicit approval.
+- **98 — [Advanced analysis](analysis-workspaces.md).** Annotated PGN, sibling promotion and pruning, clipboard fallback, repetition-sensitive evaluation and validated history transfer. Current Chess.com shortcut documentation and live third-party round trips remain unverified.
+
+## Proposed continuation
+
+| Phase | Existing foundation | Next acceptance target |
+| --- | --- | --- |
+| 99 — Whole-history analytics audit | Dashboard totals, rating series, account ownership and signed reports | Reconcile counts by source, identity, both-player matches, duplicate URLs, missing dates and stale reports. Profile incremental queries and long-game analysis. |
+| 100 — Personalized curriculum | Current curriculum, goals, due puzzles and recall | Rank sessions using verified evidence, available time and player feedback. Explain recommendations and test sparse histories. |
+| 101 — Repertoire weakness detection | Explorer gaps, preparation, recall and bulk weaknesses | Combine repeated deviations, frequency and engine loss with minimum sample sizes. Link evidence to the exact position. |
+| 102 — Opening trainer and practice | Guided drills, hints, backtracking and analysis handoffs | Test branching practice and returns to the original task without double-counting attempts. |
+| 103 — Progress analytics | Training log, review events and mastery history | Separate practice volume from improvement over time. Test timezone boundaries, transfers and incomplete histories. |
+| 104 — Navigation and mobile polish | Shared board, responsive routes, offline worker and tap marking | Complete physical Safari and Home Screen checks, keyboard focus, touch targets and interrupted navigation diagnostics. |
+| 105 — Release candidate | Validation, security, browser, benchmark and pilot workflows | Freeze a candidate, test upgrades, offline rollback and backup equivalence. Resolve regressions and document external acceptance. |
+| 106 — Authorized release | Existing Pages configuration | Require explicit release approval, a verified candidate and rollback point before merging or deploying. Cloud enablement requires separate review. |
+
+Start with 99–101 so curriculum and weakness detection rely on reconciled account statistics. Continue physical-device and interoperability acceptance independently.
