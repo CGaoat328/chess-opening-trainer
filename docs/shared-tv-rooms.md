@@ -112,3 +112,7 @@ The Phase 105 browser workflow now exercises actual loopback HTTP companion conn
 ### QR pairing checkpoint
 
 LAN invitations now have an explicit Show QR button for each seat/guest. The code is generated locally (no remote QR provider), includes the same fragment-based invitation URL, and can be hidden after joining. Room role tokens remain bearer credentials; only show the appropriate QR to the intended guest. The encoder accepts ASCII URLs up to 271 bytes; longer links fall back to manual copy. Independent reference matrix tests are included; actual camera scanning on a television remains a physical-device check.
+
+### Private study and annotation controls
+
+Guest controllers can start a local private board, navigate a line and explicitly propose its selected continuation. The host can accept a legal proposal at its original position or reject it; the shared tree is not changed by private exploration. Pending proposals are visible only to the author and host, bounded to 4 per guest/32 total, removed on guest revocation. Notes and arrows/circles attach to shared study positions and are included when saving a workspace. Challenge snapshots exclude these annotations and proposals. Earlier study data that a participant has already seen cannot be recalled. The private board is ephemeral and is not preserved when leaving the room or entering a group challenge.

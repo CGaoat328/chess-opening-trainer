@@ -153,3 +153,7 @@ Extended browser workflow with an independent-profile LAN suite against the real
 ### Phase 105 — local QR invitations
 
 LAN host can display a QR code for an explicitly selected seat or challenge guest. The local fixed-version byte encoder has bounded ASCII capacity, Reed–Solomon parity, format/version data and mask selection. All eight matrices matched independently generated reference matrices for a synthetic invitation. No role URL or token goes to an external QR service. Manual links remain fallback; scanning from a physical TV/phone is not yet tested. The preceding checkers commit passed app validation, audit, benchmark and major-dependency checks; remaining workflows and the expanded LAN suite must finish.
+
+### Phase 105 — collaborative study refinement (candidate)
+
+Private guest variations use a local analysis copy, bounded 40-ply proposal path, explicit submission and host acceptance/rejection. Current parent node and FEN must match on submission and acceptance. Other guests do not receive the proposal. Per-position notes and normalized arrows/squares save with shared workspaces. Challenge snapshots withhold annotations, notes and proposals. Pending proposals are ephemeral and do not record training events. No external service. CI required.

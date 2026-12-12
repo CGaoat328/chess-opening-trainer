@@ -2,6 +2,7 @@ import {randomId} from './id';
 import {Chess} from 'chess.js';
 import {createTree,addMove,selectNode,pathTo,type Tree} from '../analysis/tree';
 import {navigationTarget} from '../analysis/navigation';
+import {validMarks,type Mark} from '../analysis/annotations';
 import {initial,play,replay,drawClaims,type Position} from '../local-play/checkers';
 export type RoomMode='play'|'study'|'bot'|'checkers';
 export type CheckersState={position:Position;paths:number[][];drawOffer?:'white'|'black';drawReason?:string};
@@ -11,11 +12,12 @@ export type Role='host'|'white'|'black'|'editor'|'spectator'|'guest';
 export type SeatRole=Exclude<Role,'host'|'guest'>;
 export type GuestInvite={id:string;token:string;name:string};
 export type Challenge={id:string;status:'collecting'|'revealed';prompt:string;submitted:number;participants:number;expected?:string;answers?:{name:string;san:string;correct?:boolean}[]};
+export type Proposal={id:string;guest:string;base:number;fen:string;moves:string[];san:string[];note:string};
 export type Access={roomId:string;token:string};
-export type RoomAction={kind:'move';uci:string}|{kind:'navigate';direction:'start'|'previous'|'next'|'end'|'previous-variation'|'next-variation'}|{kind:'select';node:number}|{kind:'engine';enabled:boolean}|{kind:'evaluation';lines:EngineLine[]}|{kind:'flip'}|{kind:'close'}|{kind:'revoke';role:SeatRole}|{kind:'checker-move';path:number[]}|{kind:'checker-offer'}|{kind:'checker-accept'}|{kind:'checker-decline'}|{kind:'checker-claim';claim:'quiet'|'repetition';move?:string}|{kind:'add-guest'}|{kind:'revoke-guest';id:string}|{kind:'challenge-start';prompt:string;expected?:string}|{kind:'guess';uci:string}|{kind:'challenge-reveal'}|{kind:'challenge-end'};
+export type RoomAction={kind:'move';uci:string}|{kind:'navigate';direction:'start'|'previous'|'next'|'end'|'previous-variation'|'next-variation'}|{kind:'select';node:number}|{kind:'engine';enabled:boolean}|{kind:'evaluation';lines:EngineLine[]}|{kind:'flip'}|{kind:'close'}|{kind:'revoke';role:SeatRole}|{kind:'checker-move';path:number[]}|{kind:'checker-offer'}|{kind:'checker-accept'}|{kind:'checker-decline'}|{kind:'checker-claim';claim:'quiet'|'repetition';move?:string}|{kind:'annotate';node:number;marks:Mark[]}|{kind:'note';node:number;text:string}|{kind:'propose';base:number;fen:string;moves:string[];note:string}|{kind:'proposal-decision';id:string;accept:boolean}|{kind:'add-guest'}|{kind:'revoke-guest';id:string}|{kind:'challenge-start';prompt:string;expected?:string}|{kind:'guess';uci:string}|{kind:'challenge-reveal'}|{kind:'challenge-end'};
 export type Command={id:string;revision:number;action:RoomAction};
-export type Snapshot={version:1;roomId:string;mode:RoomMode;revision:number;tree:Tree;orientation:'white'|'black';result:string;closed:boolean;hostActive:boolean;humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard';engineEnabled?:boolean;evaluation?:EngineLine[];challenge?:Challenge;checkers?:CheckersState};
-export type RoomView={role:Role;snapshot:Snapshot;invites?:Partial<Record<SeatRole,string>>;guests?:GuestInvite[];ownGuess?:string;duplicate?:boolean};
+export type Snapshot={version:1;roomId:string;mode:RoomMode;revision:number;tree:Tree;orientation:'white'|'black';result:string;closed:boolean;hostActive:boolean;humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard';engineEnabled?:boolean;evaluation?:EngineLine[];challenge?:Challenge;comments?:Record<string,string>;annotations?:Record<string,Mark[]>;checkers?:CheckersState};
+export type RoomView={role:Role;snapshot:Snapshot;invites?:Partial<Record<SeatRole,string>>;guests?:GuestInvite[];ownGuess?:string;proposals?:Proposal[];duplicate?:boolean};
 const roles=['white','black','editor','spectator'] as const;
 const directions=['start','previous','next','end','previous-variation','next-variation'] as const;
 const tokenPattern=/^[a-f0-9-]{36}$/i;
@@ -36,6 +38,10 @@ export function parseCommand(x:unknown):Command{
  case 'checker-accept':action={kind:'checker-accept'};break;
  case 'checker-decline':action={kind:'checker-decline'};break;
  case 'checker-claim':if(!['quiet','repetition'].includes(a.claim)||a.move!==undefined&&(typeof a.move!=='string'||a.move.length>64))throw Error('Invalid draw claim.');action={kind:'checker-claim',claim:a.claim,...(a.move?{move:a.move}:{})};break;
+ case 'annotate':if(!Number.isSafeInteger(a.node)||a.node<0||!validMarks(a.marks))throw Error('Invalid board marks.');action={kind:'annotate',node:a.node,marks:a.marks.map(m=>({...m}))};break;
+ case 'note':if(!Number.isSafeInteger(a.node)||a.node<0||typeof a.text!=='string'||a.text.length>2000)throw Error('Invalid position note.');action={kind:'note',node:a.node,text:a.text};break;
+ case 'propose':if(!Number.isSafeInteger(a.base)||a.base<0||typeof a.fen!=='string'||a.fen.length>128||!Array.isArray(a.moves)||a.moves.length<1||a.moves.length>40||!a.moves.every(m=>typeof m==='string'&&/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m))||typeof a.note!=='string'||a.note.length>1000)throw Error('Invalid variation proposal.');action={kind:'propose',base:a.base,fen:a.fen,moves:[...a.moves],note:a.note};break;
+ case 'proposal-decision':if(typeof a.id!=='string'||!tokenPattern.test(a.id)||typeof a.accept!=='boolean')throw Error('Invalid proposal decision.');action={kind:'proposal-decision',id:a.id,accept:a.accept};break;
  case 'add-guest':action={kind:'add-guest'};break;
  case 'revoke-guest':if(typeof a.id!=='string'||!tokenPattern.test(a.id))throw Error('Invalid guest identifier.');action={kind:'revoke-guest',id:a.id};break;
  case 'challenge-start':if(typeof a.prompt!=='string'||!a.prompt.trim()||a.prompt.length>200||a.expected!==undefined&&(typeof a.expected!=='string'||! /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(a.expected)))throw Error('Invalid challenge.');action={kind:'challenge-start',prompt:a.prompt.trim(),...(a.expected?{expected:a.expected}:{})};break;
@@ -68,6 +74,7 @@ export class Room {
  readonly id:string;readonly hostToken:string;readonly createdAt:number;
  private invitations:Partial<Record<SeatRole,string>>;
  private guests:GuestInvite[]=[];private nextGuest=1;
+ private proposals:{owner:string;value:Proposal}[]=[];
  private expected:string|undefined;private guesses=new Map<string,{name:string;uci:string;san:string}>();
  private state:Snapshot;private lastHost:number;
  private receipts=new Map<string,{token:string;signature:string}>();
@@ -97,9 +104,9 @@ export class Room {
  read(token:string,now=Date.now()):RoomView{
   const role=this.role(token);if(role==='host'&&!this.state.closed)this.lastHost=now;
   const snapshot=structuredClone({...this.state,hostActive:this.active(now)});
-  if(snapshot.challenge){snapshot.tree=createTree(snapshot.tree.nodes[snapshot.tree.current].fen);delete snapshot.evaluation;snapshot.engineEnabled=false;}
+  if(snapshot.challenge){snapshot.tree=createTree(snapshot.tree.nodes[snapshot.tree.current].fen);delete snapshot.evaluation;delete snapshot.comments;delete snapshot.annotations;snapshot.engineEnabled=false;}
   const ownGuess=role==='guest'?this.guesses.get(token)?.san:undefined;
-  return {role,snapshot,...(role==='host'?{invites:{...this.invitations},guests:structuredClone(this.guests)}:{}),...(ownGuess?{ownGuess}:{})};
+  return {role,snapshot,...(role==='host'?{invites:{...this.invitations},guests:structuredClone(this.guests)}:{}),...(ownGuess?{ownGuess}:{}),...(!snapshot.challenge&&(role==='host'||role==='guest')?{proposals:structuredClone(this.proposals.filter(p=>role==='host'||p.owner===token).map(p=>p.value))}:{})};
  }
  apply(token:string,input:unknown,now=Date.now()):RoomView{
   const role=this.role(token),command=parseCommand(input),signature=JSON.stringify(command);
@@ -131,8 +138,21 @@ export class Room {
    case 'checker-offer':if(!canCheckers(s,role)||!s.checkers||s.checkers.drawOffer||!s.checkers.paths.length)throw Error('Draw offer not available.');s.checkers={...s.checkers,drawOffer:role as 'white'|'black'};break;
    case 'checker-accept':case 'checker-decline':{const c=s.checkers;if(s.mode!=='checkers'||!c?.drawOffer||s.result!=='*'||role!==(c.drawOffer==='white'?'black':'white'))throw Error('Only the other seat may respond to the draw offer.');const {drawOffer,...rest}=c;s.checkers=a.kind==='checker-accept'?{...rest,position:{...c.position,result:'1/2-1/2'},drawReason:'Draw agreed'}:rest;if(a.kind==='checker-accept')s.result='1/2-1/2';break;}
    case 'checker-claim':{if(!canCheckers(s,role)||!s.checkers)throw Error('Draw claim unavailable.');const claims=drawClaims(replay(s.checkers.paths));if(a.claim==='quiet'?!claims.quiet:!a.move||!claims.repeat.includes(a.move))throw Error('Draw claim is not valid.');const {drawOffer,...rest}=s.checkers;s.checkers={...rest,position:{...rest.position,result:'1/2-1/2'},drawReason:a.claim==='quiet'?'40 moves each without progress':'Third occurrence with intended move '+a.move};s.result='1/2-1/2';break;}
+   case 'annotate':{if(!canStudy(s,role)||a.node!==s.tree.current)throw Error('Annotation position changed.');const annotations={...s.annotations,[a.node]:a.marks};if(Object.values(annotations).reduce((n,marks)=>n+marks.length,0)>2000)throw Error('Room annotation limit reached.');s.annotations=annotations;break;}
+   case 'note':{if(!canStudy(s,role)||a.node!==s.tree.current)throw Error('Note position changed.');const comments={...s.comments,[a.node]:a.text};if(Object.values(comments).reduce((n,t)=>n+t.length,0)>50000)throw Error('Room note limit reached.');s.comments=comments;break;}
+   case 'propose':{
+    if(role!=='guest'||s.mode!=='study'||s.challenge||this.proposals.length>=32||this.proposals.filter(p=>p.owner===token).length>=4)throw Error('Proposal unavailable or pending limit reached.');
+    if(a.base!==s.tree.current||s.tree.nodes[a.base]?.fen!==a.fen)throw Error('Public position changed. Return to the current board before proposing.');
+    let t=s.tree;const san:string[]=[];for(const uci of a.moves){t=addMove(t,uci);const n=t.nodes[t.current];if(n.uci!==uci)throw Error('Invalid proposal promotion.');san.push(n.san);if(t.nodes.length>2048||pathTo(t).length>513)throw Error('Variation exceeds room limit.');}
+    this.proposals.push({owner:token,value:{id:randomId(),guest:this.guests.find(g=>g.token===token)!.name,base:a.base,fen:a.fen,moves:a.moves,san,note:a.note}});break;
+   }
+   case 'proposal-decision':{
+    if(role!=='host'||!canStudy(s,role))throw Error('Only the host can decide proposals.');const p=this.proposals.find(p=>p.value.id===a.id);if(!p)throw Error('Proposal unavailable.');
+    if(a.accept){const v=p.value;if(s.tree.current!==v.base||s.tree.nodes[v.base]?.fen!==v.fen)throw Error('Return to the proposal starting position before accepting.');let t=s.tree;for(const uci of v.moves){t=addMove(t,uci);if(t.nodes.length>2048||pathTo(t).length>513)throw Error('Variation exceeds room limit.');}s.tree=t;delete s.evaluation;}
+    this.proposals=this.proposals.filter(x=>x!==p);break;
+   }
    case 'add-guest':if(role!=='host'||s.mode!=='study'||s.challenge||this.guests.length>=8)throw Error('Guest cannot be added now (maximum eight).');this.guests.push({id:randomId(),token:randomId(),name:'Guest '+this.nextGuest++});break;
-   case 'revoke-guest':if(role!=='host'||s.challenge||!this.guests.some(g=>g.id===a.id))throw Error('Guest cannot be revoked during a challenge.');this.guests=this.guests.filter(g=>g.id!==a.id);break;
+   case 'revoke-guest':if(role!=='host'||s.challenge||!this.guests.some(g=>g.id===a.id))throw Error('Guest cannot be revoked during a challenge.');this.proposals=this.proposals.filter(p=>p.owner!==this.guests.find(g=>g.id===a.id)?.token);this.guests=this.guests.filter(g=>g.id!==a.id);break;
    case 'challenge-start':{
     if(role!=='host'||s.mode!=='study'||s.challenge||!this.guests.length)throw Error('Only the host can start a challenge with invited guests.');const c=roomPosition(s.tree);if(!c.moves().length)throw Error('No legal guesses in this position.');
     if(a.expected){const m=c.move({from:a.expected.slice(0,2),to:a.expected.slice(2,4),promotion:a.expected[4]});if(m.from+m.to+(m.promotion||'')!==a.expected)throw Error('Expected move must be legal.');}
