@@ -34,3 +34,7 @@ Use an isolated HTTPS preview origin and synthetic data only. Record commit, iPh
 WebKit previously reported an internal navigation error after offline engine startup. The proxy test retains the failing navigation and attaches controller and cached Play paths before it. Run the disconnected scenario repeatedly with --repeat-each=5 and inspect traces. A successful rerun does not establish the cause.
 
 A separate mobile WebKit run reached Play, then lost the IndexedDB connection during local play. Play retries an IndexedDB UnknownError once after 250 ms for a local game put with the same ID or a saved-list read. A persistent write failure offers Retry save. Keep the tab open and retry before switching games. A failed list refresh after a committed save reports that the game was saved. Synthetic connection failures cover both retry outcomes. This does not establish why WebKit disconnected or guarantee recovery after OS termination.
+
+## Phase 104 mobile follow-up
+
+On a physical iPhone, check the full-width navigation menus in portrait and landscape, safe areas, long labels, scrolling the menu with VoiceOver, and return to the selected route. Verify paused puzzle recovery by solving one decision, requesting a hint, reloading and resuming; confirm committed review appears only once. The tab-local checkpoint is not a guarantee after force-close. Record Safari and installed Home Screen results separately. No physical device result is available from GitHub CI. Existing disconnected-origin assertions remain enabled.
