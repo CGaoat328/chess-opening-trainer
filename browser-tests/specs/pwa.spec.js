@@ -76,6 +76,11 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+  // Newly added local-first tools must be available from the same installed cache.
+  for(const [route,title] of [['cards','My cards'],['guided-learning','Guided games & notation'],['checkers-editor','Checkers editor'],['curriculum','Opening curriculum'],['backup','Backup & restore']]){
+   await page.goto('./'+route,{waitUntil:'domcontentloaded'});
+   await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+  }
  }finally{
   // Do not reuse the browser-bound request fixture during failure recovery.
   const cleanup=await apiRequest.newContext();
