@@ -9,6 +9,7 @@ test('local checkers exports dated PDN for another library and scoped result fil
  await page.getByRole('button',{name:'Square 13',exact:true}).click();
  await expect(page.getByText('1 recorded turns')).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByRole('link',{name:'Game library',exact:true}).click();
  const pending=page.waitForEvent('download');
  await page.getByRole('button',{name:'Export all PDNs'}).click();
@@ -63,6 +64,7 @@ test('a pending offer survives reload and an agreed draw can be undone',async({p
  await page.getByRole('button',{name:'Accept draw'}).click();
  await expect(page.getByText('Draw agreed')).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Saved games',exact:true}).click();
  await page.locator('.saved').filter({hasText:'1/2-1/2'}).click();
  await expect(page.getByText('Game ended: 1/2-1/2')).toBeVisible();
  await page.getByRole('button',{name:'Undo turn'}).click();
