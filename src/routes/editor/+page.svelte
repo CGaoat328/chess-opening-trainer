@@ -1,5 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
+ import {playableStart} from '$lib/local-play/custom-start';
  import type {Square} from 'chess.js';
  import {base} from '$lib/base';
  import Board from '$lib/board/Board.svelte';
@@ -19,6 +20,7 @@
  let squares=$derived(ranks.flatMap(r=>files.map(f=>(f+r) as Square)));
  let outside=$derived($preferences.coordinates&&$preferences.coordinateStyle==='outside');
  let analysisUrl=$derived(base+'/analysis#'+new URLSearchParams({fen,side:orientation}));
+ let playable=$derived.by(()=>{if(!validation.valid)return false;try{playableStart(fen);return true;}catch{return false;}});
  const glyphs:Record<PieceCode,string>={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
  const names:Record<string,string>={k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'};
  function pieceName(p:PieceCode){return (p===p.toUpperCase()?'White ':'Black ')+names[p.toLowerCase()];}
@@ -69,7 +71,7 @@
     <label>Move number <input type="number" min="1" max="999999" value={position.fullmove} onchange={e=>{const v=e.currentTarget.valueAsNumber;if(Number.isSafeInteger(v)&&v>=1&&v<=999999)commit({...position,fullmove:v});}}/></label>
    </details>
    <p class="validation" class:valid={validation.valid} role="status">{validation.message}</p>
-   {#if validation.valid}<a class="primary" href={analysisUrl} target="_blank" rel="noopener">Analyze position ↗</a><button onclick={()=>cardSource={fen,orientation}}>Create position card</button>{:else}<button class="primary" disabled>Analyze position</button>{/if}
+   {#if validation.valid}<a class="primary" href={analysisUrl} target="_blank" rel="noopener">Analyze position ↗</a>{#if playable}<a href={base+'/play#'+new URLSearchParams({fen,side:orientation})} target="_blank" rel="noopener">Play from position ↗</a>{:else}<button disabled>Play from position</button>{/if}<button onclick={()=>cardSource={fen,orientation}}>Create position card</button>{:else}<button class="primary" disabled>Analyze position</button>{/if}
    <details><summary>FEN import / export</summary>
     <label>Current FEN <textarea readonly value={fen} rows="3"></textarea></label><button onclick={copy} disabled={!validation.valid}>Copy FEN</button>
     <label>Paste FEN <textarea bind:value={input} rows="3"></textarea></label><button onclick={load}>Load FEN</button>
