@@ -42,11 +42,11 @@ export function decode(raw:string):Backup{
  require(g.humanColor===undefined||['white','black'].includes(String(g.humanColor)),'Invalid color');
  require(g.difficulty===undefined||['easy','medium','hard'].includes(String(g.difficulty)),'Invalid difficulty');
  if(g.url){const u=new URL(String(g.url));require(u.protocol==='https:'&&['www.chess.com','chess.com','lichess.org'].includes(u.hostname),'Invalid game URL');}
- if(g.variant==='checkers'){require(Array.isArray(g.paths)&&g.paths.every(p=>Array.isArray(p)&&p.length>=2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<64))&&text(g.pdn),'Invalid checkers moves');require(g.startFen===undefined||(g.source==='pdn'&&text(g.startFen)),'Invalid checkers start');
+ if(g.variant==='checkers'){require(Array.isArray(g.paths)&&g.paths.every(p=>Array.isArray(p)&&p.length>=2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<64))&&text(g.pdn),'Invalid checkers moves');require(g.startFen===undefined||((g.source==='pdn'||g.source==='local'&&!g.series&&!g.tournament)&&text(g.startFen)),'Invalid checkers start');
  require(g.drawOffer===undefined||(g.result==='*'&&['pending','declined'].includes(String(g.drawOffer))),'Invalid draw offer');
  require(g.drawReason===undefined||(g.result==='1/2-1/2'&&text(g.drawReason)),'Invalid draw reason');
  replay(g.paths as number[][],g.startFen);
- if(g.source==='pdn'){
+ if(g.source==='pdn'||g.startFen!==undefined){
   const pdn=parsePdn(g.pdn);
   require(pdn.startFen===g.startFen&&pdn.result===g.result&&JSON.stringify(pdn.paths)===JSON.stringify(g.paths),'Checkers history differs from PDN');
  }
