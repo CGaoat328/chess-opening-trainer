@@ -3,7 +3,7 @@
  import Board from './Board.svelte';
  import {preferences} from './preferences';
  import {cardPosition,renderPositionCard,type CardSource,type CardOptions} from './position-card';
- import {resolveCardAnswer,answerCard,validateCard,type SavedCard} from './card-collection';
+ import {resolveCardLine,answerMoves,answerCard,validateCard,type SavedCard} from './card-collection';
  import {saveCard} from './card-storage';
  import {randomId} from '$lib/rooms/id';
  let {source,onclose,saved,onsaved}:{source:CardSource;onclose:()=>void;saved?:SavedCard;onsaved?:()=>void}=$props();
@@ -13,7 +13,7 @@
  let mode=$state<CardOptions['mode']>(initial?.options.mode??(info?.terminal?'diagram':'challenge'));
  let orientation=$state<CardOptions['orientation']>(initial?.options.orientation??(info?.terminal?snapshot.orientation:info?.parsed.turn==='b'?'black':'white'));
  let theme=$state<CardOptions['theme']>(initial?.options.theme??untrack(()=>$preferences.theme));
- let title=$state(initial?.title??''),collection=$state(initial?.collection??'General'),answer=$state(initial?.answer?.uci??''),explanation=$state(initial?.answer?.explanation??''),stored=$state<SavedCard|undefined>(initial),saving=$state(false),back=$state(false);
+ let title=$state(initial?.title??''),collection=$state(initial?.collection??'General'),answer=$state(initial?answerMoves(initial).join(' '):''),explanation=$state(initial?.answer?.explanation??''),stored=$state<SavedCard|undefined>(initial),saving=$state(false),back=$state(false);
  let question=$state(initial?.options.question??''),includeMoves=$state(initial?.options.includeMoves??false),url=$state(''),file=$state<File|null>(null),message=$state(''),busy=$state(false);
  let dialog:HTMLDialogElement;
  let generation=0;
@@ -21,7 +21,8 @@
  function setMode(next:CardOptions['mode']){back=false;mode=next;orientation=next==='challenge'?(info?.parsed.turn==='b'?'black':'white'):snapshot.orientation;invalidate();}
  function draft():SavedCard{
   const now=Date.now(),base={id:stored?.id??randomId(),createdAt:stored?.createdAt??now,updatedAt:Math.max(now,(stored?.updatedAt??0)+1),title:title.trim()||question.trim().slice(0,100)||'Chess position',collection:collection.trim()||'General',source:snapshot,options:{mode,orientation,question,includeMoves,theme}};
-  const solution=mode==='challenge'&&answer.trim()?{uci:resolveCardAnswer(snapshot,answer).uci,explanation}:undefined;
+  const moves=mode==='challenge'&&answer.trim()?resolveCardLine(snapshot,answer.trim().split(/\s+/)).steps.map(m=>m.uci):[];
+  const solution=moves.length?{uci:moves[0],...(moves.length>1?{continuation:moves.slice(1)}:{}),explanation}:undefined;
   return validateCard({...base,...(solution?{answer:solution}:{})});
  }
  async function save(){if(saving)return;saving=true;try{const row=draft();await saveCard(row,stored?.updatedAt??null);stored=row;title=row.title;collection=row.collection;message='Card saved on this device.';onsaved?.();}catch(e){message='Could not save card: '+String(e);}finally{saving=false;}}
@@ -66,7 +67,7 @@
    {#if info.history.length}<label class="check"><input type="checkbox" bind:checked={includeMoves} onchange={invalidate}/> Include up to six preceding moves</label>{/if}
    <p class="muted">{info.proven?'Replayed from the standard starting position.':'Custom starting position: basic legality checked; historical reachability not proven.'}</p>
    <p class="muted">Only the selected position and chosen text are included. No engine arrows, answer, player names or future moves. The PNG includes castling and en passant rights; it does not contain complete repetition history.</p>
-   <details><summary>Save to my cards / add answer</summary><label>Card title <input maxlength="100" bind:value={title}/></label><label>Collection <input maxlength="80" bind:value={collection}/></label>{#if mode==='challenge'}<label>Answer move (optional, SAN or coordinates) <input maxlength="20" bind:value={answer} oninput={()=>{back=false;invalidate();}} placeholder="e.g. Nf3 or g1f3"/></label><label>Explanation <textarea maxlength="200" rows="3" bind:value={explanation} oninput={invalidate}></textarea></label><p class="muted">Your answer is checked for legality, not whether it is the best move.</p>{/if}<button onclick={save} disabled={saving}>{stored?'Save changes':'Save card'}</button><p class="muted">Cards have their own backup on the My cards page.</p></details>
+   <details><summary>Save to my cards / add answer</summary><label>Card title <input maxlength="100" bind:value={title}/></label><label>Collection <input maxlength="80" bind:value={collection}/></label>{#if mode==='challenge'}<label>Answer move (optional, SAN or coordinates) <input maxlength="160" bind:value={answer} oninput={()=>{back=false;invalidate();}} placeholder="e.g. e4 e5 Nf3"/></label><label>Explanation <textarea maxlength="200" rows="3" bind:value={explanation} oninput={invalidate}></textarea></label><p class="muted">Enter one move or up to 16 half-moves, separated by spaces, without move numbers. Opponent replies are played automatically during practice. Legality is checked, not engine optimality.</p>{/if}<button onclick={save} disabled={saving}>{stored?'Save changes':'Save card'}</button><p class="muted">Cards have their own backup on the My cards page.</p></details>
    {#if mode==='challenge'&&answer.trim()}<label>Image side <select value={back?'answer':'front'} onchange={e=>{back=e.currentTarget.value==='answer';invalidate();}}><option value="front">Question (no answer)</option><option value="answer">Answer — separate image</option></select></label>{/if}
    <button class="primary" onclick={preview} disabled={busy}>{busy?'Creating image…':'Generate PNG'}</button>
    {#if file&&url}<div class="actions"><a download={file.name} href={url}>Save PNG</a><button onclick={copy}>Copy image</button><button onclick={share}>Share image</button></div>{/if}
