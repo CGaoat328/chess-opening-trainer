@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {test,expect,request as apiRequest} from '@playwright/test';
 const fixture='[Event "Browser smoke test"]\n[White "TestWhite"]\n[Black "TestBlack"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 *';
 async function go(page,path=''){await page.goto(path?'/chess-opening-trainer/'+path:'/chess-opening-trainer/');}
@@ -1007,7 +1008,7 @@ test('custom chess position is explicitly started, saved, and rematched with swa
 });
 
 
-test('fixed match series alternates colours and restores the latest round from match history',async({page})=>{
+async function finishFirstRound(page){
  await go(page,'players');
  for(const name of ['Series A','Series B']){
   await page.getByLabel('Player name',{exact:true}).fill(name);
@@ -1022,8 +1023,70 @@ test('fixed match series alternates colours and restores the latest round from m
  await expect(page.locator('.series-score')).toContainText('Round 1');
  await move(page,'f2','f3');await move(page,'e7','e5');await move(page,'g2','g4');await move(page,'d8','h4');
  await expect(page.getByRole('button',{name:'Start next round',exact:true})).toBeEnabled();
+ return {first,second};
+}
+
+async function storedRounds(page){
+ return page.evaluate(async()=>{
+  const db=await new Promise((resolve,reject)=>{
+   const open=indexedDB.open('personal-chess-history');
+   open.onsuccess=()=>resolve(open.result);
+   open.onerror=()=>reject(open.error);
+  });
+  try{
+   return await new Promise((resolve,reject)=>{
+    const query=db.transaction('games').objectStore('games').getAll();
+    query.onsuccess=()=>resolve(query.result.filter(g=>g.series).map(g=>g.series.round).sort());
+    query.onerror=()=>reject(query.error);
+   });
+  }finally{db.close();}
+ });
+}
+
+test('aborted second round can be retried once without losing the first result',async({page})=>{
+ await finishFirstRound(page);
+ await page.evaluate(()=>{
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,...keys){
+   const request=put.call(this,value,...keys);
+   if(this.name==='games'&&value.series?.round===2){
+    IDBObjectStore.prototype.put=put;
+    this.transaction.abort();
+   }
+   return request;
+  };
+ });
  await page.getByRole('button',{name:'Start next round',exact:true}).click();
+ await expect(page.getByText(/Save failed. Keep this tab open/)).toBeVisible();
+ expect(await storedRounds(page)).toEqual([1]);
+ await page.getByRole('button',{name:'Retry save',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ expect(await storedRounds(page)).toEqual([1,2]);
+ await page.reload();
  await expect(page.locator('.series-score')).toContainText('Round 2');
+ await expect(page.locator('.series-score')).toContainText('Series A 0 – 1 Series B');
+});
+
+test('fixed match series alternates colours and restores the latest round from match history',async({page})=>{
+ const {first,second}=await finishFirstRound(page);
+ const start=page.getByRole('button',{name:'Start next round',exact:true});
+ await start.evaluate(button=>{
+  window.roundEvents=[];
+  for(const type of ['pointerdown','pointerup','click']){
+   document.addEventListener(type,e=>window.roundEvents.push({
+    type,onButton:button.contains(e.target),trusted:e.isTrusted,disabled:button.disabled,connected:button.isConnected
+   }),{capture:true,once:true});
+  }
+ });
+ try{
+  await start.click();
+  await expect(page.locator('.series-score')).toContainText('Round 2');
+ }catch(error){
+  const events=await page.evaluate(()=>window.roundEvents).catch(()=>null);
+  const rounds=await storedRounds(page).catch(()=>null);
+  await test.info().attach('round-transition',{body:JSON.stringify({events,rounds}),contentType:'application/json'});
+  throw error;
+ }
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Player names',exact:true}).click();
  await expect(page.getByLabel('White',{exact:true})).toHaveValue('Series B');
@@ -1204,7 +1267,15 @@ test('multi-move card plays the saved replies and persists a due review',async({
 test('guided learning demonstrates development and saves notation completion',async({page})=>{
  await go(page,'guided-learning');
  await expect(page.getByRole('heading',{name:'Develop pieces and castle',exact:true})).toBeVisible();
- await move(page,'e2','e4');await move(page,'g1','f3');await move(page,'f1','c4');await move(page,'e1','g1');
+ // Chessground dispatches the completed move asynchronously. Verify the reply
+ // before interacting with the replacement board for the next decision.
+ await move(page,'e2','e4');
+ await expect(page.getByText('Played: e4 e5',{exact:true})).toBeVisible();
+ await move(page,'g1','f3');
+ await expect(page.getByText('Played: e4 e5 Nf3 Nc6',{exact:true})).toBeVisible();
+ await move(page,'f1','c4');
+ await expect(page.getByText('Played: e4 e5 Nf3 Nc6 Bc4 Bc5',{exact:true})).toBeVisible();
+ await move(page,'e1','g1');
  await expect(page.getByRole('link',{name:'Play a new game from here',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Develop pieces and castle — completed',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'1. Which square is e4?',exact:true}).click();
@@ -1277,7 +1348,51 @@ test('large opponent breakdown paginates and searches without dropping games',as
  await expect(page.getByRole('button',{name:'Next groups',exact:true})).toBeDisabled();
  await page.getByLabel('Find a group',{exact:true}).fill('Opponent120');
  await expect(page.locator('button.group-link')).toHaveCount(1);
+ for(const [name,count] of [['Export CSV',121],['Export matching groups',1]]){
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name,exact:true}).click();
+  const csv=await readFile(await (await download).path(),'utf8');
+  const [header,...rows]=csv.split('\r\n');
+  expect(header).toContain('"Completed","Win rate %","Group by","Accounts"');
+  expect(rows).toHaveLength(count);
+  const row=rows.find(r=>r.startsWith('"Opponent120",'));
+  expect(row).toContain('"1","100.0%","opponent"');
+  expect(row).toContain('ScalePlayer');
+  expect(row.endsWith(count===1?',"Opponent120"':',""')).toBe(true);
+ }
  await page.getByRole('button',{name:'Opponent120',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Games · Opponent120',exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Analyze',exact:true})).toHaveCount(1);
+});
+
+test('Scotch 4.Nxd4 returns from an annotated alternative to the original black-to-move record',async({page})=>{
+ const pgn='[Event "Scotch test"]\n[White "Scotch White"]\n[Black "Scotch Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Bc5 *';
+ await go(page,'my-games');
+ await page.locator('input[type=file]').setInputFiles({name:'scotch.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.locator('.game').filter({hasText:'Scotch White'}).click();
+ await page.getByRole('button',{name:'4. Nxd4',exact:true}).click();
+ await page.getByRole('button',{name:'Flip',exact:true}).click();
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await expect(dialog.getByLabel('Board orientation',{exact:true})).toHaveValue('black');
+ await expect(dialog.getByText('Black to move · Move 4',{exact:true})).toBeVisible();
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ await page.getByRole('link',{name:'Explore variations'}).click();
+ await expect(page.getByText('7 plies',{exact:true})).toBeVisible();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await move(page,'g8','f6');
+ await expect(page.getByText('8 plies',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Notes',exact:true}).click();
+ await page.getByLabel('Position note',{exact:true}).fill('Alternate development');
+ await page.getByRole('button',{name:'All tools',exact:true}).click();
+ await page.getByLabel('Workspace name',{exact:true}).fill('Scotch study');
+ await page.getByRole('button',{name:'Save new workspace'}).click();
+ await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Return to original game'}).click();
+ await expect(page.getByText('7 / 8',{exact:true})).toBeVisible();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await expect(page.locator('.notation .active')).toHaveText('4. Nxd4');
+ await expect(page.getByRole('button',{name:'Bc5',exact:true})).toBeVisible();
+ await expect(page.locator('.notation')).not.toContainText('Nf6');
 });

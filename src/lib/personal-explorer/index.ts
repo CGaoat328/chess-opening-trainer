@@ -13,7 +13,9 @@ export type Index={positions:Map<string,PositionStats>;gaps:Map<string,Gap>;matc
 export type Filters={accounts:Account[];color:Color;speed:string;maxPlies:number};
 export function counts():Counts{return {games:0,wins:0,draws:0,losses:0,unknown:0};}
 function tally(c:Counts,o:Outcome){c.games++;if(o==='win')c.wins++;else if(o==='draw')c.draws++;else if(o==='loss')c.losses++;else c.unknown++;}
-export function score(c:Counts):number|null{const n=c.wins+c.draws+c.losses;return n?(c.wins+c.draws/2)/n:null;}
+export function completed(c:Counts){return c.wins+c.draws+c.losses;}
+export function winRate(c:Counts):number|null{const n=completed(c);return n?c.wins/n:null;}
+export function score(c:Counts):number|null{const n=completed(c);return n?(c.wins+c.draws/2)/n:null;}
 export function owner(game:Game,accounts:Account[]):Color|'ambiguous'|null{
  const matches=(name:string)=>accounts.some(a=>a.username.trim()!==''&&(a.source==='any'||a.source===game.source)&&a.username.trim().toLowerCase()===name.toLowerCase());
  const w=matches(game.white),b=matches(game.black);return w&&b?'ambiguous':w?'white':b?'black':null;

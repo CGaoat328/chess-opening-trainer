@@ -1,0 +1,100 @@
+import {test,expect} from '@playwright/test';
+
+test('Home starts the requested game and reopens the chosen local record, never a substitute',async({page})=>{
+ const home=page.getByRole('link',{name:'OpenChessTrainer home'});
+ await page.goto('./');
+ await expect(page.getByRole('link',{name:'Practice openings',exact:true})).toHaveAttribute('href','/chess-opening-trainer/train');
+ await page.getByRole('link',{name:'Play checkers',exact:true}).click();
+ await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+ await page.getByRole('button',{name:'Square 13',exact:true}).click();
+ await expect(page.getByText('1 recorded turns')).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await home.click();
+ await page.getByRole('link',{name:'Play chess',exact:true}).click();
+ await expect(page.locator('cg-board')).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await home.click();
+ await page.getByText('Other recent games',{exact:true}).click();
+ await page.getByRole('link',{name:/Resume English checkers/}).click();
+ await expect(page.getByRole('button',{name:'Square 13, Black man'})).toBeVisible();
+ await expect(page).toHaveURL(/\/play$/);
+ await page.goto('./');
+ await page.goto('./play#resume=missing');
+ await expect(page.getByRole('alert')).toContainText('No other game was loaded');
+ await expect(page.locator('cg-board')).toHaveCount(0);
+});
+
+test('compact navigation names the current task and exposes Connect without losing context',async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ await page.goto('./analysis');
+ await expect(page.locator('.app-header .activity')).toHaveText('Analysis board');
+ const menu=page.getByRole('button',{name:'Main menu',exact:true});
+ await menu.click();
+ const nav=page.getByRole('navigation',{name:'Main navigation'});
+ await nav.locator('summary[aria-label="Connect"]').click();
+ await expect(nav.getByRole('link',{name:'Shared TV rooms'})).toHaveAttribute('href','/chess-opening-trainer/rooms');
+ await page.keyboard.press('Escape');
+ await page.keyboard.press('Escape');
+ await expect(menu).toBeFocused();
+ await expect(page.locator('cg-board')).toBeVisible();
+});
+
+test('a lesson pending the restore lock is not counted as saved',async({page})=>{
+ await page.goto('./learn');
+ await expect(page.locator('cg-board')).toBeVisible();
+ await page.evaluate(()=>new Promise(held=>navigator.locks.request('oct-restore-v1',()=>new Promise(release=>{
+  window.releaseTestLock=release;
+  held();
+ }))));
+ const board=page.locator('cg-board');
+ const {width,height}=await board.boundingBox();
+ for(const rank of [2,4])await board.click({position:{x:width*4.5/8,y:height*(8.5-rank)/8}});
+ await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
+ expect(await page.evaluate(()=>localStorage.getItem('oct.learning.v1'))).toBeNull();
+ await expect(page.getByText('0 / 12 completed on this device.')).toBeVisible({timeout:1500});
+ await page.evaluate(()=>window.releaseTestLock());
+ await expect(page.getByText('1 / 12 completed on this device.')).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('1 / 12 completed on this device.')).toBeVisible();
+});
+
+for(const route of ['endgames','repertoire'])test(route+' keeps the active board in view across resizes',async({page})=>{
+ await page.goto('./'+route);
+ if(route==='repertoire'){
+  await page.getByLabel('Name',{exact:true}).fill('Resize line');
+  await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');
+  await page.getByRole('button',{name:'Save line',exact:true}).click();
+  await expect(page.getByText('Repertoire line saved.',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Practise this line'}).click();
+ }
+ await page.evaluate(()=>window.scrollTo(0,0));
+ for(const width of [1366,800,360]){
+  await page.setViewportSize({width,height:768});
+  await expect(page.locator('cg-board')).toBeInViewport({ratio:1});
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await expect.poll(()=>page.locator('cg-board').evaluate(board=>{
+   const b=board.getBoundingClientRect(),pieces=[...board.querySelectorAll('piece:not(.ghost)')];
+   return pieces.length>0&&pieces.every(piece=>{
+    const p=piece.getBoundingClientRect();
+    return p.left>=b.left-1&&p.right<=b.right+1&&p.top>=b.top-1&&p.bottom<=b.bottom+1;
+   });
+  })).toBe(true);
+ }
+});
+
+test('offline library distinguishes public updates from local file imports',async({page,context})=>{
+ await page.goto('./my-games');
+ await expect(page.getByRole('heading',{name:'Import games'})).toBeVisible();
+ const notice=page.getByText(/You appear to be offline/);
+ try{
+  await context.setOffline(true);
+  await expect(notice).toBeVisible();
+  await page.locator('input[type=file]').setInputFiles({
+   name:'offline.pgn',mimeType:'text/plain',
+   buffer:Buffer.from('[Event "Offline fixture"]\n[White "Local A"]\n[Black "Local B"]\n[Result "*"]\n\n1. d4 *')
+  });
+  await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ }finally{await context.setOffline(false);}
+ await expect(notice).toHaveCount(0);
+ await expect(page.locator('.game').filter({hasText:'Local A'})).toBeVisible();
+});
