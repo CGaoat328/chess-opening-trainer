@@ -3,6 +3,7 @@
  import {navigation} from '$lib/navigation';
  const tasks=[
   {path:'/dashboard',name:'Train today',description:'Your daily plan, due exercises and opening recall.',symbol:'◎'},
+  {path:'/learn',name:'Learn to play chess',description:'New to chess? Learn the pieces, rules and your first moves.',symbol:'♔'},
   {path:'/play',name:'Play a game',description:'Chess or checkers, against a computer or another player.',symbol:'♟'},
   {path:'/analysis',name:'Analyze a position',description:'Explore moves, opening theory and Stockfish lines.',symbol:'♞'},
   {path:'/rooms',name:'Connect a TV or phone',description:'Play or study together with separate controllers.',symbol:'▣'}
