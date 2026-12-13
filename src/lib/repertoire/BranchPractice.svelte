@@ -3,6 +3,7 @@
  let distance=$state(false);
  import {onMount,onDestroy} from 'svelte';
  import {Chess,DEFAULT_POSITION} from 'chess.js';
+ import {snapshot} from '$app/navigation';
  import {base} from '$lib/base';
  import Board from '$lib/board/Board.svelte';
  import Explore from '$lib/board/Explore.svelte';
@@ -22,6 +23,24 @@
  let shapes=$derived<DrawShape[]>(hint&&current?[...current.children.values()].map(e=>({orig:e.uci.slice(0,2) as Key,dest:e.uci.slice(2,4) as Key,brush:'green'})):[]);
  function reset(){if(!book)return;try{path=advanceBranch(book,prefix,frequencies,mode);floor=path.length;wrong=0;hints=0;backtracks=0;hint=false;promotion=null;revision++;notice='Play any prepared continuation.';}catch(e){error=String(e);}}
  onMount(()=>{try{book=branchBook(lines,side,root);frequencies=frequencySlots(book);reset();}catch(e){error=String(e);}});
+ function captureBranch(){
+  return {root,side,prefix:[...prefix],path:[...path],floor,mode,wrong,hints,backtracks,hint};
+ }
+ snapshot({
+  id:'repertoire-branch-history-v1',
+  capture:captureBranch,
+  restore(saved:ReturnType<typeof captureBranch>){
+   if(!book||saved.root!==root||saved.side!==side||prefix.some((move,i)=>saved.prefix[i]!==move)||saved.prefix.length!==prefix.length)return;
+   if(saved.floor<prefix.length||saved.floor>saved.path.length||!followBranch(book,saved.path)||
+      prefix.some((move,i)=>saved.path[i]!==move)){
+    notice='Saved branch progress no longer matches the repertoire.';
+    return;
+   }
+   ({path,floor,mode,wrong,hints,backtracks,hint}=saved);
+   revision++;
+   notice='Branch restored. Load personal reply frequency again if needed.';
+  }
+ });
  onDestroy(()=>{generation++;});
  async function loadFrequency(){
   if(!book||loading)return;const b=book,token=++generation;loading=true;error='';let db:IDBDatabase|null=null;
@@ -49,7 +68,7 @@
   <div class="board">{#key revision}<Board {fen} orientation={side} turnColor={turn} {dests} movableColor={!done&&!loading&&!promotion&&ownTurn(current,side)?side:undefined} {shapes} check={position.isCheck()} allowDrawing onUserMove={move}/>{/key}</div>
   <Explore {root} moves={path} {fen} {side}/><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance branch mode'}</button>{#if distance}<DistanceControls {fen} orientation={side} contextKey={root+':'+revision} enabled={!done&&!loading&&!promotion&&ownTurn(current,side)} message={notice} onMove={submit} actions={[{id:'hint',label:'Hint prepared continuations',enabled:!done&&!loading&&!hint,run:()=>{if(!hint){hints++;hint=true;}}},{id:'previous',label:'Back in branch',enabled:!loading&&path.length>floor,run:back},{id:'start',label:'Restart branch',enabled:!loading,run:reset}]}/>{/if}
   <p>Position reached: {branchNotation(book,path)||'Starting position'}</p>
-  <div class="controls"><button onclick={back} disabled={loading||path.length<=floor}>Back in branch</button><button onclick={()=>{if(!hint){hints++;hint=true;}}} disabled={done||loading}>Hint prepared moves</button></div>
+  <div class="controls"><button onclick={back} disabled={loading||path.length<=floor}>Take back</button><button onclick={()=>{if(!hint){hints++;hint=true;}}} disabled={done||loading}>Show hint</button></div>
   {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}
   {#if hint}<p>Prepared options: {[...current.children.values()].map(e=>e.san).join(' / ')}</p>{/if}
   {#if done}<p><strong>Prepared branch complete.</strong> {current.ends.join(' / ')||'End of preparation'}</p>{/if}

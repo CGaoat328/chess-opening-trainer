@@ -497,7 +497,12 @@ test('branch practice accepts an alternative saved move without writing exact re
  await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Bc4 *');await saveLine(page);
  await page.getByRole('button',{name:'Practise all prepared branches from here'}).click();
  await expect(page.getByRole('heading',{name:'Branch repertoire practice'})).toBeVisible();
- await move(page,'e2','e4');await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();await move(page,'g1','f3');
+ await move(page,'e2','e4');await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Show hint',exact:true}).click();
+ await page.getByRole('link',{name:'OpenChessTrainer home'}).click();
+ await page.goBack();
+ await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();
+ await expect(page.getByText('Incorrect moves: 0 · Hints: 1 · Backtracks: 0')).toBeVisible();
+ await move(page,'g1','f3');
  await expect(page.getByText('Prepared branch complete.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Return to exact-line practice'}).click();
  await expect(page.getByText('0 clean / 0 completed drills · 0 consecutive clean')).toBeVisible();
@@ -1464,6 +1469,11 @@ test('Scotch 4.Nxd4 returns from an annotated alternative to the original black-
  await expect(page.getByLabel('Search games')).toHaveValue('Scotch');
  await expect(page.getByLabel('Group by',{exact:true})).toHaveValue('source');
  await expect(page.getByLabel('Play mode',{exact:true})).toHaveValue('unknown');
+ await page.goBack();
+ await expect(page.getByText('8 plies',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Notes',exact:true}).click();
+ await expect(page.getByLabel('Position note',{exact:true})).toHaveValue('Alternate development');
+
 });
 
 test('fresh Home to local Stockfish, saved review and independent rematch',async({page})=>{
@@ -1515,4 +1525,122 @@ test('fresh Home to local Stockfish, saved review and independent rematch',async
  expect(games).toHaveLength(2);
  expect(games).toContainEqual(finished[0]);
  expect(games.find(g=>g.id!==finished[0].id)?.result).toBe('*');
+});
+
+test('alternate mate and revealed puzzle survive interruption with one event per attempt',async({page})=>{
+ const {createHash}=await import('node:crypto');
+ const {Chess}=await import('chess.js');
+ const chess=new Chess('7k/5Q2/6K1/8/8/8/8/8 w - - 0 1');
+ chess.setHeader('White','MateWhite');
+ chess.setHeader('Black','MateBlack');
+ const moveRecord=chess.move('Qg8+');
+ const pgn=chess.pgn(),id='synthetic-alternate-mate',fenBefore=moveRecord.before,fenAfter=moveRecord.after;
+ const game={id,source:'pgn',pgn,white:'MateWhite',black:'MateBlack',result:'*',date:'',opening:'',eco:'',url:'',importedAt:1};
+ const report={id:JSON.stringify([id,100,1]),gameId:id,signature:createHash('sha256').update(pgn).digest('hex'),quality:100,version:1,completedAt:1,
+  moves:[{san:moveRecord.san,uci:'f7g8',fenBefore,fenAfter}],
+  report:{evals:[{mate:1,bestUci:'f7e8',pv:['f7e8']},{cp:0,bestUci:'h8g8',pv:['h8g8']}],
+   moves:[{ply:0,san:moveRecord.san,quality:'blunder',accuracy:10,winPctAfter:50}],
+   accuracy:{white:10,black:0},counts:{white:{blunder:1},black:{}}}};
+ await go(page,'backup');
+ await page.locator('input[type=file]').setInputFiles({name:'mate.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
+  format:'personal-chess-backup',version:1,createdAt:new Date().toISOString(),accounts:'pgn:MateWhite',
+  games:[game],reports:[report],progress:[],repertoire:[]
+ }))});
+ await page.getByRole('button',{name:'Preview merge',exact:true}).click();
+ await page.getByRole('button',{name:'Merge into this device',exact:true}).click();
+ await expect(page.getByText(/Restored 1 games/)).toBeVisible();
+ await go(page,'statistics');
+ await page.getByRole('button',{name:'Load saved analysis'}).click();
+ await page.getByRole('button',{name:'Endgame',exact:true}).click();
+ const after=page.getByRole('link',{name:'Study after move',exact:true});
+ const href=new URL(await after.getAttribute('href'),page.url());
+ expect(href.searchParams.get('fen')).toBe(fenAfter);
+ await after.click();
+ await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+ href.searchParams.set('fen',fenBefore);
+ await page.goto(href.href);
+ await expect(page.getByText(/Requested position not found/)).toBeVisible();
+ await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
+ await go(page,'personal-puzzles');
+ const exercise=page.getByRole('button',{name:/white · 1 occurrence/});
+ await page.getByLabel('Check alternative moves with Stockfish').check();
+ await exercise.click();
+ await move(page,'f7','g7');
+ await expect(page.getByText(/Checkmate — this is a valid alternative/)).toBeVisible();
+ await page.reload();
+ await page.getByRole('button',{name:'Resume paused puzzle'}).click();
+ await expect(page.getByText('Played line: Qg7#')).toBeVisible();
+ await page.evaluate(()=>{
+  const add=IDBObjectStore.prototype.add;
+  IDBObjectStore.prototype.add=function(...args){
+   const request=add.apply(this,args);
+   if(this.name==='events'&&this.transaction.db.name==='personal-chess-training'){
+    IDBObjectStore.prototype.add=add;
+    this.transaction.abort();
+   }
+   return request;
+  };
+ });
+ await page.getByRole('button',{name:'good',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Retry review save'})).toBeEnabled();
+ await page.reload();
+ await page.getByRole('button',{name:'Resume paused puzzle'}).click();
+ await expect(page.getByText(/Review saved. Next due/)).toBeVisible();
+ await page.getByText('Practice setup and filters',{exact:true}).click();
+ await page.getByLabel('Due only',{exact:true}).uncheck();
+ await exercise.click();
+ await page.getByRole('button',{name:'Reveal',exact:true}).click();
+ await page.reload();
+ await page.getByRole('button',{name:'Resume paused puzzle'}).click();
+ await expect(page.getByText('Solution revealed — not a completed solve.')).toBeVisible();
+ await expect(page.getByRole('button',{name:'good',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'again',exact:true}).click();
+ await expect(page.getByText(/Review saved. Next due/)).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Resume paused puzzle'})).toHaveCount(0);
+ await go(page,'backup');
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download JSON backup'}).click();
+ const exported=JSON.parse(await readFile(await (await pending).path(),'utf8'));
+ expect(exported.reviewEvents).toHaveLength(2);
+ expect(new Set(exported.reviewEvents.map(e=>e.id)).size).toBe(2);
+ expect(exported.reviewEvents).toEqual(expect.arrayContaining([
+  expect.objectContaining({grade:'good',solved:true,alternatives:1}),
+  expect.objectContaining({grade:'again',solved:false,alternatives:0})
+ ]));
+ expect(exported.progress).toHaveLength(1);
+ expect(exported.progress[0].reviews).toBe(2);
+});
+
+test('statistics account changes keep matchups excluded and export only the selected population',async({page})=>{
+ const fixture=(white,black,result,moves)=>`[White "${white}"]\n[Black "${black}"]\n[Result "${result}"]\n\n${moves} ${result}`;
+ await go(page,'my-games');
+ const pgn=[
+  fixture('ExportAlpha','OtherAlpha','1-0','1. e4'),
+  fixture('OtherBeta','ExportBeta','*','1. d4'),
+  fixture('ExportAlpha','ExportBeta','0-1','1. c4')
+ ].join('\n\n');
+ await page.locator('input[type=file]').setInputFiles({name:'population.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 3 new games/)).toBeVisible();
+ await page.evaluate(()=>localStorage.setItem('personal-explorer-accounts','pgn:ExportAlpha\npgn:ExportBeta'));
+ await go(page,'statistics');
+ await expect(page.getByText(/2 unique matching standard chess games.*1 ambiguous records/)).toBeVisible();
+ await page.getByLabel('Group by',{exact:true}).selectOption('opponent');
+ const account=page.getByRole('combobox',{name:'Account',exact:true});
+ for(const [name,opponent,excluded,completed] of [
+  ['ExportAlpha','OtherAlpha','OtherBeta',1],['ExportBeta','OtherBeta','OtherAlpha',0]
+ ]){
+  await account.selectOption(JSON.stringify(['pgn',name]));
+  await expect(page.locator('.metric').filter({hasText:/^Completed/}).locator('strong')).toHaveText(String(completed));
+  await expect(page.getByRole('button',{name:excluded,exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:opponent,exact:true}).click();
+  await expect(page.getByRole('link',{name:'Analyze',exact:true})).toHaveCount(1);
+  const pending=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Export CSV',exact:true}).click();
+  const csv=await readFile(await (await pending).path(),'utf8');
+  expect(csv.split('\r\n')).toHaveLength(2);
+  expect(csv).toContain(opponent);
+  expect(csv).toContain(name);
+  expect(csv).not.toContain(excluded);
+ }
 });

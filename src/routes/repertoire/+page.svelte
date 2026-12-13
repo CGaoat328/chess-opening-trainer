@@ -2,6 +2,7 @@
  import '$lib/board/workspace-fit.css';
  import Explore from '$lib/board/Explore.svelte';
  import BranchPractice from '$lib/repertoire/BranchPractice.svelte';
+ import {afterNavigate,snapshot as navigationSnapshot} from '$app/navigation';
  import {onMount} from 'svelte';
  import {base} from '$lib/base';
  import {shareOpeningDrill} from '$lib/rooms/shared-opening';
@@ -32,6 +33,21 @@
  let shapes=$derived<DrawShape[]>(hint&&step?[{orig:step.uci.slice(0,2) as Key,dest:step.uci.slice(2,4) as Key,brush:'green'}]:[]);
  function refresh(){try{lines=listLines().sort((a,b)=>b.updatedAt-a.updatedAt);}catch(e){message=String(e);}}
  onMount(()=>{refresh();const params=new URLSearchParams(location.search);const requested=params.get('line');const match=lines.find(l=>l.id===requested);if(match)choose(match);const target=params.get('branch');if(target!==null){const prefix=target.trim()?target.trim().split(/\s+/):[];if(prefix.length<=40&&prefix.every(m=>/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)))branch={side:params.get('side')==='black'?'black':'white',root:new Chess().fen(),prefix};}clock=Date.now();try{events=readEvents(localStorage);}catch(e){masteryError=String(e);}try{paused=decodeDraft(sessionStorage.getItem(draftKey));}catch(e){draftError=String(e);}const timer=setInterval(()=>clock=Date.now(),30000);return ()=>clearInterval(timer);});
+ let traversingHistory=false;
+ afterNavigate(navigation=>{traversingHistory=navigation.type==='popstate';});
+ navigationSnapshot({
+  id:'repertoire-view-history-v1',
+  capture:()=>({branch,selectedId:selected?.id,drill,ply}),
+  restore(view:{branch:typeof branch;selectedId?:string;drill:boolean;ply:number}){
+   if(!traversingHistory)return;
+   if(view.drill&&paused&&paused.lineId===view.selectedId)resume();
+   else{
+    const line=lines.find(l=>l.id===view.selectedId);
+    if(line){choose(line);ply=Math.min(view.ply,parsed?.steps.length??0);}
+   }
+   branch=view.branch;
+  }
+ });
  function clearEditor(){editId=null;name='';color='white';pgn='';notes='';}
  async function save(){if(recording)return;try{const existing=lines.find(l=>l.id===editId);const l:Line={id:existing?.id||crypto.randomUUID(),name:name.trim(),color,pgn:pgn.trim(),notes:notes.trim(),createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now()};await saveLine(l,existing?.updatedAt);refresh();choose(l);clearEditor();message='Repertoire line saved.';}catch(e){message=String(e);}}
  function edit(l:Line){editId=l.id;name=l.name;color=l.color;pgn=l.pgn;notes=l.notes;}

@@ -71,7 +71,16 @@
  function applyCorrect(uci:string,prefix=''){const a=advance(steps,cursor,uci);if(a.correct){const reply=steps[cursor+1]?.san;cursor=a.cursor;solved=a.solved;hint=0;message=prefix+(solved?'Correct — you completed the solution.':'Correct. Opponent replied '+reply+'. Find your next move.');}else{wrong++;message='Not the recorded engine move. Other moves may also be reasonable; retry or reveal the solution.';}revision++;checkpoint();}
  async function submit(uci:string){if(!selected||solved||revealed||graded||checking)return;promotion=null;
   if(uci===target?.uci||!checkAlternatives){applyCorrect(uci);return;}
-  const fen=position.fen(),color=selected.color,start=cursor,remaining=decisions-Math.ceil(cursor/2);const c=new AbortController();controller=c;checking=true;revision++;message='Checking this alternative with local Stockfish…';
+  const fen=position.fen(),color=selected.color,start=cursor,remaining=decisions-Math.ceil(cursor/2);
+  // A legal immediate mate already supplies decisive evidence.
+  const immediate=judgeAlternative(fen,color,uci,remaining,{bestUci:null,pv:[],lines:[]});
+  if(immediate.kind==='accepted'){
+   steps=[...steps.slice(0,start),...immediate.steps];
+   acceptedAlternatives++;
+   applyCorrect(uci,immediate.message+' ');
+   return;
+  }
+  const c=new AbortController();controller=c;checking=true;revision++;message='Checking this alternative with local Stockfish…';
   try{const result=await engine.evaluate(fen,{movetimeMs:1200,multiPv:5,signal:c.signal});if(!alive||controller!==c||c.signal.aborted)return;const verdict=judgeAlternative(fen,color,uci,remaining,result);
    if(verdict.kind==='accepted'){steps=[...steps.slice(0,start),...verdict.steps];acceptedAlternatives++;applyCorrect(uci,verdict.message+' ');}else{if(verdict.kind==='inferior')wrong++;message=verdict.message;revision++;checkpoint();}
   }catch(e){if(alive&&controller===c&&!c.signal.aborted)message='Alternative check unavailable; no mistake counted. '+String(e);}

@@ -781,6 +781,7 @@
 				{postGame ? 'Game over' : trainer.phase === 'botThinking' ? 'Thinking…' : 'Your move'}
 			</p>
 
+   {#if trainer.hint}<p role="status">{trainer.hint.source==='book'?'Opening book hint':'Engine hint'}</p>{/if}
 			<div class="actions" role="group" aria-label="Move actions">
 				{#if !postGame}
 					<button
