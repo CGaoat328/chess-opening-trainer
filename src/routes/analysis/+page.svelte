@@ -201,16 +201,16 @@
    <div class="position-heading"><strong title={named[0]?.name??'Analysis position'}>{named[0]?.name??'Analysis position'}</strong>{#if named[0]}<span>{named[0].eco}</span>{/if}<span class="position-turn">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':position.isThreefoldRepetition()?'Threefold repetition':(turn==='white'?'White':'Black')+' to move'+(position.isCheck()?' · Check':'')}</span></div>
    <div class="board-row">
     {#if enabled&&showEvalRail}<div class="eval-rail"><EvalBar {score} flipped={orientation==='black'}/></div>{/if}
-    {#key boardRevision+':'+tree.current}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} {userShapes} onShapesChange={marks=>setMarks(tree.current,normalizeMarks(marks))} allowDrawing onUserMove={onMove}/>
-    {#if tapping&&$preferences.drawing}
-     <div class="tap-grid" class:exteriorCoordinates={$preferences.coordinates&&$preferences.coordinateStyle==='outside'}>
+    {#key boardRevision+':'+tree.current}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} {userShapes} onShapesChange={marks=>setMarks(tree.current,normalizeMarks(marks))} allowDrawing onUserMove={onMove}>
+    {#snippet overlay()}{#if tapping&&$preferences.drawing}
+     <div class="tap-grid">
       {#each Array(64) as _,index}
        {@const i=orientation==='white'?index:63-index}
        {@const square='abcdefgh'[i%8]+(8-Math.floor(i/8))}
        <button aria-label={'Mark '+square} aria-pressed={firstSquare===square} onclick={()=>tapSquare(square)}></button>
       {/each}
      </div>
-    {/if}</div>{/key}
+    {/if}{/snippet}</Board></div>{/key}
    </div>
    <div class="controls center move-controls"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
    </div>
@@ -283,8 +283,8 @@
 {#if cardSource}<PositionCard source={cardSource} onclose={()=>cardSource=null}/>{/if}
 <style>
 .wrap{width:100%;min-width:0;max-width:1260px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}.board-panel,.side,.panel{min-width:0;max-width:100%}.board-row{display:flex;justify-content:center;gap:8px;min-width:0;max-width:100%}.board{width:100%;min-width:0;max-width:min(680px,calc(100dvh - 170px));position:relative;flex:1 1 0}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}.controls,.heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.heading{justify-content:space-between}.center{justify-content:center;margin:12px 0}.muted{color:var(--text-dim);font-size:13px;line-height:1.5}h1{margin:8px 0}h2{font-size:18px;margin:6px 0 12px;font-weight:700}.feedback{font-size:13px;color:var(--text-dim);border-left:2px solid var(--accent);padding-left:8px}.feedback:empty{display:none}button,select,textarea{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:7px 10px}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}textarea{width:100%;box-sizing:border-box;resize:vertical;margin-bottom:10px}.workspace-list{max-height:260px;overflow:auto;margin-top:8px}.workspace-pick{max-width:100%;overflow-wrap:anywhere;text-align:left}.workspace-list .controls{margin:6px 0}.tree{max-width:100%;max-height:320px;overflow:auto;margin:12px 0}.pv{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border)}.pv span{flex:1;min-width:0;overflow-wrap:anywhere}.score{font-size:24px;font-weight:700}.score span{font-size:12px;font-weight:400;color:var(--text-dim)}a{color:var(--accent)}label{font-size:13px}@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr)}.board{max-width:100%}.panel .controls label{max-width:100%;min-width:0}.panel .controls select{max-width:100%}.panel input:not([type=checkbox]){width:100%;min-width:0}.heading>*{min-width:0;max-width:100%}}
-.tap-grid{position:absolute;inset:0 0 auto;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);z-index:5}
-.tap-grid.exteriorCoordinates{inset:clamp(16px,3.3vw,24px);aspect-ratio:auto}.tap-grid button{background:transparent;border:0;padding:0;border-radius:0}
+.tap-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);z-index:5}
+.tap-grid button{background:transparent;border:0;padding:0;border-radius:0}
 .tap-grid button[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--accent)}
 .distance .board{max-width:min(80dvh,840px)}.distance .controls button{min-height:44px}
  .analysis-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}.analysis-header p{flex-basis:100%;font-size:13px;color:var(--text-dim);margin:0}.position-heading{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;color:var(--text-dim)}.position-heading strong{font-size:17px;color:var(--text)}.position-turn{margin-left:auto;font-weight:600;color:var(--text)}.board-help{margin:8px 0;color:var(--text-dim);font-size:13px}.board-help summary{cursor:pointer}.workspace-switch{display:flex;flex-wrap:wrap;gap:5px;padding:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:10px}.workspace-switch button{flex:1 1 auto;min-height:40px;font-size:13px}.workspace-switch button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 20%,var(--panel));font-weight:700}.workspace-section[hidden]{display:none}
