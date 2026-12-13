@@ -1209,3 +1209,14 @@ test('TV spectator and compact editor invitation presets keep roles and moves sy
   await expect(tv.getByRole('region',{name:'Distance practice controls'})).toHaveCount(0);
  }finally{await editor.close();await tv.close();}
 });
+
+
+test('home tool finder exposes direct navigation without expanding every menu',async({page})=>{
+ await go(page);
+ const finder=page.getByRole('region',{name:'Find tools',exact:true});
+ await finder.getByLabel('Find a tool').fill('checkers editor');
+ await expect(finder.getByRole('link',{name:/Checkers editor/})).toBeVisible();
+ await expect(finder.getByRole('status')).toHaveText('1 matching tools');
+ await finder.getByRole('link',{name:/Checkers editor/}).click();
+ await expect(page.getByRole('heading',{name:'Checkers editor',exact:true})).toBeVisible();
+});
