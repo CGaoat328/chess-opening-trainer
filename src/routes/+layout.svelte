@@ -22,7 +22,7 @@
 	let offlineReady = $state(false);
 	let online = $state(true);
 	function closeMenus(except?:Element){if(typeof document==='undefined')return;for(const el of document.querySelectorAll('nav details[open]'))if(el!==except)el.removeAttribute('open');}
-	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('header')){closeMenus();navOpen=false;}}
+	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('.app-header')){closeMenus();navOpen=false;}}
 	function escapeMenu(event:KeyboardEvent){if(event.key!=='Escape'||event.defaultPrevented)return;const opened=document.querySelector('nav details[open]');if(opened){closeMenus();opened.querySelector('summary')?.focus();event.preventDefault();}else if(navOpen){navOpen=false;document.getElementById('compact-navigation')?.focus();event.preventDefault();}}
  function currentPath(path:string){return page.url.pathname.replace(/\/$/,'')===base+path;}
  afterNavigate(()=>{closeMenus();navOpen=false;});
@@ -62,7 +62,7 @@
 					<summary title={group.name} aria-label={group.name}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Study:'⌕',Train:'♞',Library:'▤',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></summary>
 					<div class="menu">
 						{#each group.links as link}
-							<a href={base+link.path} aria-current={currentPath(link.path)?'page':undefined} onclick={(event)=>{event.currentTarget.closest('details')?.removeAttribute('open');}}>{link.label}</a>
+							<a href={base+link.path} aria-current={currentPath(link.path)?'page':undefined} onclick={(event)=>{event.currentTarget.closest('details')?.removeAttribute('open');navOpen=false;}}>{link.label}</a>
 						{/each}
 					</div>
 				</details>
@@ -175,7 +175,7 @@ nav{gap:8px;align-items:center}nav details{position:relative}nav summary{padding
  .app{display:grid;grid-template-columns:166px minmax(0,1fr);grid-template-rows:1fr auto;align-items:start}
  .app.nav-collapsed{grid-template-columns:64px minmax(0,1fr)}
  .app-header{position:sticky;top:0;grid-row:1 / 3;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;height:100dvh;padding:14px 8px;gap:12px;border-right:1px solid var(--border);border-bottom:0;z-index:20}
- .app-header .logo{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+ .app-header .logo{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;min-width:0}.app-header .brand-name{overflow:hidden;text-overflow:ellipsis}
  .app-header .logo-mark{font-size:22px}
  .app-header nav{display:flex;flex-direction:column;align-items:stretch;gap:4px}
  .app-header nav summary{display:flex;gap:9px;align-items:center;padding:10px;min-height:44px}
