@@ -2,6 +2,11 @@
 
 See [contributor guidance](../AGENTS.md) and [architecture decisions](architecture.md).
 
+
+## Product consolidation — next delivery gate
+
+The [product requirements register](product-requirements.md) is open for owner review. The [foundation audit](foundation-audit.md) confirms upstream reuse and maps overlapping routes; it is source-level only. Follow [workflow-led delivery and acceptance](workflow-acceptance.md) for the next work: scope review, rendered baseline comparison and reversible reference prototype before broad refactoring or speculative feature expansion. Existing numbered phases below remain implementation history and release evidence; their technical constraints and unresolved acceptance are not waived. The position-card requirement is recorded, not implemented. No production deployment or sync activation.
+
 ## Baseline on 12 December 2026
 
 The reviewed checkout is the second local-first beta at `2bd7da2` (package 0.5.0). [The original plan](../initial_plan.md) covers the opening trainer, Stockfish and review foundation. Later work is recorded in commit history and feature notes. At that point no AGENTS.md, consolidated phase list after 83 or new release criteria were present. Phase numbers 84–85 below are local review labels derived from the outstanding PDN import item in the personal trainer notes.
