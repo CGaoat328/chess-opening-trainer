@@ -16,7 +16,9 @@ export function fixtures(t:Tournament):Fixture[]{
  for(let round=1;round<roster.length;round++){
   for(let j=0;j<roster.length/2;j++){
    const a=roster[j],b=roster[roster.length-1-j];if(!a||!b)continue;
-   const swap=(j===0?round%2===0:j%2===1);
+   const n=t.players.length;
+   // Odd fields can have exactly equal colours using cyclic orientation.
+   const swap=n%2?((t.players.indexOf(b)-t.players.indexOf(a)+n)%n)>(n-1)/2:(j===0?round%2===0:j%2===1);
    first.push({index:first.length,round,white:swap?b:a,black:swap?a:b});
   }
   roster.splice(1,0,roster.pop()!);
