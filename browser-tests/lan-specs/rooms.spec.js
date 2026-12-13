@@ -313,6 +313,8 @@ test('timed chess starts and pauses on host command, then saves an agreed draw',
  test('compact room controls keep advanced sections closed and board anchored',async({page})=>{
  await create(page,'study','1. e4 e5 *');
  const controls=page.locator('[aria-label="Room controls"]');
+ await expect(controls.getByRole('button',{name:'Go to 1... e5',exact:true})).toBeVisible();
+ await expect(controls.getByRole('button',{name:'2. e5 (from 1)',exact:true})).toBeHidden();
  await expect(controls.getByRole('button',{name:'Previous position',exact:true})).toBeVisible();
  const pair=controls.locator('details').filter({has:page.locator('summary',{hasText:'Pair devices · Controller invitations'})});
  await expect(pair).not.toHaveAttribute('open','');
@@ -341,6 +343,6 @@ test('timed chess starts and pauses on host command, then saves an agreed draw',
  await expect(board).toBeInViewport();
  await page.getByRole('button',{name:'Exit focus mode',exact:true}).click();
  await expect(controls).toBeVisible();
- await expect(page.getByRole('button',{name:/c5 \(from 1\)/})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Go to 1... c5',exact:true})).toBeVisible();
  await expect(page.locator('body')).not.toHaveCSS('overflow','hidden');
  });
