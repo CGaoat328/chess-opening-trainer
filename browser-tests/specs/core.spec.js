@@ -771,3 +771,24 @@ test('completed local game opens exact saved analysis and can start a rematch',a
  await expect(page.getByText('No moves yet.',{exact:true})).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
 });
+
+
+test('board editor can compose a position and open a separate analysis copy',async({page})=>{
+ await go(page,'editor');
+ await page.getByRole('button',{name:'Clear board',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Analyze position',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Place White king',exact:true}).click();
+ await page.getByRole('button',{name:'a1 · empty',exact:true}).click();
+ await page.getByRole('button',{name:'Place Black king',exact:true}).click();
+ await page.getByRole('button',{name:'h8 · empty',exact:true}).click();
+ await page.getByRole('button',{name:'Place White rook',exact:true}).click();
+ await page.getByRole('button',{name:'b2 · empty',exact:true}).click();
+ await page.getByRole('button',{name:'Flip board',exact:true}).click();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ const link=page.getByRole('link',{name:'Analyze position ↗',exact:true});
+ await expect(link).toBeVisible();
+ const href=await link.getAttribute('href');
+ expect(new URLSearchParams(href.split('#')[1]).get('fen')).toBe('7k/8/8/8/8/8/1R6/K7 w - - 0 1');
+ await page.getByRole('button',{name:'Undo edit',exact:true}).click();
+ await expect(page.getByRole('button',{name:'b2 · empty',exact:true})).toBeVisible();
+});
