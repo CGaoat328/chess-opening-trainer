@@ -264,8 +264,6 @@
 .fit:not(.distance) .chessboard,.fit:not(.distance) .player-strip{max-width:var(--fit-edge)}
 .fit .player-strip{height:27px;min-height:27px;overflow:hidden}
 .fit .player-strip strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fit .player-strip.active-player span{color:var(--accent)}
-.fit .player-strip.active-player::after{content:'To move';margin-left:auto;font-size:12px;color:var(--accent);white-space:nowrap}
 .fit .game-sidebar{max-height:max(180px,calc(100dvh - 152px))}
 .fit .fit-header h1{margin:0;font-size:20px}
 .fit .fit-mode{color:var(--text-dim);font-size:13px;margin:4px 0 10px}
