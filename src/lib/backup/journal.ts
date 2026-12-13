@@ -8,12 +8,12 @@ export const recoveryBlocked=writable(false);
 const stores = {
  games:'personal-chess-history', reports:'personal-chess-reports',
  progress:'personal-chess-training', events:'personal-chess-training',
- workspaces:'oct-analysis-workspaces'
+ workspaces:'oct-analysis-workspaces', players:'oct-player-profiles', cards:'oct-position-cards'
 } as const;
 type Group = keyof typeof stores;
 type Row = {id:string};
 type Edit = {key:string;before:string|null;after:string};
-type Plan = {rows:Record<Group,Row[]>; edits:Edit[]};
+type Plan = {rows:Partial<Record<Group,Row[]>>; edits:Edit[]};
 const journal='oct-restore-v1';
 const pending='oct-restore-pending-v1';
 export function needsRecovery(){
@@ -60,7 +60,7 @@ async function rollback(){
   else localStorage.setItem(key,before);
  }
  for(const group of Object.keys(stores) as Group[]){
-  const additions=plan.rows[group];
+  const additions=plan.rows[group]??[];
   if(!additions.length)continue;
   await transaction(stores[group],group,s=>{
    for(const row of additions){
@@ -113,9 +113,10 @@ export async function publish(plan:Plan){
   try{
    await transaction(journal,'undo',s=>s.add(plan,'pending'));
    for(const group of Object.keys(stores) as Group[]){
-    if(!plan.rows[group].length)continue;
+    const additions=plan.rows[group]??[];
+    if(!additions.length)continue;
     await transaction(stores[group],group,s=>{
-     for(const row of plan.rows[group])s.add(row);
+     for(const row of additions)s.add(row);
     });
    }
    for(const {key,before,after} of plan.edits){
