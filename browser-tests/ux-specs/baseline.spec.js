@@ -31,7 +31,7 @@ for(const version of Object.keys(versions)){
   await open(page,version,'train');await expect(page.locator('cg-board')).toBeVisible();
   await expect(page.getByRole('button',{name:'New Game',exact:true})).toBeVisible();
   await capture(page,info,'trainer-setup');
-  const opening=page.getByLabel('Opening',{exact:true});
+  const opening=page.locator('select').filter({has:page.getByRole('option',{name:'Free play (no book)',exact:true})});
   await opening.selectOption('');
   await page.getByRole('button',{name:'White',exact:true}).click();
   await page.getByRole('button',{name:'New Game',exact:true}).click();
