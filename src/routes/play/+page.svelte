@@ -6,6 +6,10 @@
  import {identify,type Catalogue} from '$lib/opening-catalogue/catalogue';
  import DistanceControls from '$lib/board/DistanceControls.svelte';
  let distance=$state(false);
+ type Layout='current'|'workspace'|'focus';
+ let layout=$state<Layout>('current'),setupOpen=$state(false),libraryOpen=$state(false),playersOpen=$state(false);
+ function selectLayout(next:Layout){layout=next;setupOpen=false;libraryOpen=false;playersOpen=false;}
+ let prototype=$derived(layout!=='current');
  import {legalDestinations} from '$lib/board/interaction';
  import {onMount,onDestroy} from 'svelte';
  import {engine} from '$lib/engine/engine';
@@ -78,11 +82,15 @@
  onMount(()=>{void loadCatalogue().then(c=>catalogue=c).catch(()=>{});readLocalGames().then(g=>{games=g;const latest=g.find(x=>x.source==='local'&&x.result==='*');if(latest)resume(latest);else newGame('chess');ready=true;}).catch(e=>message=String(e));});
 </script>
 <svelte:head><title>Local play | Chess Opening Trainer</title></svelte:head>
-<section class="wrap" class:distance><div class="controls"><h1>Local play &amp; recording</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance play mode'}</button></div><p>Play a computer opponent, share a device, or record a physical-board game. Every completed turn is saved locally.</p>
-<div class="controls"><label>Mode <select aria-label="Mode" bind:value={setupMode}><option value="local">Two players</option><option value="computer">Computer opponent</option><option value="record">Physical game recording</option></select></label>{#if setupMode==='computer'}<label>Your side <select bind:value={setupColor}><option value="white">White</option><option value="black">Black</option></select></label><label>Difficulty <select bind:value={setupDifficulty}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>{/if}</div>
-<div class="controls"><button disabled={!ready||busy} onclick={()=>newGame('chess')}>New chess game</button><button disabled={!ready||busy} onclick={()=>newGame('checkers')}>New checkers game</button><a href={base+'/my-games'}>Game library</a></div>
-{#if ready}<div class="columns"><div><h2>{variant==='chess'?'Chess':'English checkers'}</h2><p>{mode==='computer'?'Computer · '+difficulty+' · You play '+humanColor:mode==='record'?'Physical game recording':'Local two players'}</p>{#if botThinking}<p aria-live="polite">Computer thinking…</p>{/if}{#if botError}<p role="alert">{botError}</p><button onclick={scheduleBot}>Retry computer move</button>{/if}{#if mode==='computer'&&(variant==='chess'?boardMovable!==undefined||botThinking||!!botError:checkers.result==='*')&&!resigned}<button onclick={()=>{cancelBot();mode='local';syncChess();persist();}}>Continue as two players</button>{/if}{#if variant==='chess'&&mode==='computer'&&!resigned&&status.startsWith('Game ended:')===false}<button onclick={resign}>Resign game</button>{/if}<p class="game-status" role="status">{variant==='chess'?status:checkers.result!=='*'?'Game ended: '+checkers.result:(checkers.turn===1?'Black':'White')+' to move'+(legal(checkers).some(m=>m.captures.length)?' · Capture required':'')}</p>
-{#if variant==='chess'}{#if namedOpening}<p aria-label="Current opening"><strong>{namedOpening.eco} · {namedOpening.name}</strong></p>{/if}<div class="chessboard">{#key boardRevision}<Board fen={boardFen} turnColor={boardTurn} orientation={boardOrientation} dests={boardDests} movableColor={boardMovable} check={boardCheck} lastMove={boardLast} allowDrawing onUserMove={after}/>{/key}</div>{#if promotion}<div class="controls">Promote to: {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)moveChess(promotion.from,promotion.to,p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;syncChess();}}>Cancel</button></div>{/if}{:else}<CheckersBoard position={preview} selected={prefix.at(-1)??-1} targets={computerTurn()?[]:targets} onclick={checkClick}/>{/if}
+<section class="wrap" class:distance class:prototype class:focus={layout==='focus'} class:workspace={layout==='workspace'}>
+<div class="layout-comparison" role="group" aria-label="Compare play layouts"><span>Layout preview</span>{#each [{id:'current',label:'Current'},{id:'workspace',label:'A · Workspace'},{id:'focus',label:'B · Board first'}] as option}<button aria-pressed={layout===option.id} onclick={()=>selectLayout(option.id as Layout)}>{option.label}</button>{/each}</div>
+<div class="controls play-heading"><h1>Local play &amp; recording</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance play mode'}</button></div><p class="play-intro">Play a computer opponent, share a device, or record a physical-board game. Every completed turn is saved locally.</p>
+{#if prototype}<div class="controls quick-actions"><button aria-expanded={setupOpen} onclick={()=>setupOpen=!setupOpen}>Game setup</button><button aria-expanded={playersOpen} onclick={()=>playersOpen=!playersOpen}>Player names</button><button aria-expanded={libraryOpen} onclick={()=>libraryOpen=!libraryOpen}>Saved games</button></div>{/if}
+<div class="setup" hidden={prototype&&!setupOpen}><div class="controls"><label>Mode <select aria-label="Mode" bind:value={setupMode}><option value="local">Two players</option><option value="computer">Computer opponent</option><option value="record">Physical game recording</option></select></label>{#if setupMode==='computer'}<label>Your side <select bind:value={setupColor}><option value="white">White</option><option value="black">Black</option></select></label><label>Difficulty <select bind:value={setupDifficulty}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>{/if}</div>
+<div class="controls"><button disabled={!ready||busy} onclick={()=>newGame('chess')}>New chess game</button><button disabled={!ready||busy} onclick={()=>newGame('checkers')}>New checkers game</button><a href={base+'/my-games'}>Game library</a></div></div>
+{#if ready}<div class="columns"><div class="playing-column"><h2>{variant==='chess'?'Chess':'English checkers'}</h2><p class="mode-description">{mode==='computer'?'Computer · '+difficulty+' · You play '+humanColor:mode==='record'?'Physical game recording':'Local two players'}</p>{#if botThinking}<p class="bot-thinking" aria-live="polite">Computer thinking…</p>{/if}{#if botError}<p role="alert">{botError}</p><button onclick={scheduleBot}>Retry computer move</button>{/if}{#if mode==='computer'&&(variant==='chess'?boardMovable!==undefined||botThinking||!!botError:checkers.result==='*')&&!resigned}<button onclick={()=>{cancelBot();mode='local';syncChess();persist();}}>Continue as two players</button>{/if}{#if variant==='chess'&&mode==='computer'&&!resigned&&status.startsWith('Game ended:')===false}<button onclick={resign}>Resign game</button>{/if}<p class="game-status" role="status">{variant==='chess'?status:checkers.result!=='*'?'Game ended: '+checkers.result:(checkers.turn===1?'Black':'White')+' to move'+(legal(checkers).some(m=>m.captures.length)?' · Capture required':'')}</p>
+{#if prototype&&variant==='chess'}<div class="player-strip opponent"><span>{boardOrientation==='white'?'Black':'White'}</span><strong>{boardOrientation==='white'?black:white}</strong></div>{/if}
+{#if variant==='chess'}{#if namedOpening}<p class="opening-label" aria-label="Current opening"><strong>{namedOpening.eco} · {namedOpening.name}</strong></p>{/if}<div class="chessboard">{#key boardRevision}<Board fen={boardFen} turnColor={boardTurn} orientation={boardOrientation} dests={boardDests} movableColor={boardMovable} check={boardCheck} lastMove={boardLast} allowDrawing onUserMove={after}/>{/key}</div>{#if prototype}<div class="player-strip own"><span>{boardOrientation==='white'?'White':'Black'}</span><strong>{boardOrientation==='white'?white:black}</strong></div>{/if}{#if promotion}<div class="controls">Promote to: {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)moveChess(promotion.from,promotion.to,p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;syncChess();}}>Cancel</button></div>{/if}{:else}<CheckersBoard position={preview} selected={prefix.at(-1)??-1} targets={computerTurn()?[]:targets} onclick={checkClick}/>{/if}
  {#if distance&&variant==='chess'}<DistanceControls fen={boardFen} orientation={boardOrientation} contextKey={id+':'+boardFen+':'+chessMoves.length} enabled={!!id&&!!boardMovable&&!busy&&!botThinking&&!promotion} message={botThinking?'Computer thinking…':status} onMove={uci=>{if(!id||!boardMovable||busy||botThinking||promotion||computerTurn()||chessResult()!=='*')return;moveChess(uci.slice(0,2) as Square,uci.slice(2,4) as Square,uci[4]);}} actions={[
  {id:'flip',label:'Flip display',enabled:true,run:()=>{boardOrientation=boardOrientation==='white'?'black':'white';}}
  ]}/>{/if}
@@ -107,5 +115,55 @@
   {/if}
  {/if}
 <div class="controls"><button onclick={undo} disabled={variant==='chess'?resigned||!chessMoves.length:!paths.length}>Undo turn</button>{#if variant==='chess'}<button onclick={()=>boardOrientation=boardOrientation==='white'?'black':'white'}>Flip board</button>{/if}</div>{#if variant==='checkers'}<p>{paths.length} recorded turns</p>{/if}</div>
-<div class="game-sidebar">{#if variant==='chess'}<section class="play-panel"><h2>Move scoresheet</h2><ScoreSheet moves={scoreMoves}/></section>{/if}<section class="play-panel"><h2>Players</h2><label>White <input bind:value={white} onchange={persist}/></label><label>Black <input bind:value={black} onchange={persist}/></label><p class="save-feedback" role="status">{busy?'Saving…':message}</p>{#if saveFailed&&!busy}<button onclick={persist}>Retry save</button>{/if}</section><section class="play-panel"><h2>Saved local games</h2><div class="saved-list">{#each games.filter(g=>g.source==='local') as g (g.id)}<button class="saved" disabled={busy} onclick={()=>resume(g)}>{g.variant||'chess'} · {g.mode||'local'} · {g.white} vs {g.black} · {g.result} · {g.date}</button>{/each}</div></section></div></div>{:else}<p>{message||'Loading local storage…'}</p>{/if}</section>
-<style>.wrap{max-width:1150px;margin:auto}.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}.chessboard{width:100%;max-width:min(620px,calc(100dvh - 170px));aspect-ratio:1;position:relative;margin:12px auto}.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}label{display:grid;gap:4px;margin:10px 0}.game-sidebar{min-width:0}.play-panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}.play-panel h2{font-size:18px;margin:0 0 12px}.game-status{font-size:18px;font-weight:700;margin:12px 0}.save-feedback{color:var(--text-dim);font-size:13px;border-left:2px solid var(--accent);padding-left:8px}.saved-list{max-height:260px;overflow:auto;overscroll-behavior:contain}.saved{display:block;width:100%;text-align:left;margin:6px 0}button{padding:8px 12px} @media(max-width:720px){.columns{grid-template-columns:minmax(0,1fr)}.chessboard{max-width:100%}}.distance .columns{grid-template-columns:minmax(0,1fr)}.distance .chessboard{max-width:min(80dvh,840px)}.distance .columns>div:last-child{max-width:900px;width:100%;margin:auto}</style>
+<div class="game-sidebar">{#if variant==='chess'}<section class="play-panel"><h2>Move scoresheet</h2><ScoreSheet moves={scoreMoves}/></section>{/if}<section class="play-panel player-panel"><h2 hidden={prototype&&!playersOpen}>Players</h2><div hidden={prototype&&!playersOpen}><label>White <input bind:value={white} onchange={persist}/></label><label>Black <input bind:value={black} onchange={persist}/></label></div><p class="save-feedback" role="status">{busy?'Saving…':message}</p>{#if saveFailed&&!busy}<button onclick={persist}>Retry save</button>{/if}</section><section class="play-panel" hidden={prototype&&!libraryOpen}><h2>Saved local games</h2><div class="saved-list">{#each games.filter(g=>g.source==='local') as g (g.id)}<button class="saved" disabled={busy} onclick={()=>resume(g)}>{g.variant||'chess'} · {g.mode||'local'} · {g.white} vs {g.black} · {g.result} · {g.date}</button>{/each}</div></section></div></div>{:else}<p>{message||'Loading local storage…'}</p>{/if}</section>
+<style>.wrap{max-width:1150px;margin:auto}.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}.chessboard{width:100%;max-width:min(620px,calc(100dvh - 170px));aspect-ratio:1;position:relative;margin:12px auto}.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}label{display:grid;gap:4px;margin:10px 0}.game-sidebar{min-width:0}.play-panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}.play-panel h2{font-size:18px;margin:0 0 12px}.game-status{font-size:18px;font-weight:700;margin:12px 0}.save-feedback{color:var(--text-dim);font-size:13px;border-left:2px solid var(--accent);padding-left:8px}.saved-list{max-height:260px;overflow:auto;overscroll-behavior:contain}.saved{display:block;width:100%;text-align:left;margin:6px 0}button{padding:8px 12px} @media(max-width:720px){.columns{grid-template-columns:minmax(0,1fr)}.chessboard{max-width:100%}}.distance .columns{grid-template-columns:minmax(0,1fr)}.distance .chessboard{max-width:min(80dvh,840px)}.distance .columns>div:last-child{max-width:900px;width:100%;margin:auto}
+/* Isolated reversible prototype: CSS and disclosure only; no new game store. */
+.layout-comparison{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:5px 8px;background:var(--panel);border-radius:6px;font-size:12px;color:var(--text-dim)}
+.layout-comparison button{font-size:12px;min-height:32px;padding:5px 9px}
+.layout-comparison button[aria-pressed=true]{border-color:var(--accent);color:var(--text);background:var(--panel-raised)}
+.prototype{max-width:1300px}
+.prototype .play-heading{justify-content:space-between;gap:6px}
+.prototype .play-heading h1{font-size:20px;margin:0}
+.prototype .play-intro,.prototype .playing-column>h2,.prototype .mode-description{display:none}
+.prototype .quick-actions{gap:6px;margin:6px 0 10px}
+.prototype .quick-actions button{font-size:13px;padding:7px 10px}
+.prototype .setup:not([hidden]){padding:10px 14px;background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:12px}
+.prototype .columns{gap:16px;align-items:start}
+.prototype .playing-column{min-width:0}
+.prototype .game-status{font-size:17px;margin:0 0 6px;line-height:1.4}
+.prototype .opening-label{font-size:13px;margin:2px auto 6px;overflow-wrap:anywhere}
+.prototype .chessboard{max-width:min(680px,max(180px,calc(100dvh - 310px)));margin:5px auto}
+.prototype .player-strip{display:flex;gap:8px;align-items:center;max-width:min(680px,max(180px,calc(100dvh - 310px)));margin:0 auto;min-height:27px;overflow-wrap:anywhere}
+.prototype .player-strip span{font-size:11px;color:var(--text-dim);text-transform:uppercase;font-weight:600}
+.prototype .player-strip strong{font-size:15px;min-width:0}
+.prototype .game-sidebar{max-height:max(180px,calc(100dvh - 225px));overflow:auto;overscroll-behavior:contain;padding:0 2px 2px}
+.prototype .play-panel{padding:10px;margin-bottom:8px}
+.prototype .play-panel h2{font-size:15px;margin-bottom:8px}
+.prototype .save-feedback{font-size:12px;margin:0}
+.prototype .bot-thinking{font-size:13px;margin:4px 0}
+.workspace .columns{grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr)}
+.focus .columns{grid-template-columns:minmax(0,1fr) minmax(200px,260px);max-width:1120px;margin:auto}
+.focus .chessboard,.focus .player-strip{max-width:min(760px,max(180px,calc(100dvh - 310px)))}
+.focus .play-panel{background:transparent;border-color:var(--border);padding:8px}
+.prototype .playing-column>.controls{margin-top:6px;justify-content:center}
+.prototype .playing-column>.controls button{min-height:36px}
+.prototype.distance .columns{grid-template-columns:minmax(0,1fr)}
+.prototype.distance .game-sidebar{max-height:none}
+.prototype.distance .chessboard,.prototype.distance .player-strip{max-width:min(80dvh,840px)}
+@media(max-width:760px){
+ .prototype .columns{grid-template-columns:minmax(0,1fr)}
+ .prototype .game-sidebar{max-height:none;overflow:visible}
+ .prototype .chessboard,.prototype .player-strip{max-width:min(100%,max(180px,calc(100dvh - 300px)))}
+ .prototype .play-heading h1{font-size:17px}
+ .prototype .layout-comparison span{display:none}
+ .prototype .quick-actions button,.prototype .layout-comparison button,.prototype .playing-column>.controls button{min-height:44px}
+ .prototype .layout-comparison{padding:0;margin-bottom:6px;background:transparent}
+ .prototype .quick-actions{margin:4px 0 8px}
+ .prototype .opening-label{font-size:12px}
+}
+@media(max-height:500px) and (orientation:landscape) and (min-width:600px){
+ .prototype .columns{grid-template-columns:minmax(0,1fr) minmax(180px,1fr)}
+ .prototype .chessboard,.prototype .player-strip{max-width:min(100%,max(160px,calc(100dvh - 180px)))}
+ .prototype .game-sidebar{max-height:none}
+}
+</style>
