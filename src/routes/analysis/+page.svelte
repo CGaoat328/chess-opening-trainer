@@ -13,6 +13,7 @@
  import {legalDestinations} from '$lib/board/interaction';
  import {preferences} from '$lib/board/preferences';
  import Board from '$lib/board/Board.svelte';
+ import '$lib/board/workspace-fit.css';
  import EvalBar from '$lib/board/EvalBar.svelte';
  import {engine,type EvalResult} from '$lib/engine/engine';
  import {formatEval} from '$lib/trainer/classify';
@@ -37,6 +38,7 @@
  import {identify,positionKey,type Catalogue} from '$lib/opening-catalogue/catalogue';
 
  let tree=$state<Tree>(createTree()),orientation=$state<'white'|'black'>('white'),input=$state(''),notice=$state('');
+ let showEvalRail=$state(true);
  let enabled=$state(false),arrows=$state(true),multiPv=$state(3),moveTime=$state(600),pending=$state(false),result=$state<EvalResult|null>(null),evalError=$state('');
  let promotion=$state<{from:Key;to:Key}|null>(null),boardRevision=$state(0),loaded=$state(false);
  let current=$derived(tree.nodes[tree.current]),fen=$derived(current.fen),path=$derived(pathTo(tree)),position=$derived(historyPosition(tree));
@@ -187,13 +189,14 @@
 </script>
 <svelte:window onkeydown={keys} onpagehide={checkpoint}/>
 <svelte:head><title>Analysis Board | Chess Opening Trainer</title></svelte:head>
-<section class="wrap" class:distance>
+<section class="wrap adaptive-board-workspace" class:distance class:with-rail={enabled&&showEvalRail}>
  <header class="analysis-header"><h1>Analysis board</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance analysis mode'}</button><p>Explore any legal move, compare variations, and study positions with local Stockfish.</p></header>
- <div class="layout">
-  <section class="board-panel">
+ <div class="layout adaptive-columns">
+  <section class="board-panel adaptive-board-column">
+   <div class="adaptive-board-group">
    <div class="position-heading"><strong>{named[0]?.name??'Analysis position'}</strong>{#if named[0]}<span>{named[0].eco}</span>{/if}<span class="position-turn">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':position.isThreefoldRepetition()?'Threefold repetition':(turn==='white'?'White':'Black')+' to move'+(position.isCheck()?' · Check':'')}</span></div>
    <div class="board-row">
-    {#if enabled}<EvalBar {score} flipped={orientation==='black'}/>{/if}
+    {#if enabled&&showEvalRail}<div class="eval-rail"><EvalBar {score} flipped={orientation==='black'}/></div>{/if}
     {#key boardRevision+':'+tree.current}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} {userShapes} onShapesChange={marks=>setMarks(tree.current,normalizeMarks(marks))} allowDrawing onUserMove={onMove}/>
     {#if tapping&&$preferences.drawing}
      <div class="tap-grid" class:exteriorCoordinates={$preferences.coordinates&&$preferences.coordinateStyle==='outside'}>
@@ -205,7 +208,8 @@
      </div>
     {/if}</div>{/key}
    </div>
-   <div class="controls center"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
+   <div class="controls center move-controls"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
+   </div>
    <p class="feedback" role="status">{notice}</p><details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details>
    {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)playUci(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
    {#if distance}<DistanceControls {fen} {orientation} contextKey={tree.current+':'+fen+':'+tree.nodes.length} enabled={!promotion&&!tapping&&!position.isGameOver()} message={notice||turn+' to move'} onMove={playUci} actions={[
@@ -227,7 +231,7 @@
    </div>{/if}
    <details class="panel"><summary>Position annotations ({userShapes.length})</summary><p class="muted">Draw on the board or enter squares below. Leave destination empty for a circle. Repeat a mark to remove it.</p><div class="controls"><label>From <input aria-label="Annotation from" bind:value={markFrom} maxlength="2" size="3" placeholder="e2"/></label><label>To <input aria-label="Annotation to" bind:value={markTo} maxlength="2" size="3" placeholder="e4"/></label><label>Color <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label><button onclick={editMark}>Toggle annotation</button><button disabled={!userShapes.length} onclick={()=>setMarks(tree.current,[])}>Clear position annotations</button></div></details><div class="controls"><button onclick={reset}>Reset board</button><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div>
   </section>
-  <section class="side">
+  <section class="side adaptive-context">
    <div class="workspace-switch" role="group" aria-label="Analysis workspace panels">{#each panels as p}<button aria-pressed={panel===p} onclick={()=>switchPanel(p)}>{p}</button>{/each}</div>
    <div class="workspace-content">
    <div class="workspace-section" hidden={!showPanel('Moves')}><div class="panel"><h2>Move notation</h2><LineBrowser {tree} onselect={select}/>
@@ -248,6 +252,7 @@
     {#if evalError}<p role="alert">{evalError}</p>{/if}
     {#each lines as line}<div class="pv"><strong>{formatEval(line.score)}</strong><span>{line.san.join(' ')}</span><button disabled={!line.pv.length||!!promotion} onclick={()=>playUci(line.pv[0])}>Play</button></div>{/each}
     {#if !enabled}<p class="muted">Enable evaluation to compare candidate moves.</p>{/if}
+    <label><input type="checkbox" bind:checked={showEvalRail}/> Show evaluation bar</label>
    </div></div>
    <div class="workspace-section" hidden={!showPanel('Explorer')}><div class="panel"><div class="heading"><h2>Opening theory</h2><a href={base+'/openings'}>Browse catalogue</a></div>
     {#if catalogueError}<p>{catalogueError}</p><button onclick={()=>prepareOpenings()}>Retry</button>{:else if !catalogue}<p class="muted">Preparing opening index…</p>{:else}
@@ -278,4 +283,38 @@
  .analysis-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}.analysis-header p{flex-basis:100%;font-size:13px;color:var(--text-dim);margin:0}.position-heading{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;color:var(--text-dim)}.position-heading strong{font-size:17px;color:var(--text)}.position-turn{margin-left:auto;font-weight:600;color:var(--text)}.board-help{margin:8px 0;color:var(--text-dim);font-size:13px}.board-help summary{cursor:pointer}.workspace-switch{display:flex;flex-wrap:wrap;gap:5px;padding:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:10px}.workspace-switch button{flex:1 1 auto;min-height:40px;font-size:13px}.workspace-switch button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 20%,var(--panel));font-weight:700}.workspace-section[hidden]{display:none}
  @media(min-width:801px){.side{position:sticky;top:0;align-self:start}.workspace-content{max-height:calc(100dvh - 155px);overflow:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-gutter:stable}}
  @media(max-width:800px){.workspace-switch button{min-height:44px}.workspace-content{max-height:48dvh;overflow:auto;overscroll-behavior:contain}.position-heading strong{font-size:15px}}
+
+/* Rail space is budgeted inside the board group, never over the squares. */
+.wrap.adaptive-board-workspace{max-width:none;--workspace-reserve:236px}
+.wrap.with-rail{--workspace-rail:24px}
+.wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr) var(--workspace-panel);gap:var(--workspace-gap)}
+.wrap .board-row{gap:8px;align-items:stretch}
+.wrap .board{max-width:var(--workspace-edge);width:auto;flex:1 1 0}
+.eval-rail{width:16px;min-width:16px;flex:0 0 16px;display:flex;justify-content:center}
+.eval-rail :global(.eval-bar){width:100%;min-width:0}
+.eval-rail :global(.eval-num){max-width:100%;overflow:hidden;text-overflow:clip;padding:0;font-size:9px}
+.wrap .position-heading{min-height:28px;height:28px;flex-wrap:nowrap;overflow:hidden}
+.wrap .position-heading strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wrap .position-turn{white-space:nowrap;flex-shrink:0;font-size:12px}
+.wrap .analysis-header{margin:0 0 8px}
+.wrap .analysis-header h1{font-size:20px;margin:0}
+.wrap .analysis-header p{display:none}
+.wrap .move-controls{margin:6px 0;min-height:38px;gap:4px}
+.wrap .move-controls button{min-height:36px;padding:5px 8px}
+.wrap .side{position:sticky;top:8px}
+.wrap .workspace-content{max-height:max(160px,calc(100dvh - 170px))}
+.wrap.distance .board{max-width:min(80dvh,840px)}
+@media(max-width:780px){
+ .wrap.adaptive-board-workspace{--workspace-reserve:264px}
+ .wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr)}
+ .wrap .side{position:static}
+ .wrap .analysis-header h1{font-size:17px}
+ .wrap .analysis-header button{font-size:12px;padding:5px 8px}
+ .wrap .position-heading strong{font-size:13px}
+ .wrap .move-controls button{min-height:44px}
+ .wrap .workspace-content{max-height:48dvh}
+}
+@media(max-height:480px){
+ .wrap.adaptive-board-workspace{--workspace-reserve:190px}
+}
 </style>
