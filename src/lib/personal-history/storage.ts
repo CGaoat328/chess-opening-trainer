@@ -1,6 +1,7 @@
 import {coordinated} from '$lib/backup/journal';
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type {Game} from './history';
+import {assertTournamentSave} from '$lib/players/tournament';
 import {assertSeriesSave} from '$lib/players/series';
 import {linkHistorical,type PlayerRefs} from '$lib/players/model';
 import {listProfiles} from '$lib/players/storage';
@@ -19,7 +20,7 @@ async function reconnect<T>(operation:()=>Promise<T>){
  }
 }
 export const saveLocal=coordinated((game:Game)=>reconnect(()=>saveLocalLocked(game)));
-async function saveLocalLocked(game:Game):Promise<void>{if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');const db=await openDb();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');let reason:unknown;const request=game.series?store.index('source').getAll('local'):store.get(game.id);request.onsuccess=()=>{try{const existing:Game[]=game.series?request.result:request.result?[request.result]:[];assertSeriesSave(game,existing);store.put(game);}catch(e){reason=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(reason??tx.error??Error('Save aborted'));tx.onerror=()=>reject(reason??tx.error);});}finally{db.close();}}
+async function saveLocalLocked(game:Game):Promise<void>{if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');const db=await openDb();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');let reason:unknown;const request=(game.series||game.tournament)?store.index('source').getAll('local'):store.get(game.id);request.onsuccess=()=>{try{const existing:Game[]=(game.series||game.tournament)?request.result:request.result?[request.result]:[];assertSeriesSave(game,existing);assertTournamentSave(game,existing);store.put(game);}catch(e){reason=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(reason??tx.error??Error('Save aborted'));tx.onerror=()=>reject(reason??tx.error);});}finally{db.close();}}
 export async function readGame(id:string):Promise<Game|undefined>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').get(id);req.onsuccess=()=>resolve(req.result as Game|undefined);req.onerror=()=>reject(req.error);});}finally{db.close();}}
 export function readLocalGames(){return reconnect(readLocalOnce);}
 async function readLocalOnce():Promise<Game[]>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').index('source').getAll('local');req.onsuccess=()=>resolve((req.result as Game[]).sort((a,b)=>b.importedAt-a.importedAt));req.onerror=()=>reject(req.error);});}finally{db.close();}}
