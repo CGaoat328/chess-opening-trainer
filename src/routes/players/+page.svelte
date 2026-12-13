@@ -40,7 +40,7 @@
  </section>
  <section class="panel">
   <h2>Head-to-head</h2>
-  <div class="actions filters"><label>First player<select bind:value={first}><option value="">Select player</option>{#each profiles as p}<option value={p.id}>{label(p)}</option>{/each}</select></label><label>Second player<select bind:value={second}><option value="">Select opponent</option>{#each profiles as p}<option value={p.id}>{label(p)}</option>{/each}</select></label><label>Game<select bind:value={kind}><option value="chess">Chess</option><option value="checkers">English checkers</option></select></label></div>
+  <div class="actions filters"><label>First player<select aria-label="First player" bind:value={first}><option value="">Select player</option>{#each profiles as p}<option value={p.id}>{label(p)}</option>{/each}</select></label><label>Second player<select aria-label="Second player" bind:value={second}><option value="">Select opponent</option>{#each profiles as p}<option value={p.id}>{label(p)}</option>{/each}</select></label><label>Game<select bind:value={kind}><option value="chess">Chess</option><option value="checkers">English checkers</option></select></label></div>
   {#if a&&b&&first!==second}
    <h3>{a.name} vs {b.name}</h3>
    <div class="metrics">{#each [['Games',results.totals.games],['Wins',results.totals.wins],['Draws',results.totals.draws],['Losses',results.totals.losses],['Unfinished / unknown',results.totals.unknown]] as row}<div><span>{row[0]}</span><strong>{row[1]}</strong></div>{/each}</div>

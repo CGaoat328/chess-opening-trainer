@@ -51,6 +51,9 @@
 	}: Props = $props();
 
 	let el: HTMLElement;
+ let surface:HTMLElement;
+ let overlayBounds=$state({x:0,y:0,w:0,h:0});
+ function alignOverlay(){const board=el?.querySelector('cg-board');if(!board||!surface)return;const a=board.getBoundingClientRect(),b=surface.getBoundingClientRect();if(a.width>0&&a.height>0)overlayBounds={x:a.x-b.x,y:a.y-b.y,w:a.width,h:a.height};}
 	let cg: Api | undefined;
 	let previousFen: string | undefined;
 	let previousCoordinates: boolean | undefined;
@@ -89,6 +92,8 @@
 	$effect(() => {
 		cg = Chessground(el, untrack(config));
 		previousFen = untrack(() => fen);
+  let frame=0;const measure=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(alignOverlay);};
+  const observer=new ResizeObserver(measure);observer.observe(el);const board=el.querySelector('cg-board');if(board)observer.observe(board);measure();
 		previousCoordinates = untrack(() => config().coordinates);
 		// Chessground 9.x resolves the drawing square in requestAnimationFrame.
 		// A right click released before that frame can otherwise lose a circle.
@@ -103,6 +108,7 @@
 		document.addEventListener('mouseup', finishQuickDrawing, true);
 		return () => {
 			document.removeEventListener('mouseup', finishQuickDrawing, true);
+   observer.disconnect();cancelAnimationFrame(frame);
 			cg?.destroy();
 			cg = undefined;
 		};
@@ -130,7 +136,7 @@
   <div class="files top" aria-hidden="true">{#each files as file}<span>{file}</span>{/each}</div>
   <div class="ranks left" aria-hidden="true">{#each ranks as rank}<span>{rank}</span>{/each}</div>
  {/if}
- <div class="board-surface"><div class="board" class:interactive={!!movableColor||allowDrawing} class:largeCoordinates={$preferences.coordinates&&$preferences.coordinateStyle==='large'} bind:this={el}></div>{#if overlay}{@render overlay()}{/if}</div>
+ <div class="board-surface" bind:this={surface}><div class="board" class:interactive={!!movableColor||allowDrawing} class:largeCoordinates={$preferences.coordinates&&$preferences.coordinateStyle==='large'} bind:this={el}></div>{#if overlay}<div class="overlay-surface" style:left={overlayBounds.x+'px'} style:top={overlayBounds.y+'px'} style:width={overlayBounds.w?overlayBounds.w+'px':'100%'} style:height={overlayBounds.h?overlayBounds.h+'px':'100%'}>{@render overlay()}</div>{/if}</div>
  {#if outside}
   <div class="ranks right" aria-hidden="true">{#each ranks as rank}<span>{rank}</span>{/each}</div>
   <div class="files bottom" aria-hidden="true">{#each files as file}<span>{file}</span>{/each}</div>
@@ -154,4 +160,5 @@
  .board.largeCoordinates :global(.cg-wrap coords){font-size:clamp(12px,2.3vw,18px)}
  .board.largeCoordinates :global(.cg-wrap coords.files){height:20px;grid-template-rows:20px}
  .board.largeCoordinates :global(.cg-wrap coords.ranks){width:20px}
+.overlay-surface{position:absolute;z-index:5;pointer-events:none}.overlay-surface :global(button){pointer-events:auto}
 </style>

@@ -29,6 +29,10 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chromium, mobile-webkit]
     env:
       BASE_PATH: /chess-opening-trainer
     steps:
@@ -40,6 +44,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - uses: actions/upload-artifact@v4
+        if: matrix.project == 'desktop-chromium'
         with:
           name: chess-trainer-static-site
           path: build
@@ -50,7 +55,7 @@ jobs:
         working-directory: .
       - name: Core browser acceptance
         id: core
-        run: npm --prefix browser-tests test
+        run: npm --prefix browser-tests test -- --project=${{ matrix.project }}
       - name: Build root-path LAN companion client
         id: lan_build
         if: ${{ !cancelled() && (steps.core.outcome == 'success' || steps.core.outcome == 'failure') }}
@@ -59,11 +64,11 @@ jobs:
           BASE_PATH: ''
       - name: Independent-profile LAN browser acceptance
         if: ${{ !cancelled() && steps.lan_build.outcome == 'success' }}
-        run: npm --prefix browser-tests test -- --config lan.config.js
+        run: npm --prefix browser-tests test -- --config lan.config.js --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.project }}
           path: |
             browser-tests/playwright-report
             browser-tests/test-results

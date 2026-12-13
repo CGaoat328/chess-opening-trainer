@@ -1,11 +1,14 @@
 import {test,expect} from '@playwright/test';
 
+async function preview(page){await page.getByRole('button',{name:'Preview merge',exact:true}).click();await expect(page.getByRole('region',{name:'Merge preview'})).toBeVisible();}
 const file={name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
  format:'personal-chess-backup',version:1,createdAt:'2026-12-12',accounts:'Alice',repertoire:[],progress:[],reports:[],
  games:[{id:'pgn:original',source:'pgn',white:'Alice',black:'Bob',date:'',result:'*',url:'',eco:'',opening:'',importedAt:1,pgn:'1. e4 *'}]
 }))};
 for(const interrupt of [false,true])test(interrupt?'interrupted restore rolls back on startup':'quota failure rolls back game inserts and allows retry',async({page})=>{
  await page.goto('./backup');
+ await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  await page.evaluate(interrupt=>{
   const original=Storage.prototype.setItem;
   Storage.prototype.setItem=function(key,value){
@@ -19,7 +22,6 @@ for(const interrupt of [false,true])test(interrupt?'interrupted restore rolls ba
    return original.call(this,key,value);
   };
  },interrupt);
- await page.locator('input[type=file]').setInputFiles(file);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(interrupt?/Recovery pending/:/Free device space/)).toBeVisible();
  if(interrupt){
@@ -34,6 +36,7 @@ for(const interrupt of [false,true])test(interrupt?'interrupted restore rolls ba
  expect(await page.evaluate(()=>localStorage.getItem('oct-restore-pending-v1'))).toBeNull();
  await page.goto('./backup');
  await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(/Restored 1 games/)).toBeVisible();
 });
@@ -49,6 +52,7 @@ test('history v1 upgrades its source index and preserves a colliding original',a
   });
  },JSON.parse(file.buffer.toString()).games[0]);
  await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(/Restored 0 games/)).toBeVisible();
  await page.goto('./my-games');
@@ -60,6 +64,8 @@ test('closing the restore owner releases its lock and recovers committed inserts
  await observer.goto('./backup');
  await expect(observer.getByRole('button',{name:'Download JSON backup'})).toBeVisible();
  await page.goto('./backup');
+ await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  await page.evaluate(()=>{
   // Stall just before journal deletion, after all target stores committed.
   const open=IDBFactory.prototype.open;
@@ -69,7 +75,6 @@ test('closing the restore owner releases its lock and recovers committed inserts
    return open.call(this,name,...args);
   };
  });
- await page.locator('input[type=file]').setInputFiles(file);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await page.waitForFunction(()=>window.stalled);
  await expect(observer.getByText(/Restore in another tab/)).toBeVisible();
@@ -86,6 +91,7 @@ test('fallback requires single-tab confirmation before publishing',async({page})
  await page.addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined}));
  await page.goto('./backup');
  await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  page.once('dialog',d=>d.dismiss());
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(/Restore cancelled/)).toBeVisible();
@@ -105,6 +111,7 @@ test('repeated restores preserve IDs, reports, training and repertoire',async({p
  await page.goto('./backup');
  for(const count of [1,0]){
   await page.locator('input[type=file]').setInputFiles({...file,buffer:Buffer.from(JSON.stringify(data))});
+ await preview(page);
   await page.getByRole('button',{name:'Merge into this device'}).click();
   await expect(page.getByText(new RegExp('Restored '+count+' games'))).toBeVisible();
  }
@@ -143,6 +150,7 @@ test('plain LAN backup export is explicit and never bypasses a supplied checksum
  await expect(page.getByLabel('Encrypt exported backup')).toBeDisabled();
  const button=page.getByRole('button',{name:'Download JSON backup (without checksum)',exact:true});
  await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(/Restored 1 games/)).toBeVisible();
  page.once('dialog',d=>d.dismiss());await button.click();
@@ -156,4 +164,30 @@ test('plain LAN backup export is explicit and never bypasses a supplied checksum
  await page.locator('input[type=file]').setInputFiles({...file,buffer:Buffer.from(JSON.stringify({...exported,checksum:'0'.repeat(64)}))});
  await expect(page.getByText(/SHA-256 requires a secure browser context/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Merge into this device'})).toHaveCount(0);
+});
+
+
+test('consolidated restore rolls back new collections on quota failure and retries without duplication',async({page})=>{
+ const legacy=JSON.parse(file.buffer.toString());
+ const data={...legacy,version:2,players:[{id:'00000000-0000-4000-8000-000000000001',name:'Restore fixture',createdAt:1,updatedAt:1,archived:false}],cards:[{id:'restore-card',createdAt:1,updatedAt:2,title:'Restore fixture card',collection:'Acceptance',source:{fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',orientation:'white'},options:{mode:'challenge',orientation:'white',question:'Find a central move',includeMoves:false,theme:'green'},answer:{uci:'e2e4',continuation:['e7e5','g1f3'],explanation:'Synthetic fixture'},progress:{id:'restore-card',due:86400001,interval:1,streak:1,reviews:1,solved:1,wrong:0,hints:0,lastReviewed:1}}],learning:['pawn','white-e4']};
+ const extended={...file,name:'consolidated.json',buffer:Buffer.from(JSON.stringify(data))};
+ await page.goto('./backup');
+ await page.locator('input[type=file]').setInputFiles(extended);await preview(page);
+ await expect(page.getByRole('button',{name:'Merge into this device'})).toBeEnabled();
+ await page.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='oct.learning.v1')throw new DOMException('Simulated lesson quota','QuotaExceededError');return original.call(this,key,value);};});
+ await page.getByRole('button',{name:'Merge into this device'}).click();
+ await expect(page.getByText(/Free device space/)).toBeVisible();
+ expect(await page.evaluate(()=>localStorage.getItem('oct-restore-pending-v1'))).toBeNull();
+ const readExport=async()=>{const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup',exact:true}).click();const {readFile}=await import('node:fs/promises');return JSON.parse(await readFile(await(await pending).path(),'utf8'));};
+ const rolledBack=await readExport();
+ for(const key of ['games','players','cards','learning'])expect(rolledBack[key]).toEqual([]);
+ expect(rolledBack.accounts).toBe('');
+ await page.reload();
+ for(const count of [1,0]){
+  await page.locator('input[type=file]').setInputFiles(extended);await preview(page);
+  await page.getByRole('button',{name:'Merge into this device'}).click();
+  await expect(page.getByText(new RegExp('Restored '+count+' games'))).toBeVisible();
+ }
+ const recovered=await readExport();
+ for(const key of ['games','players','cards','learning','accounts'])expect(recovered[key]).toEqual(data[key]);
 });

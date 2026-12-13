@@ -49,8 +49,8 @@ test('LAN bot responds to human move without sharing evaluation lines',async({pa
 });
 test('LAN checkers black starts, complete turn and agreed draw saved once',async({page,browser})=>{
  const contexts=[];try{
-  await create(page,'checkers');const b=await guest(browser,page,'black',contexts),w=await guest(browser,page,'white',contexts);await expect(b.getByText(/black to move · Revision 0 · black/)).toBeVisible();await expect(w.getByLabel('Complete checkers move')).toHaveCount(0);
-  await b.getByLabel('Complete checkers move').fill('9-13');await b.getByRole('button',{name:'Confirm checkers move'}).click();await expect(w.getByText(/white to move · Revision 1 · white/)).toBeVisible();await w.getByRole('button',{name:'Offer draw'}).click();await expect(b.getByText('Draw offered by white.')).toBeVisible();await b.getByRole('button',{name:'Accept draw'}).click();await expect(page.getByText(/Game ended: 1\/2-1\/2 · Revision 3 · host/)).toBeVisible();
+  await create(page,'checkers');const b=await guest(browser,page,'black',contexts),w=await guest(browser,page,'white',contexts);await expect(b.locator('.room-status')).toHaveText(/black to move · Revision 0 · black/);await expect(w.getByLabel('Complete checkers move')).toHaveCount(0);
+  await b.getByLabel('Complete checkers move').fill('9-13');await b.getByRole('button',{name:'Confirm checkers move'}).click();await expect(w.locator('.room-status')).toHaveText(/white to move · Revision 1 · white/);await w.getByRole('button',{name:'Offer draw'}).click();await expect(b.getByText('Draw offered by white.')).toBeVisible();await b.getByRole('button',{name:'Accept draw'}).click();await expect(page.locator('.room-status')).toHaveText(/Game ended: 1\/2-1\/2 · Revision 3 · host/);
   await page.getByRole('button',{name:'Save completed game'}).click();await expect(page.getByText('Completed checkers game saved to My Games.')).toBeVisible();await page.getByRole('button',{name:'Save completed game'}).click();await expect(page.getByText('This room game was already saved.')).toBeVisible();
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
@@ -114,7 +114,7 @@ test('a saved shared study reopens at its selected variation with new invitation
  await page.getByRole('button',{name:'Save study workspace'}).click();
  await expect(page.getByText('Study tree saved as a new analysis workspace.')).toBeVisible();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Close room',exact:true}).click();
- await expect(page.getByText(/Room closed · Revision/)).toBeVisible();
+ await expect(page.locator('.room-status')).toHaveText(/Room closed\s*·\s*Revision \d+ · host/);
  await page.getByRole('button',{name:'Leave room',exact:true}).click();
  await page.reload();
  await page.getByRole('button',{name:'Find saved workspaces'}).click();
@@ -139,12 +139,12 @@ test('unfinished chess checkpoint resumes on a new LAN room with the original mo
   const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Export unfinished game checkpoint'}).click();
   const download=await downloaded,file=await download.path();expect(file).not.toBeNull();
   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Close room',exact:true}).click();
-  await expect(page.getByText(/Room closed · Revision/)).toBeVisible();
+  await expect(page.locator('.room-status')).toHaveText(/Room closed\s*·\s*Revision \d+ · host/);
   await page.getByRole('button',{name:'Leave room',exact:true}).click();await page.reload();
   await page.getByLabel('Game checkpoint file').setInputFiles(file);
   await expect(page.getByText(/Prepared chess checkpoint: 1 recorded turns/)).toBeVisible();
   await page.getByRole('button',{name:'Create LAN room'}).click();
-  await expect(page.getByText(/black to move · Revision 0 · host/)).toBeVisible();
+  await expect(page.locator('.room-status')).toHaveText(/black to move · Revision 0 · host/);
   expect(await page.getByLabel('white invitation').inputValue()).not.toBe(oldInvite);
   const black=await guest(browser,page,'black',contexts);await expect(black.getByText(/Revision 0 · black/)).toBeVisible();
   await black.getByRole('button',{name:'Hide phone board'}).click();await command(black,'e5');
@@ -163,12 +163,12 @@ test('opt-in automatic game checkpoint survives leaving and reloading the host',
   await white.getByRole('button',{name:'Hide phone board'}).click();await command(white,'e4');
   await expect(page.getByText('Automatic checkpoint saved at revision 1. Last confirmed moves only.')).toBeVisible();
   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Close room',exact:true}).click();
-  await expect(page.getByText(/Room closed · Revision/)).toBeVisible();
+  await expect(page.locator('.room-status')).toHaveText(/Room closed\s*·\s*Revision \d+ · host/);
   await page.getByRole('button',{name:'Leave room',exact:true}).click();await page.reload();
   await page.getByRole('button',{name:'Prepare automatic checkpoint',exact:true}).click();
   await expect(page.getByText(/Prepared chess checkpoint: 1 recorded turns/)).toBeVisible();
   await page.getByRole('button',{name:'Create LAN room'}).click();
-  await expect(page.getByText(/black to move · Revision 0 · host/)).toBeVisible();
+  await expect(page.locator('.room-status')).toHaveText(/black to move · Revision 0 · host/);
   await expect(page.getByRole('button',{name:'1. e4 (from 0)',exact:true})).toBeVisible();
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
@@ -346,3 +346,31 @@ test('timed chess starts and pauses on host command, then saves an agreed draw',
  await expect(page.getByRole('button',{name:'Go to 1... c5',exact:true})).toBeVisible();
  await expect(page.locator('body')).not.toHaveCSS('overflow','hidden');
  });
+
+
+test('independent phone controller and TV spectator use role-specific presentation links',async({page,browser})=>{
+ const contexts=[];
+ try{
+  await create(page,'play');
+  async function join(seat,mode){
+   const context=await browser.newContext();contexts.push(context);
+   const guest=await context.newPage(),invite=new URL(await page.getByLabel(seat+' invitation').inputValue());
+   const params=new URLSearchParams(invite.hash.slice(1));params.set('view',mode);invite.hash=params.toString();
+   await guest.goto(invite.href);return guest;
+  }
+  const phone=await join('white','controller'),tv=await join('spectator','tv');
+  await expect(phone.locator('.controllerView')).toBeVisible();
+  await expect(tv.locator('.tvMode')).toBeVisible();
+  await expect(phone.locator('.room-status')).toContainText('Revision 0 · white');
+  await expect(tv.locator('.room-status')).toContainText('Revision 0 · spectator');
+  await expect(phone.locator('cg-board')).toHaveCount(0);
+  await expect(tv.locator('cg-board')).toBeVisible();
+  await command(phone,'e4');
+  await expect(tv.locator('.room-status')).toContainText('Revision 1 · spectator');
+  await expect(tv.getByRole('region',{name:'Distance practice controls'})).toHaveCount(0);
+  await phone.reload();
+  await expect(phone.locator('.controllerView')).toBeVisible();
+  await expect(phone.locator('.room-status')).toContainText('Revision 1 · white');
+  await expect(phone.getByLabel('Enter or dictate move')).toBeDisabled();
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
