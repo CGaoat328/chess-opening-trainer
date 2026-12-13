@@ -4,6 +4,8 @@
  import Explore from '$lib/board/Explore.svelte';
  import {blocksNavigation} from '$lib/browse';
 	import Board from '$lib/board/Board.svelte';
+ import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
+ import '$lib/board/workspace-fit.css';
 	import EvalBar from '$lib/board/EvalBar.svelte';
 	import GameOverOverlay from '$lib/board/GameOverOverlay.svelte';
 	import { engine } from '$lib/engine/engine';
@@ -587,13 +589,13 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="train">
-	<div class="board-col">
-		<div class="board-row">
+<div class="train adaptive-board-workspace" class:with-rail={showEval} class:distance>
+	<div class="board-col adaptive-board-column">
+		<div class="board-row adaptive-board-group">
 			{#if showEval}
 				<!-- Mounts with the toggle, not with the first eval result, so the
 				     board doesn't shift sideways when the engine answers. -->
-				<EvalBar score={liveEval} flipped={boardSide === 'black'} />
+				<div class="trainer-eval-rail"><EvalBar score={liveEval} flipped={boardSide === 'black'} /></div>
 			{/if}
 			<div class="board-wrap" class:excursion={!!excursion}>
 				<Board allowDrawing
@@ -617,7 +619,7 @@
 			</div>
 		</div>
 		<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={boardSide}/>
- <button class="btn btn-secondary" aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance opening trainer mode'}</button>
+ 
  {#if distance}<DistanceControls fen={shownFen} orientation={boardSide} contextKey={shownFen+':'+trainer.phase+':'+shownPly+':'+(excursion?.step??'live')} enabled={viewingLive&&userTurn} message={postGame?(resultText??'Game over'):trainer.phase==='botThinking'?'Computer thinking':viewingLive&&userTurn?'Your move':summary} onMove={uci=>{if(viewingLive&&userTurn)trainer.onUserMove(uci);}} actions={[{id:'hint',label:'Request opening hint',enabled:viewingLive&&userTurn&&!trainer.hintLoading,run:()=>trainer.showHint()},{id:'undo',label:'Take back turn',enabled:viewingLive&&trainer.canTakeBack,run:()=>trainer.takeBack()},{id:'start',label:'Start training',enabled:inSetup||postGame,run:()=>trainer.start()},{id:'previous',label:'Previous position',enabled:!!excursion?excursion.step>0:shownPly>0,run:()=>{if(excursion)excursion.step=Math.max(0,excursion.step-1);else navTo(shownPly-1);}},{id:'next',label:'Next position',enabled:!!excursion?excursion.step<excursion.steps.length:shownPly<game.history.length,run:()=>{if(excursion)excursion.step=Math.min(excursion.steps.length,excursion.step+1);else navTo(shownPly+1);}},{id:'end',label:'Return to live position',enabled:!viewingLive,run:()=>navTo(game.history.length)}]}/>{/if}
    {#if excursion}
 			<div class="browse-note excursion-note">
@@ -637,7 +639,8 @@
 		{/if}
 	</div>
 
-	<aside class="panel">
+	<aside class="panel adaptive-context">
+ <details class="trainer-options"><summary>Options</summary><QuickBoardSettings/><button class="btn btn-secondary" aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance opening trainer mode'}</button></details>
 		{#if resultText}
 			<div class="banner">{resultText}</div>
 		{/if}
@@ -1213,4 +1216,21 @@
 			width: 100%;
 		}
 	}
+
+ /* Share the reference board budget; retain upstream trainer phase controls. */
+ .train.adaptive-board-workspace{--workspace-reserve:220px;display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,min(var(--workspace-panel),35%));width:min(100%,calc(var(--workspace-group) + var(--workspace-panel) + var(--workspace-gap)));max-width:none;gap:var(--workspace-gap)}
+ .train.with-rail{--workspace-rail:24px}
+ .train .board-col{width:100%;max-width:none}
+ .train .board-row{gap:8px}
+ .train .panel{width:auto;max-width:100%;box-sizing:border-box;gap:10px;padding:12px;overflow-wrap:anywhere}
+ .trainer-eval-rail{width:16px;min-width:16px;display:flex;flex:0 0 16px;align-items:stretch}
+ .trainer-eval-rail :global(.eval-bar){width:100%;min-width:0}
+ .trainer-options{font-size:13px}
+ .trainer-options summary{cursor:pointer;font-weight:600;padding:6px 0}
+ .trainer-options button{margin-top:8px}
+ .train .nav button,.train .actions button{min-height:40px}
+ .train .board-hint{inset:0;align-items:flex-start;padding-top:12px}
+ .train.distance{grid-template-columns:minmax(0,1fr)}
+ .train.distance .panel{width:100%}
+ @media(max-width:780px){.train.adaptive-board-workspace{--workspace-reserve:240px;grid-template-columns:minmax(0,1fr);width:100%}.train .nav button,.train .actions button{min-height:44px}}
 </style>
