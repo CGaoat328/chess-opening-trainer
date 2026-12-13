@@ -944,3 +944,25 @@ test('saved player match retains stable identity through game completion, rename
  await expect(page.locator('.history .match')).toHaveCount(2);
  await expect(page.locator('.history')).toContainText('Alex vs Morgan');
 });
+
+
+test('custom chess position is explicitly started, saved, and rematched with swapped players',async({page})=>{
+ const fen='7k/5Q2/6K1/8/8/8/8/8 w - - 0 42';
+ await go(page,'play#'+new URLSearchParams({fen,side:'white'}));
+ await expect(page.getByLabel('Starting FEN',{exact:true})).toHaveValue(fen);
+ await expect(page.getByRole('button',{name:'New chess game',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Custom starting position',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('Custom starting position',{exact:true})).toBeVisible();
+ await move(page,'f7','g7');
+ await expect(page.getByText('Game ended: 1-0',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Rematch · swap colours',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Rematch · swap colours',exact:true}).click();
+ await expect(page.getByText('white to move',{exact:true})).toBeVisible();
+ await expect(page.getByText('Custom starting position',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Player names',exact:true}).click();
+ await expect(page.getByLabel('White',{exact:true})).toHaveValue('Black');
+ await expect(page.getByLabel('Black',{exact:true})).toHaveValue('White');
+});
