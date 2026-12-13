@@ -5,7 +5,7 @@
  import {onMount,onDestroy} from 'svelte';
  import {base} from '$lib/base';
  import {makeSharedReview} from '$lib/rooms/shared-review';
- import {goto} from '$app/navigation';
+ import {goto,snapshot,afterNavigate} from '$app/navigation';
  import {parseStudy,studyPgn,historyPosition,editBranch,type Study} from '$lib/analysis/study';
  import {browseLine} from '$lib/analysis/navigation';
  import type {Key} from 'chessground/types';
@@ -93,6 +93,40 @@
  function queueDraft(data:ReturnType<typeof draftData>,id:string){if(!id)return;const signature=JSON.stringify(data);if(signature===lastQueued&&id===draftId)return;lastQueued=signature;const updatedAt=Math.max(Date.now(),draftCreated,draftStamp+1);draftStamp=updatedAt;const w:Workspace={...data,id,createdAt:draftCreated,updatedAt};if(alive)draftMessage='Saving recovery draft…';draftQueue=draftQueue.catch(()=>{}).then(async()=>{await saveDraft(w);if(alive&&id===draftId)draftMessage='Recovery draft saved.';if(alive)await refreshDrafts();}).catch(e=>{if(id===draftId)lastQueued='';if(alive)draftMessage='Recovery save failed: '+String(e)+' — check storage or remove an old draft (limit '+MAX_DRAFTS+').';});}
  function checkpoint(){if(draftReady&&draftEnabled&&meaningful())queueDraft(draftData(),draftId);}
  let returnGame=$state('');
+ let traversingHistory=false;
+ afterNavigate(navigation=>{traversingHistory=navigation.type==='popstate';});
+ function captureHistory(){
+  const workspace=draftData();
+  const active=activeWorkspace?{
+   id:activeWorkspace.id,createdAt:activeWorkspace.createdAt,updatedAt:activeWorkspace.updatedAt
+  }:null;
+  const view={workspace,name:workspaceName,panel,returnGame,active};
+  // Large studies already use the IndexedDB recovery workspace.
+  return JSON.stringify(view).length<=65536?view:null;
+ }
+ snapshot({
+  id:'analysis-history-v1',
+  capture:captureHistory,
+  restore(view:ReturnType<typeof captureHistory>){
+   if(!view||!traversingHistory)return;
+   const {workspace}=view;
+   try{
+    const now=Date.now();
+    validateWorkspace({id:'history',createdAt:now,updatedAt:now,...workspace});
+    loadGeneration++;
+    tree=structuredClone(workspace.tree);
+    comments=structuredClone(workspace.comments);
+    annotations=structuredClone(workspace.annotations);
+    orientation=workspace.orientation;
+    workspaceName=view.name;
+    workspaceNotes=workspace.notes;
+    panel=view.panel;
+    returnGame=view.returnGame;
+    activeWorkspace=view.active?{...workspace,...view.active}:null;
+    boardRevision++;
+   }catch{notice='This history entry could not be restored. Check Analysis recovery for a saved draft.';}
+  }
+ });
  function beforeReplacement(){returnGame='';tapping=false;firstSquare="";checkpoint();loadGeneration++;newDraftSession();}
  function recoverDraft(w:Workspace){if(workspaceBusy||draftBusy)return;try{validateWorkspace(w);if(meaningful()&&!confirm('Replace current board with a copy of this recovery draft?'))return;beforeReplacement();tree=structuredClone(w.tree);comments=structuredClone(w.comments??{});annotations=structuredClone(w.annotations??{});orientation=w.orientation;workspaceName=w.name;workspaceNotes=w.notes;activeWorkspace=null;promotion=null;boardRevision++;draftMessage='Recovered draft as a new editing session; original draft retained.';}catch(e){draftMessage=String(e);}}
  async function removeDraft(w:Workspace){if(draftBusy||w.id===draftId||!confirm('Delete this recovery draft? Named workspaces are unchanged.'))return;draftBusy=true;try{await deleteDraft(w.id,w.updatedAt);await refreshDrafts();draftMessage='Recovery draft deleted.';}catch(e){draftMessage=String(e);}finally{draftBusy=false;}}
@@ -129,7 +163,13 @@
  try{study=parseStudy(g.pgn);}
  catch{study={tree:fromPgn(g.pgn),comments:{},annotations:{}};notice='Loaded only the main line. The saved PGN uses unsupported annotations.';}
  comments=study.comments;annotations=study.annotations;
- const t=study.tree,main=browseLine(t),key=params.get('position');const ply=params.get('ply');const match=key?main.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?main[Number(ply)]:undefined;const unavailable=!match&&(key!==null||ply!==null);
+ const t=study.tree,main=browseLine(t);
+ const key=params.get('position'),ply=params.get('ply'),expectedFen=params.get('fen');
+ const candidate=ply!==null
+  ?(/^\d+$/.test(ply)?main[Number(ply)]:undefined)
+  :key?main.find(n=>positionKey(n.fen)===key):undefined;
+ const match=candidate&&(!key||positionKey(candidate.fen)===key)&&(expectedFen===null||candidate.fen===expectedFen)?candidate:undefined;
+ const unavailable=!match&&(key!==null||ply!==null||expectedFen!==null);
  tree=match?selectNode(t,match.id):unavailable?selectNode(t,0):t;
  const side=params.get('side');if(side==='white'||side==='black'){orientation=side;repColor=side;}if(match&&params.get('origin')==='library'){
    returnGame=base+'/my-games#'+new URLSearchParams({game:id,ply:String(main.indexOf(match)),side:orientation});

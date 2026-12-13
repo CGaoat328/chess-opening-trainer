@@ -114,3 +114,58 @@ test('stale series and ply links never substitute an unrelated local game or pos
  await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Return to original game'})).toHaveCount(0);
 });
+
+test('narrow historical review keeps notation and restores library and review positions through history',async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ await page.goto('./settings');
+ await page.getByLabel('Notation text size',{exact:true}).selectOption('extra-large');
+ await page.getByRole('button',{name:'Save settings',exact:true}).click();
+ await page.goto('./my-games');
+ const pgn='[White "History A"]\n[Black "History B"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 *';
+ await page.locator('input[type=file]').setInputFiles({name:'history.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.getByLabel('Search games').fill('History A');
+ await page.locator('.game').filter({hasText:'History A'}).click();
+ await expect(page.getByRole('heading',{name:'Replay & study'})).toBeFocused();
+ await expect(page.locator('cg-board')).toBeInViewport({ratio:1});
+ const e4=page.getByRole('button',{name:'1. e4',exact:true});
+ await expect(e4).toHaveCSS('font-size','22px');
+ await e4.click();
+ await page.getByRole('button',{name:'Flip',exact:true}).click();
+ await page.getByRole('button',{name:'Analyze game with Stockfish'}).click();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await expect(page.getByRole('button',{name:'e4',exact:true})).toHaveAttribute('aria-current','step');
+ await page.getByText('Options',{exact:true}).click();
+ await page.locator('.review-heading').getByText('Board settings',{exact:true}).click();
+ await page.getByLabel('Coordinates',{exact:true}).selectOption('outside');
+ await expect(page.locator('.board-frame.outside')).toBeVisible();
+ await page.getByRole('button',{name:'Nf3',exact:true}).click();
+ await expect(page.locator('.review .san.current')).toHaveText('Nf3');
+ await page.goBack();
+ await expect(page.getByLabel('Search games')).toHaveValue('History A');
+ await expect(page.locator('.notation .active')).toHaveText('1. e4');
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await page.goForward();
+ await expect(page.locator('.review .san.current')).toHaveText('Nf3');
+ await expect(page.locator('.board-frame.outside')).toBeVisible();
+});
+
+test('narrow custom setup and results preserve the saved position and contextual actions',async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ const fen='7k/5Q2/6K1/8/8/8/8/8 w - - 0 42';
+ await page.goto('./play#'+new URLSearchParams({fen}));
+ await expect(page.getByLabel('Starting FEN',{exact:true})).toHaveValue(fen);
+ await expect(page.locator('cg-board')).toHaveCount(0);
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ const board=page.locator('cg-board');
+ await expect(board).toBeVisible();
+ await page.evaluate(()=>scrollTo(0,0));
+ await expect(board).toBeInViewport({ratio:1});
+ const {width,height}=await board.boundingBox();
+ await board.click({position:{x:width*5.5/8,y:height*1.5/8}});
+ await board.click({position:{x:width*6.5/8,y:height*1.5/8}});
+ await expect(page.getByText('Game complete',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Review game',exact:true})).toHaveAttribute('href',/ply=1$/);
+ await expect(page.getByRole('button',{name:'Rematch',exact:true})).toBeEnabled();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

@@ -1,4 +1,5 @@
 <script lang="ts">
+ import {snapshot} from '$app/navigation';
  import {onMount} from 'svelte';
  import {base} from '$lib/base';
  import {readLibraryIndex} from '$lib/personal-history/storage';
@@ -17,7 +18,17 @@
  let full=$derived(personalStats(games,accounts));
  let rows=$derived(indexLibrary(full.eligible,accounts));
  let years=$derived(libraryYears(rows));
- let scoped=$derived(identity?rows.filter(r=>{const a=accounts.find(a=>JSON.stringify([a.source,a.username])===identity);return !!a&&(a.source==='any'||a.source===r.game.source)&&(r.side==='white'?r.game.white:r.game.black).toLowerCase()===a.username.toLowerCase();}):rows);
+ let selectedAccount=$derived(accounts.find(account=>JSON.stringify([account.source,account.username])===identity));
+ let scoped=$derived(identity?rows.filter(row=>selectedAccount&&
+  (selectedAccount.source==='any'||selectedAccount.source===row.game.source)&&
+  (row.side==='white'?row.game.white:row.game.black).toLowerCase()===selectedAccount.username.toLowerCase()):rows);
+ snapshot({
+  id:'statistics-history-v1',
+  capture:()=>({groupSelection,drillPage,groupPage,opening,seriesKey}),
+  restore(view:{groupSelection:string;drillPage:number;groupPage:number;opening:string;seriesKey:string}){
+   ({groupSelection,drillPage,groupPage,opening,seriesKey}=view);
+  }
+ });
  let baseMatching=$derived(filterLibrary(scoped,filters));
  let matching=$derived(dateRange(baseMatching,from,to));
  let comparison=$derived(comparePeriods(baseMatching,from,to,priorFrom,priorTo));
@@ -74,6 +85,7 @@
  <label>Year<select aria-label="Year" bind:value={filters.year}><option value="all">All years</option>{#each years as y}<option value={y}>{y}</option>{/each}<option value="undated">Undated</option></select></label>
  <label>From date<input type="date" bind:value={from}/></label><label>Through date<input type="date" bind:value={to}/></label><button onclick={()=>{identity='';filters={...defaults,kind:'chess'};from='';to='';priorFrom='';priorTo='';groupSelection='';drillPage=0;groupQuery='';groupPage=0;}}>Reset filters</button></section>
  {#if from&&to&&from>to}<p role="alert">Start date must not be later than end date.</p>{/if}<div class="metrics">{#each [['Games',stats.totals.games],['Completed',completed(stats.totals)],['Wins',stats.totals.wins],['Draws',stats.totals.draws],['Losses',stats.totals.losses],['Win rate',pct(stats.totals,winRate)],['Score',pct(stats.totals)]] as metric}<div class="panel metric"><span>{metric[0]}</span><strong>{metric[1]}</strong></div>{/each}</div>
+ <p class="muted">{matching.filter(row=>!row.date).length} matching games have unknown dates. {matching.filter(row=>row.speed==='unknown').length} have unknown time controls. Games between saved identities stay excluded in individual account views.</p>
  <p class="muted">Play mode comes from local game settings. Imports and older games without a recorded mode are unknown.</p>
  <p class="muted">Win rate = wins ÷ completed results. Score = (wins + half draws) ÷ completed results. {stats.totals.unknown} unknown or incomplete results excluded from both rates.</p>
  <section class="panel"><h2>Compare date ranges</h2><p class="muted">Uses the same account, source, play mode, time control, colour and year filters. Set both dates in the main filters above, then a comparison period below. Undated games are excluded.</p><div class="filters"><label>Comparison from<input type="date" bind:value={priorFrom}/></label><label>Comparison through<input type="date" bind:value={priorTo}/></label></div>{#if comparison}<div class="table-wrap"><table><thead><tr><th>Period</th><th>Games</th><th>W</th><th>D</th><th>L</th><th>Score</th></tr></thead><tbody>{#each [['Selected period',comparison.current],['Comparison period',comparison.previous]] as [label,c]}<tr><td>{label as string}</td><td>{(c as Counts).games}</td><td>{(c as Counts).wins}</td><td>{(c as Counts).draws}</td><td>{(c as Counts).losses}</td><td>{pct(c as Counts)}</td></tr>{/each}</tbody></table></div><p>Score difference: {comparison.delta===null?'Not enough completed results':(comparison.delta>=0?'+':'')+comparison.delta.toFixed(1)+' percentage points'}</p>{:else}<p class="muted">Enter two valid date ranges to compare.</p>{/if}</section>

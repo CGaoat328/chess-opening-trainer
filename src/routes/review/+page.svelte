@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {onMount} from 'svelte';
+ import {readGame} from '$lib/personal-history/storage';
  import DistanceControls from '$lib/board/DistanceControls.svelte';
  let distance=$state(false);
  import Explore from '$lib/board/Explore.svelte';
@@ -49,7 +51,7 @@
 	import ShareDialog from '$lib/ShareDialog.svelte';
 	import { fileStamp } from '$lib/date';
 	import { base } from '$lib/base';
-	import { goto, replaceState } from '$app/navigation';
+	import { goto, replaceState, snapshot } from '$app/navigation';
 
 	// --- Fetch state ---
 	type Source = Site | 'import';
@@ -97,6 +99,36 @@
 		// Shared link: the whole game state lives in the URL fragment.
 		void openShared(location.hash);
 	}
+
+ let localReview=false;
+ let localReviewError=$state('');
+ let restoredPosition:{ply:number;flipped:boolean}|undefined;
+ snapshot({
+  id:'review-history-v1',
+  capture:()=>localReview?{ply:viewPly,flipped}:null,
+  restore(position:{ply:number;flipped:boolean}|null){if(position)restoredPosition=position;}
+ });
+ onMount(async()=>{
+  const params=new URLSearchParams(location.search),id=params.get('game');
+  if(!id)return;
+  try{
+   const game=await readGame(id);
+   if(!game||game.variant==='checkers')throw Error('Saved chess game unavailable.');
+   const parsed=parsePgn(game.pgn);
+   if(!parsed.moves.length)throw Error('This game has no moves to review.');
+   current={
+    white:{name:game.white,rating:Number(parsed.headers.WhiteElo)||undefined},
+    black:{name:game.black,rating:Number(parsed.headers.BlackElo)||undefined},
+    result:game.result==='1/2-1/2'?'½-½':game.result==='1-0'||game.result==='0-1'?game.result:'*',
+    speed:parsed.headers.TimeControl||'import',opening:game.opening||game.eco||undefined,pgn:game.pgn
+   };
+   moves=parsed.moves;
+   flipped=restoredPosition?.flipped??params.get('side')==='black';
+   const ply=restoredPosition?.ply??Number(params.get('ply')??0);
+   viewPly=Number.isSafeInteger(ply)&&ply>=0&&ply<=moves.length?ply:0;
+   localReview=true;
+  }catch(e){localReviewError=String(e);}
+ });
 
 	async function openShared(fragment: string) {
 		const shared = await decodeShare(fragment);
@@ -512,6 +544,8 @@
 		cancelToken && (cancelToken.cancelled = true);
 		analysing = false;
 		current = null;
+  localReview=false;
+  if(new URLSearchParams(location.search).has('game'))replaceState(location.pathname,{});
 		report = null;
 		excursion = null;
 		// A shared-link fragment describes the game we just closed — drop it.
@@ -573,6 +607,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+{#if localReviewError}<p role="alert">{localReviewError} <a href={base+'/my-games'}>Open game library</a></p>{/if}
 {#if !current}
 	<section class="picker">
 		<h2>Game review</h2>
@@ -724,7 +759,7 @@
 			{/if}
 		</div>
 
-		<aside class="panel adaptive-context"><div class="review-heading"><h2>Game review</h2><details><summary>Options</summary><QuickBoardSettings/><label class="arrows-toggle"><input type="checkbox" bind:checked={showRail}/> Show evaluation bar</label><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance game review mode'}</button></details></div>
+		<aside class="panel adaptive-context workspace-scroll-panel"><div class="review-heading"><h2>Game review</h2><details><summary>Options</summary><QuickBoardSettings/><label class="arrows-toggle"><input type="checkbox" bind:checked={showRail}/> Show evaluation bar</label><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance game review mode'}</button></details></div>
 			<button class="btn btn-secondary back" onclick={closeGame}>← Games</button>
 
 			{#snippet nameChip(p: { name: string }, chip: string)}
@@ -1376,5 +1411,5 @@
  .review .nav{margin-top:6px}
  .review .nav button{min-height:40px}
  .review.distance{grid-template-columns:minmax(0,1fr)}
- @media(max-width:780px){.review.adaptive-board-workspace{--workspace-reserve:220px;grid-template-columns:minmax(0,1fr);width:100%}.review .nav button{min-height:44px}}
+ @media(max-width:780px){.review.adaptive-board-workspace{--workspace-reserve:220px;grid-template-columns:minmax(0,1fr);width:100%}.review .nav button{min-height:44px;min-width:44px}.review .nav{flex-wrap:wrap}}
  </style>

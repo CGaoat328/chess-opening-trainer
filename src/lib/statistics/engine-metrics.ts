@@ -5,7 +5,7 @@ import {phase} from '$lib/bulk-analysis/weaknesses';
 import {winPctFor} from '$lib/review/accuracy';
 import type {EvalScore} from '$lib/engine/uci';
 
-export type ErrorExample={gameId:string;ply:number;san:string;quality:string;loss:number;side:'white'|'black'};
+export type ErrorExample={gameId:string;ply:number;before:string;after:string;san:string;quality:string;loss:number;side:'white'|'black'};
 export type MoveMetrics={moves:number;errors:number;misses:number;cpPairs:number;cpLoss:number;accuracySum:number;modelLoss:number;examples:ErrorExample[]};
 export type Group=MoveMetrics&{key:string};
 const empty=():MoveMetrics=>({moves:0,errors:0,misses:0,cpPairs:0,cpLoss:0,accuracySum:0,modelLoss:0,examples:[]});
@@ -40,7 +40,7 @@ export function engineMetrics(rows:LibraryRow[],verified:SavedReport[],quality:Q
     g.moves++;g.accuracySum+=grade.accuracy;g.modelLoss+=loss;
     if(cp!==null){g.cpPairs++;g.cpLoss+=cp;}
     if(grade.quality==='miss')g.misses++;
-    if(serious){g.errors++;if(g.examples.length<5||loss>g.examples[g.examples.length-1].loss){g.examples.push({gameId:saved.gameId,ply:i,san:m.san,quality:grade.quality,loss,side});g.examples.sort((a,b)=>b.loss-a.loss);if(g.examples.length>5)g.examples.pop();}}
+    if(serious){g.errors++;if(g.examples.length<5||loss>g.examples[g.examples.length-1].loss){g.examples.push({gameId:saved.gameId,ply:i,before:m.fenBefore,after:m.fenAfter,san:m.san,quality:grade.quality,loss,side});g.examples.sort((a,b)=>b.loss-a.loss);if(g.examples.length>5)g.examples.pop();}}
    }
   }
   if(ahead)result(advantage,row.result);
