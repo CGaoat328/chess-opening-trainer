@@ -61,6 +61,11 @@
   else delete comments[tree.current];
  }
  let tapping=$state(false),firstSquare=$state('');
+ const panels=['Moves','Explorer','Engine','Library','All tools'] as const;
+ type Panel=typeof panels[number];
+ let panel=$state<Panel>('Moves');
+ function showPanel(p:Panel){return panel===p||panel==='All tools';}
+ function switchPanel(p:Panel){panel=p;}
  function tapSquare(square:string){
   if(!firstSquare){firstSquare=square;return;}
   const mark:Mark={orig:firstSquare,brush:markColor,...(square===firstSquare?{}:{dest:square})};
@@ -183,9 +188,10 @@
 <svelte:window onkeydown={keys} onpagehide={checkpoint}/>
 <svelte:head><title>Analysis Board | Chess Opening Trainer</title></svelte:head>
 <section class="wrap" class:distance>
- <header><h1>Analysis board</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance analysis mode'}</button><p>Explore any legal move, compare variations, and study positions with local Stockfish.</p></header>
+ <header class="analysis-header"><h1>Analysis board</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance analysis mode'}</button><p>Explore any legal move, compare variations, and study positions with local Stockfish.</p></header>
  <div class="layout">
   <section class="board-panel">
+   <div class="position-heading"><strong>{named[0]?.name??'Analysis position'}</strong>{#if named[0]}<span>{named[0].eco}</span>{/if}<span class="position-turn">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':position.isThreefoldRepetition()?'Threefold repetition':(turn==='white'?'White':'Black')+' to move'+(position.isCheck()?' · Check':'')}</span></div>
    <div class="board-row">
     {#if enabled}<EvalBar {score} flipped={orientation==='black'}/>{/if}
     {#key boardRevision+':'+tree.current}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} {userShapes} onShapesChange={marks=>setMarks(tree.current,normalizeMarks(marks))} allowDrawing onUserMove={onMove}/>
@@ -200,7 +206,7 @@
     {/if}</div>{/key}
    </div>
    <div class="controls center"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
-   <p class="muted">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':position.isThreefoldRepetition()?'Threefold repetition':turn+' to move'+(position.isCheck()?' · Check':'')} · Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p>
+   <details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details>
    {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)playUci(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
    {#if distance}<DistanceControls {fen} {orientation} contextKey={tree.current+':'+fen+':'+tree.nodes.length} enabled={!promotion&&!tapping&&!position.isGameOver()} message={notice||turn+' to move'} onMove={playUci} actions={[
  {id:'start',label:'Start of line',enabled:tree.current!==0&&!promotion&&!tapping,run:()=>select(0)},
@@ -222,7 +228,9 @@
    <details class="panel"><summary>Position annotations ({userShapes.length})</summary><p class="muted">Draw on the board or enter squares below. Leave destination empty for a circle. Repeat a mark to remove it.</p><div class="controls"><label>From <input aria-label="Annotation from" bind:value={markFrom} maxlength="2" size="3" placeholder="e2"/></label><label>To <input aria-label="Annotation to" bind:value={markTo} maxlength="2" size="3" placeholder="e4"/></label><label>Color <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label><button onclick={editMark}>Toggle annotation</button><button disabled={!userShapes.length} onclick={()=>setMarks(tree.current,[])}>Clear position annotations</button></div></details><div class="controls"><button onclick={reset}>Reset board</button><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div>
   </section>
   <section class="side">
-   <div class="panel"><h2>Move notation</h2><LineBrowser {tree} onselect={select}/>
+   <div class="workspace-switch" role="group" aria-label="Analysis workspace panels">{#each panels as p}<button aria-pressed={panel===p} onclick={()=>switchPanel(p)}>{p}</button>{/each}</div>
+   <div class="workspace-content">
+   <div class="workspace-section" hidden={!showPanel('Moves')}><div class="panel"><h2>Move notation</h2><LineBrowser {tree} onselect={select}/>
     {#if current.parent!==null}
      <div class="controls">
       <button disabled={!!promotion||tree.nodes[current.parent].children[0]===current.id} onclick={()=>branch(false)}>Promote variation</button>
@@ -231,8 +239,8 @@
      </div>
     {/if}
     <div class="controls"><button onclick={()=>annotated(false)}>Copy annotated PGN</button><button onclick={()=>annotated(true)}>Download annotated PGN</button></div>
-    <details open><summary>Full move tree</summary><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div></details><div class="controls"><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={()=>download(pgn(),'analysis-line.pgn')} disabled={path.length<2}>Download line</button><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div>
-   <div class="panel">
+    <details open><summary>Full move tree</summary><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div></details><div class="controls"><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={()=>download(pgn(),'analysis-line.pgn')} disabled={path.length<2}>Download line</button><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div></div>
+   <div class="workspace-section" hidden={!showPanel('Engine')}><div class="panel">
     <div class="heading"><h2>Stockfish</h2><label class="toggle"><input type="checkbox" bind:checked={enabled}/> Live evaluation</label></div>
     <div class="controls"><label>Lines <select bind:value={multiPv}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={5}>5</option></select></label><label>Search time <select bind:value={moveTime}><option value={300}>Quick</option><option value={600}>Normal</option><option value={1500}>Deep</option></select></label><label><input type="checkbox" bind:checked={arrows}/> Best move arrow</label></div>
     {#if score}<p class="score">{formatEval(score)} <span>White perspective</span></p>{/if}
@@ -240,8 +248,8 @@
     {#if evalError}<p role="alert">{evalError}</p>{/if}
     {#each lines as line}<div class="pv"><strong>{formatEval(line.score)}</strong><span>{line.san.join(' ')}</span><button disabled={!line.pv.length||!!promotion} onclick={()=>playUci(line.pv[0])}>Play</button></div>{/each}
     {#if !enabled}<p class="muted">Enable evaluation to compare candidate moves.</p>{/if}
-   </div>
-   <div class="panel"><div class="heading"><h2>Opening theory</h2><a href={base+'/openings'}>Browse catalogue</a></div>
+   </div></div>
+   <div class="workspace-section" hidden={!showPanel('Explorer')}><div class="panel"><div class="heading"><h2>Opening theory</h2><a href={base+'/openings'}>Browse catalogue</a></div>
     {#if catalogueError}<p>{catalogueError}</p><button onclick={()=>prepareOpenings()}>Retry</button>{:else if !catalogue}<p class="muted">Preparing opening index…</p>{:else}
     {#if named.length}<strong>{named[0].eco} · {named[0].name}</strong>{#if named.length>1}<details><summary>Other names at this position ({named.length-1})</summary>{#each named.slice(1) as e}<p>{e.eco} · {e.name}</p>{/each}</details>{/if}<p class="muted">Most recent named position on this move path.</p>{:else}<p class="muted">No named opening reached yet.</p>{/if}
     {#if continuations.length}<p class="muted">Named theory continuations (number of catalogue lines, not game frequency)</p><div class="controls">{#each continuations as m}<button disabled={!!promotion} onclick={()=>playUci(m.uci)}>{m.san} · {m.openings}</button>{/each}</div>{:else}<p class="muted">No further named catalogue moves at this position.</p>{/if}
@@ -251,13 +259,13 @@
     <div class="controls"><label>My side <select bind:value={repColor}><option value="white">White</option><option value="black">Black</option></select></label></div>
     {#if prepared.length}<p class="muted">Your prepared moves at this position</p>{#each prepared as move}<div class="pv"><button disabled={!!promotion} onclick={()=>playUci(move.uci)}>{move.san}</button><span>{move.lines.join(', ')}</span></div>{/each}{:else}<p class="muted">No prepared move for this side at the current position.</p>{/if}
     <div class="controls"><input bind:value={repName} placeholder="Line name (optional)" aria-label="Repertoire line name"/></div><textarea bind:value={repNotes} placeholder="Notes or plans (optional)" rows="2" aria-label="Repertoire notes"></textarea><button onclick={saveRepertoire} disabled={path.length<2}>Save current line to repertoire</button>
-   </div>
-   <div class="panel"><h2>Analysis recovery</h2><label><input type="checkbox" bind:checked={draftEnabled}/> Automatically save recovery drafts</label><p class="muted">Drafts are separate from named workspaces. Recover a copy after reload, or delete old drafts. Up to {MAX_DRAFTS} drafts on this device.</p><div class="controls"><button onclick={checkpoint} disabled={!draftEnabled||!meaningful()}>Save recovery now</button></div><p class="feedback" role="status">{draftMessage}</p><div class="workspace-list">{#each drafts as d (d.id)}<div class="controls"><button class="workspace-pick" disabled={draftBusy||d.id===draftId} onclick={()=>recoverDraft(d)}>{d.name} · {d.tree.nodes.length-1} moves · {new Date(d.updatedAt).toLocaleString()}{d.id===draftId?' (current)':''}</button><button disabled={draftBusy||d.id===draftId} aria-label={'Delete recovery draft '+d.name} onclick={()=>removeDraft(d)}>Delete draft</button></div>{:else}<p>No recovery drafts yet.</p>{/each}</div></div><div class="panel"><h2>Saved analysis workspaces</h2><details><summary>Review on a shared TV</summary><p>Export the current tree, selected position, orientation and position annotations. Invited participants can view position notes and drawings; private workspace notes and PGN headers are excluded.</p><button onclick={exportSharedReview}>Export shared analysis review</button><a href={base+'/rooms'} target="_blank" rel="noopener">Open shared rooms</a></details><p class="muted">Save all branches, current position, board orientation and notes. PGN line export remains separate. Position arrows and square circles are saved with the workspace. Live engine evaluations are not saved.</p>
+   </div></div>
+   <div class="workspace-section" hidden={!showPanel('Library')}><div class="panel"><h2>Analysis recovery</h2><label><input type="checkbox" bind:checked={draftEnabled}/> Automatically save recovery drafts</label><p class="muted">Drafts are separate from named workspaces. Recover a copy after reload, or delete old drafts. Up to {MAX_DRAFTS} drafts on this device.</p><div class="controls"><button onclick={checkpoint} disabled={!draftEnabled||!meaningful()}>Save recovery now</button></div><p class="feedback" role="status">{draftMessage}</p><div class="workspace-list">{#each drafts as d (d.id)}<div class="controls"><button class="workspace-pick" disabled={draftBusy||d.id===draftId} onclick={()=>recoverDraft(d)}>{d.name} · {d.tree.nodes.length-1} moves · {new Date(d.updatedAt).toLocaleString()}{d.id===draftId?' (current)':''}</button><button disabled={draftBusy||d.id===draftId} aria-label={'Delete recovery draft '+d.name} onclick={()=>removeDraft(d)}>Delete draft</button></div>{:else}<p>No recovery drafts yet.</p>{/each}</div></div><div class="panel"><h2>Saved analysis workspaces</h2><details><summary>Review on a shared TV</summary><p>Export the current tree, selected position, orientation and position annotations. Invited participants can view position notes and drawings; private workspace notes and PGN headers are excluded.</p><button onclick={exportSharedReview}>Export shared analysis review</button><a href={base+'/rooms'} target="_blank" rel="noopener">Open shared rooms</a></details><p class="muted">Save all branches, current position, board orientation and notes. PGN line export remains separate. Position arrows and square circles are saved with the workspace. Live engine evaluations are not saved.</p>
     <label>Workspace name <input aria-label="Workspace name" bind:value={workspaceName} maxlength="160" placeholder="e.g. Scotch preparation"/></label><label>Workspace notes <textarea aria-label="Workspace notes" bind:value={workspaceNotes} maxlength="20000" rows="3"></textarea></label>
     <div class="controls"><button disabled={workspaceBusy||!workspaceName.trim()} onclick={()=>storeWorkspace(false)}>Save new workspace</button>{#if activeWorkspace}<button disabled={workspaceBusy||!workspaceName.trim()} onclick={()=>storeWorkspace(true)}>Update workspace</button>{/if}</div>
     <div class="workspace-list">{#each workspaces as w (w.id)}<div class="controls"><button class="workspace-pick" disabled={workspaceBusy} onclick={()=>openWorkspace(w)}>{w.name} · {w.tree.nodes.length-1} moves</button><button disabled={workspaceBusy} aria-label={'Delete workspace '+w.name} onclick={()=>deleteWorkspace(w)}>Delete</button></div>{:else}<p>No saved workspaces yet.</p>{/each}</div><p class="feedback" role="status">{workspaceMessage}</p>
    </div>
-   <div class="panel"><h2>Load PGN or FEN</h2><textarea bind:value={input} placeholder="Paste a game or position…" rows="4" aria-label="PGN or FEN"></textarea><div class="controls"><button onclick={paste}>Paste from clipboard</button><button onclick={load}>Load position / game</button><a href={base+'/my-games'}>My games</a></div><p class="feedback" role="status">{notice}</p></div>
+   <div class="panel"><h2>Load PGN or FEN</h2><textarea bind:value={input} placeholder="Paste a game or position…" rows="4" aria-label="PGN or FEN"></textarea><div class="controls"><button onclick={paste}>Paste from clipboard</button><button onclick={load}>Load position / game</button><a href={base+'/my-games'}>My games</a></div><p class="feedback" role="status">{notice}</p></div></div></div>
   </section>
  </div>
 </section>
@@ -266,4 +274,8 @@
 .tap-grid{position:absolute;inset:0 0 auto;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);z-index:5}
 .tap-grid.exteriorCoordinates{inset:clamp(16px,3.3vw,24px);aspect-ratio:auto}.tap-grid button{background:transparent;border:0;padding:0;border-radius:0}
 .tap-grid button[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--accent)}
-.distance .board{max-width:min(80dvh,840px)}.distance .controls button{min-height:44px}</style>
+.distance .board{max-width:min(80dvh,840px)}.distance .controls button{min-height:44px}
+ .analysis-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}.analysis-header p{flex-basis:100%;font-size:13px;color:var(--text-dim);margin:0}.position-heading{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;color:var(--text-dim)}.position-heading strong{font-size:17px;color:var(--text)}.position-turn{margin-left:auto;font-weight:600;color:var(--text)}.board-help{margin:8px 0;color:var(--text-dim);font-size:13px}.board-help summary{cursor:pointer}.workspace-switch{display:flex;flex-wrap:wrap;gap:5px;padding:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:10px}.workspace-switch button{flex:1 1 auto;min-height:40px;font-size:13px}.workspace-switch button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 20%,var(--panel));font-weight:700}.workspace-section[hidden]{display:none}
+ @media(min-width:801px){.side{position:sticky;top:0;align-self:start}.workspace-content{max-height:calc(100dvh - 155px);overflow:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-gutter:stable}}
+ @media(max-width:800px){.workspace-switch button{min-height:44px}.workspace-content{max-height:48dvh;overflow:auto;overscroll-behavior:contain}.position-heading strong{font-size:15px}}
+</style>
