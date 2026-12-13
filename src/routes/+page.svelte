@@ -9,6 +9,7 @@
   {path:'/rooms',name:'Connect a TV or phone',description:'Play or study together with separate controllers.',symbol:'▣'}
  ];
  const library=[
+  {path:'/statistics',name:'My statistics',description:'Track results, ratings and performance over time'},
   {path:'/my-games',name:'My games',description:'Import, find and review games'},
   {path:'/repertoire',name:'My repertoire',description:'Study and practise your saved openings'},
   {path:'/bulk-analysis',name:'My insights',description:'Find recurring mistakes and preparation gaps'}
