@@ -540,6 +540,7 @@ test('opening explorer identifies free moves, named continuations and branches',
 
 test('bot resignation records final result and cannot resume or undo as unfinished',async({page})=>{
  await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Game setup',exact:true}).click();
  await page.getByLabel('Mode',{exact:true}).selectOption('computer');
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
  await expect(page.getByText('Computer · medium · You play white',{exact:true})).toBeVisible();
@@ -648,6 +649,7 @@ test('play layout experiment preserves game, orientation and setup disclosure',a
  const score=page.getByRole('table',{name:'Game scoresheet'});
  await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Compare layouts',exact:true}).click();
  const workspace=page.getByRole('button',{name:'A · Workspace',exact:true});
  const focus=page.getByRole('button',{name:'B · Board first',exact:true});
  await workspace.click();await expect(workspace).toHaveAttribute('aria-pressed','true');
