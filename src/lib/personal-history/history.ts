@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type {SeriesRound} from '$lib/players/series';
 import type {ClockState,RecordedEnd} from '$lib/local-play/clock';
+import type {TournamentGame} from '$lib/players/tournament';
 export type Source='chess.com'|'lichess'|'pgn'|'pdn'|'local';
-export type Game={id:string;source:Source;pgn:string;white:string;black:string;result:string;date:string;opening:string;eco:string;url:string;importedAt:number;clock?:ClockState;recordedEnd?:RecordedEnd;series?:SeriesRound;whitePlayerId?:string;blackPlayerId?:string;variant?:'chess'|'checkers';paths?:number[][];pdn?:string;startFen?:string;drawOffer?:'pending'|'declined';drawReason?:string;mode?:'local'|'computer'|'record';humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard'};
+export type Game={id:string;source:Source;pgn:string;white:string;black:string;result:string;date:string;opening:string;eco:string;url:string;importedAt:number;tournament?:TournamentGame;clock?:ClockState;recordedEnd?:RecordedEnd;series?:SeriesRound;whitePlayerId?:string;blackPlayerId?:string;variant?:'chess'|'checkers';paths?:number[][];pdn?:string;startFen?:string;drawOffer?:'pending'|'declined';drawReason?:string;mode?:'local'|'computer'|'record';humanColor?:'white'|'black';difficulty?:'easy'|'medium'|'hard'};
 export function tags(pgn:string):Record<string,string>{
  const h:Record<string,string>={};for(const m of pgn.matchAll(/^\s*\[([A-Za-z0-9_]+)\s+"((?:\\.|[^"\\])*)"\s*\]\s*$/gm))h[m[1]]=m[2].replace(/\\(["\\])/g,'$1');return h;
 }
