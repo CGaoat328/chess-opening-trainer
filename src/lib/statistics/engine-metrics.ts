@@ -1,0 +1,53 @@
+import type {LibraryRow} from '$lib/personal-history/library';
+import {score,counts,type Counts} from '$lib/personal-explorer/index';
+import {sideOf,type Quality,type SavedReport} from '$lib/bulk-analysis/model';
+import {phase} from '$lib/bulk-analysis/weaknesses';
+import {winPctFor} from '$lib/review/accuracy';
+import type {EvalScore} from '$lib/engine/uci';
+
+export type ErrorExample={gameId:string;ply:number;san:string;quality:string;loss:number;side:'white'|'black'};
+export type MoveMetrics={moves:number;errors:number;misses:number;cpPairs:number;cpLoss:number;accuracySum:number;modelLoss:number;examples:ErrorExample[]};
+export type Group=MoveMetrics&{key:string};
+const empty=():MoveMetrics=>({moves:0,errors:0,misses:0,cpPairs:0,cpLoss:0,accuracySum:0,modelLoss:0,examples:[]});
+const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n);
+function scored(e:EvalScore|undefined):e is EvalScore{return !!e&&(e.mate!==undefined?finite(e.mate)&&e.mate!==0:finite(e.cp));}
+function ownCp(e:EvalScore,side:'white'|'black'){return e.mate===undefined&&finite(e.cp)?e.cp*(side==='white'?1:-1):null;}
+function result(c:Counts,r:string){c.games++;if(r==='win')c.wins++;else if(r==='loss')c.losses++;else if(r==='draw')c.draws++;else c.unknown++;}
+export function engineMetrics(rows:LibraryRow[],verified:SavedReport[],quality:Quality){
+ const byId=new Map(verified.filter(r=>r.quality===quality).map(r=>[r.gameId,r]));
+ const total=empty(),phaseGroups=new Map<string,Group>(),openings=new Map<string,Group>(),numbers=new Map<string,Group>(),months=new Map<string,Group>();
+ const advantage=counts(),disadvantage=counts(),seen=new Set<string>();let covered=0,book=0,ungraded=0;
+ function group(map:Map<string,Group>,key:string){let g=map.get(key);if(!g){g={key,...empty()};map.set(key,g);}return g;}
+ for(const row of rows){
+  if(seen.has(row.game.id)||row.side!=='white'&&row.side!=='black')continue;
+  seen.add(row.game.id);const saved=byId.get(row.game.id);if(!saved)continue;covered++;
+  const side=row.side;let ahead=false,behind=false;
+  for(const [i,m] of saved.moves.entries()){
+   if(sideOf(m)!==side)continue;
+   const grade=saved.report.moves[i],before=saved.report.evals[i],after=saved.report.evals[i+1];
+   if(grade?.quality==='book'){book++;continue;}
+   if(!grade||!scored(before)||!scored(after)||!finite(grade.accuracy)||grade.accuracy<0||grade.accuracy>100){ungraded++;continue;}
+   const b=ownCp(before,side),a=ownCp(after,side);
+   // Mate scores remain usable for model-win loss but never become fictitious centipawns.
+   if(b!==null?b>=200:before.mate!==undefined&&before.mate*(side==='white'?1:-1)>0)ahead=true;
+   if(b!==null?b<=-200:before.mate!==undefined&&before.mate*(side==='white'?1:-1)<0)behind=true;
+   const loss=Math.max(0,winPctFor(before,side)-winPctFor(after,side));
+   const serious=['miss','mistake','blunder'].includes(grade.quality);
+   const cp=b!==null&&a!==null?Math.max(0,b-a):null;
+   const fullmove=Number(m.fenBefore.split(' ')[5]),label=Number.isInteger(fullmove)&&fullmove>0?(fullmove>=60?'60+':String(fullmove)):'Unknown';
+   const targets=[total,group(phaseGroups,phase(m.fenBefore,i)),group(openings,row.game.opening||row.game.eco||'Unclassified'),group(numbers,label),group(months,row.date.slice(0,7)||'Undated')];
+   for(const g of targets){
+    g.moves++;g.accuracySum+=grade.accuracy;g.modelLoss+=loss;
+    if(cp!==null){g.cpPairs++;g.cpLoss+=cp;}
+    if(grade.quality==='miss')g.misses++;
+    if(serious){g.errors++;if(g.examples.length<5||loss>g.examples[g.examples.length-1].loss){g.examples.push({gameId:saved.gameId,ply:i,san:m.san,quality:grade.quality,loss,side});g.examples.sort((a,b)=>b.loss-a.loss);if(g.examples.length>5)g.examples.pop();}}
+   }
+  }
+  if(ahead)result(advantage,row.result);
+  if(behind)result(disadvantage,row.result);
+ }
+ const ranked=(m:Map<string,Group>)=>[...m.values()].sort((a,b)=>b.errors-a.errors||b.moves-a.moves||a.key.localeCompare(b.key));
+ const completed=(c:Counts)=>c.wins+c.draws+c.losses;
+ const recommendation=ranked(phaseGroups).filter(g=>g.moves>=20&&g.errors>=3).sort((a,b)=>b.errors/b.moves-a.errors/a.moves)[0];
+ return {eligible:seen.size,covered,book,ungraded,total,phases:ranked(phaseGroups),openings:ranked(openings),numbers:[...numbers.values()].sort((a,b)=>(parseInt(a.key)||999)-(parseInt(b.key)||999)),months:[...months.values()].sort((a,b)=>a.key.localeCompare(b.key)),advantage,disadvantage,conversion:completed(advantage)?advantage.wins/completed(advantage):null,recovery:completed(disadvantage)?(disadvantage.wins+disadvantage.draws)/completed(disadvantage):null,advantageScore:score(advantage),recommendation};
+}
