@@ -18,13 +18,14 @@
 
 	let { children } = $props();
 	let aboutOpen = $state(false);
+ let navOpen=$state(false),navCollapsed=$state(false);
 	let offlineReady = $state(false);
 	let online = $state(true);
 	function closeMenus(except?:Element){if(typeof document==='undefined')return;for(const el of document.querySelectorAll('nav details[open]'))if(el!==except)el.removeAttribute('open');}
-	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('nav'))closeMenus();}
-	function escapeMenu(event:KeyboardEvent){if(event.key!=='Escape')return;const opened=document.querySelector('nav details[open]');if(!opened)return;closeMenus();opened.querySelector('summary')?.focus();event.preventDefault();}
+	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('header')){closeMenus();navOpen=false;}}
+	function escapeMenu(event:KeyboardEvent){if(event.key!=='Escape'||event.defaultPrevented)return;const opened=document.querySelector('nav details[open]');if(opened){closeMenus();opened.querySelector('summary')?.focus();event.preventDefault();}else if(navOpen){navOpen=false;document.getElementById('compact-navigation')?.focus();event.preventDefault();}}
  function currentPath(path:string){return page.url.pathname.replace(/\/$/,'')===base+path;}
- afterNavigate(()=>closeMenus());
+ afterNavigate(()=>{closeMenus();navOpen=false;});
 	onMount(() => {
 		const stopWatching=watchRestore(active=>externalRestore=active);
   if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryBlocked.set(true));
@@ -48,16 +49,17 @@
 	<title>OpenChessTrainer</title>
 </svelte:head>
 
-<div class="app" data-board-theme={$preferences.theme}>
+<div class="app" class:nav-collapsed={navCollapsed} data-board-theme={$preferences.theme}>
  <a class="skip" href="#main-content">Skip to main content</a>
-	<header>
+	<header class="app-header">
+  <button class="compact-nav" id="compact-navigation" aria-label="Main menu" aria-expanded={navOpen} aria-controls="primary-navigation" onclick={()=>{navOpen=!navOpen;if(!navOpen)closeMenus();}}>☰</button>
 		<a class="logo" href="{base}/" aria-label="OpenChessTrainer home">
-			<span class="logo-mark">♞</span> OpenChessTrainer
+			<span class="logo-mark">♞</span> <span class="brand-name">OpenChessTrainer</span>
 		</a>
-		<nav aria-label="Main navigation">
+		<nav id="primary-navigation" class:nav-open={navOpen} aria-label="Main navigation">
 			{#each navigation as group}
 				<details ontoggle={(event)=>{if(event.currentTarget.open)closeMenus(event.currentTarget);}} class:active={group.links.some(link=>currentPath(link.path))}>
-					<summary>{group.name}</summary>
+					<summary title={group.name} aria-label={group.name}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Study:'⌕',Train:'♞',Library:'▤',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></summary>
 					<div class="menu">
 						{#each group.links as link}
 							<a href={base+link.path} aria-current={currentPath(link.path)?'page':undefined} onclick={(event)=>{event.currentTarget.closest('details')?.removeAttribute('open');}}>{link.label}</a>
@@ -66,6 +68,7 @@
 				</details>
 			{/each}
 		</nav>
+  <button class="collapse-nav" aria-label={navCollapsed?'Expand navigation':'Collapse navigation'} aria-expanded={!navCollapsed} onclick={()=>{closeMenus();navCollapsed=!navCollapsed;}}>{navCollapsed?'»':'«'}<span class="nav-label"> {navCollapsed?'Expand':'Collapse'}</span></button>
 		<button
 			class="iconbtn"
 			title="About OpenChessTrainer"
@@ -165,4 +168,41 @@
 nav{gap:8px;align-items:center}nav details{position:relative}nav summary{padding:7px 12px;cursor:pointer;font-weight:600;border-radius:6px;white-space:nowrap;color:var(--text-dim)}nav details.active summary,nav details[open] summary{color:var(--accent);background:var(--panel-raised)}.menu{position:absolute;z-index:100;top:100%;left:0;min-width:205px;background:var(--panel);border:1px solid var(--border);padding:6px;border-radius:8px;box-shadow:0 8px 18px #0005}.menu a{display:block;padding:9px 12px;white-space:nowrap;border-radius:4px}.menu a[aria-current=page],.menu a:hover{background:var(--panel-raised);color:var(--accent)}@media(max-width:760px){header{padding:10px max(10px,env(safe-area-inset-right)) 10px max(10px,env(safe-area-inset-left));gap:8px}nav{width:100%;order:3;justify-content:space-between;gap:2px}nav summary{padding:7px 4px;font-size:13px}nav{flex-wrap:wrap;min-width:0}nav details{min-width:0}.menu{max-width:calc(100vw - 24px)}nav details:nth-last-child(-n+3) .menu{left:auto;right:0}main{padding:12px}}
 .skip{position:absolute;left:12px;top:8px;z-index:200;padding:10px 14px;background:var(--panel);color:var(--text);transform:translateY(-180%);border-radius:6px}.skip:focus{transform:none}.menu a{white-space:normal;min-height:44px;display:flex;align-items:center}footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 @media(max-width:760px){header{position:relative;padding-top:max(10px,env(safe-area-inset-top))}nav{position:static;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch}nav details{position:static}nav summary{display:flex;justify-content:center;align-items:center;min-height:44px;padding:6px 2px;text-align:center;white-space:normal;overflow-wrap:anywhere}nav summary::marker{content:""}nav summary::-webkit-details-marker{display:none}nav .menu,nav details:nth-last-child(-n+3) .menu{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:100%;width:auto;max-width:none;min-width:0;max-height:55dvh;overflow:auto;overscroll-behavior:contain}nav .menu a{padding:10px 12px}.iconbtn{min-width:44px;min-height:44px}main{padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}}
+
+/* Responsive navigation uses one set of existing destinations, preserving deep links. */
+.compact-nav,.collapse-nav,.nav-symbol{display:none}
+@media(min-width:1200px){
+ .app{display:grid;grid-template-columns:166px minmax(0,1fr);grid-template-rows:1fr auto;align-items:start}
+ .app.nav-collapsed{grid-template-columns:64px minmax(0,1fr)}
+ .app-header{position:sticky;top:0;grid-row:1 / 3;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;height:100dvh;padding:14px 8px;gap:12px;border-right:1px solid var(--border);border-bottom:0;z-index:20}
+ .app-header .logo{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+ .app-header .logo-mark{font-size:22px}
+ .app-header nav{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+ .app-header nav summary{display:flex;gap:9px;align-items:center;padding:10px;min-height:44px}
+ .app-header nav summary::marker{content:""}
+ .app-header nav summary::-webkit-details-marker{display:none}
+ .nav-symbol{display:inline-block;width:20px;text-align:center;font-size:18px;color:var(--accent);flex-shrink:0}
+ .app-header .menu{top:0;left:100%;right:auto;max-height:80dvh;overflow:auto}
+ .app-header nav details:nth-last-child(-n+2) .menu{top:auto;bottom:0}
+ .collapse-nav{display:block;text-align:left;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);padding:8px;font-size:13px;margin-top:auto}
+ .app-header .iconbtn{margin:0;text-align:left}
+ .nav-collapsed .brand-name,.nav-collapsed .nav-label{display:none}
+ .nav-collapsed .app-header nav summary,.nav-collapsed .logo{justify-content:center}
+ .nav-collapsed .collapse-nav,.nav-collapsed .iconbtn{text-align:center}
+ main{grid-column:2;padding:12px 16px;min-width:0}
+ footer{grid-column:2}
+}
+@media(max-width:1199px){
+ .app-header{position:relative;flex-wrap:nowrap;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));gap:8px;min-height:48px;padding-top:max(6px,env(safe-area-inset-top))}
+ .compact-nav{display:block;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:6px;font-size:20px;min-width:40px;min-height:36px}
+ .app-header .logo{font-size:14px;min-width:0}
+ .app-header .iconbtn{min-width:36px;min-height:36px;margin-left:auto}
+ .app-header nav{display:none;position:absolute;top:100%;left:8px;right:8px;width:auto;z-index:30;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px;max-height:70dvh;overflow:auto}
+ .app-header nav.nav-open{display:block}
+ .app-header nav details{position:static}
+ .app-header nav summary{display:flex;justify-content:flex-start;padding:8px;min-height:40px;text-align:left;white-space:normal}
+ .app-header nav .menu,.app-header nav details:nth-last-child(-n+3) .menu{position:static;width:100%;max-width:none;min-width:0;max-height:none;overflow:visible;box-shadow:none;border:0;padding:0 0 4px 8px}
+ .app-header nav .menu a{min-height:40px}
+ main{padding-block:8px}
+}
 </style>
