@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 
 async function analysis(page){
  await page.goto('/chess-opening-trainer/analysis');
+ await page.getByText('Options',{exact:true}).click();
  await page.getByRole('button',{name:'Distance analysis mode'}).click();
  return page.getByRole('region',{name:'Distance practice controls'});
 }
