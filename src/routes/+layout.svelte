@@ -59,7 +59,7 @@
 		<nav id="primary-navigation" class:nav-open={navOpen} aria-label="Main navigation">
 			{#each navigation as group}
 				<details ontoggle={(event)=>{if(event.currentTarget.open)closeMenus(event.currentTarget);}} class:active={group.links.some(link=>currentPath(link.path))}>
-					<summary title={group.name} aria-label={group.name}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Study:'⌕',Train:'♞',Library:'▤',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></summary>
+					<summary title={group.name} aria-label={group.name}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Study:'⌕',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></summary>
 					<div class="menu">
 						{#each group.links as link}
 							<a href={base+link.path} aria-current={currentPath(link.path)?'page':undefined} onclick={(event)=>{event.currentTarget.closest('details')?.removeAttribute('open');navOpen=false;}}>{link.label}</a>
