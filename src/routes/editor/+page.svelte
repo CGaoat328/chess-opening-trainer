@@ -44,10 +44,10 @@
    <div class="adaptive-board-group">
     <header><h1>Board editor</h1><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip board</button></header>
     <div class="editor-board" class:outside>
-     <Board {fen} {orientation}/>
+     <Board {fen} {orientation}>{#snippet overlay()}
      <div class="square-grid" role="group" aria-label="Editable squares">
       {#each squares as s (s)}<button class:chosen={selected===s} aria-label={s+(position.pieces[s]?' · '+pieceName(position.pieces[s]!):' · empty')} aria-pressed={selected===s} onclick={()=>square(s)} oncontextmenu={e=>{e.preventDefault();commit(editSquare(position,s));}} draggable={tool==='move'&&!!position.pieces[s]} ondragstart={e=>{dragFrom=s;e.dataTransfer?.setData('text/plain',s);}} ondragend={()=>dragFrom=null} ondragover={e=>e.preventDefault()} ondrop={e=>drop(e,s)}></button>{/each}
-     </div>
+     </div>{/snippet}</Board>
     </div>
     <div class="palette" role="group" aria-label="Piece tools">
      {#each pieceCodes as p}<button class:active={tool===p} aria-pressed={tool===p} aria-label={'Place '+pieceName(p)} onclick={()=>chooseTool(p)}>{glyphs[p]}</button>{/each}
@@ -87,7 +87,7 @@
  h1,h2{font-size:18px;margin:0 0 4px}
  .editor-board{position:relative;min-width:0}
  .square-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));z-index:5}
- .outside .square-grid{inset:clamp(16px,3.3vw,24px)}
+ 
  .square-grid button{padding:0;border:0;border-radius:0;background:transparent;min-width:0;min-height:0;cursor:pointer}
  .square-grid button[aria-pressed=true]{background:transparent}.square-grid button.chosen,.square-grid button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
  .palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:8px 0}
