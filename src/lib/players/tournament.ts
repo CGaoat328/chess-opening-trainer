@@ -29,7 +29,7 @@ export function samePlan(a:Tournament,b:Tournament){return a.id===b.id&&a.title=
 export function validTournamentGame(g:Game){
  if(g.tournament===undefined)return true;
  const m=g.tournament;
- if(!m||!validTournament(m.plan)||!Number.isInteger(m.fixture)||g.source!=='local'||g.mode==='computer'||g.series||(g.variant??'chess')!==m.plan.kind)return false;
+ if(!m||!validTournament(m.plan)||!Number.isInteger(m.fixture)||g.source!=='local'||g.mode==='computer'||g.startFen!==undefined||g.series||(g.variant??'chess')!==m.plan.kind)return false;
  const f=fixtures(m.plan)[m.fixture];
  return !!f&&g.whitePlayerId===f.white&&g.blackPlayerId===f.black;
 }
