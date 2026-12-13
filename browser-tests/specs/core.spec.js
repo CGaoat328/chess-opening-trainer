@@ -249,9 +249,10 @@ test('endgame practice validates mates and promotion objectives',async({page})=>
 });
 
 test('beginner lessons guide legal moves and special moves without an engine',async({page})=>{
- await go(page,'learn');await expect(page.getByText('Lesson 1 of 11')).toBeVisible();await move(page,'e2','e3');await expect(page.getByText('Other legal moves tried: 1')).toBeVisible();await page.getByRole('button',{name:'Show hint'}).click();await move(page,'e2','e4');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();await page.getByRole('button',{name:'Next lesson'}).click();await move(page,'b1','c3');await expect(page.getByText('2 / 11 completed this session.',{exact:false})).toBeVisible();
- await page.getByRole('button',{name:/8\. Castling/}).click();await move(page,'e1','g1');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
- await page.getByRole('button',{name:/9\. En passant/}).click();await move(page,'e5','d6');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
+ await go(page,'learn');await expect(page.getByText('Lesson 1 of 12')).toBeVisible();await move(page,'e2','e3');await expect(page.getByText('Other legal moves tried: 1')).toBeVisible();await page.getByRole('button',{name:'Show hint'}).click();await move(page,'e2','e4');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();await page.getByRole('button',{name:'Next lesson'}).click();await move(page,'b1','c3');await expect(page.getByText('2 / 12 completed this session.',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:/8\. Check: save the king/}).click();await move(page,'e1','d1');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
+ await page.getByRole('button',{name:/10\. Castling/}).click();await move(page,'e1','g1');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
+ await page.getByRole('button',{name:/11\. En passant/}).click();await move(page,'e5','d6');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
  await page.getByRole('button',{name:/10\. Pawn promotion/}).click();await move(page,'e7','e8');await page.getByRole('button',{name:'Q',exact:true}).click();await expect(page.getByText('5 / 11 completed this session.',{exact:false})).toBeVisible();
 });
 test('shared local chess board retains saved games and orientation controls',async({page})=>{
