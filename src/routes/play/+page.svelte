@@ -58,13 +58,13 @@
  function setupPlayers(){if(setupMode==='computer')return undefined;const w=availableProfiles.find(p=>p.id===setupWhite),b=availableProfiles.find(p=>p.id===setupBlack);return {white:w?.name??'White',black:b?.name??'Black',whitePlayerId:w?.id,blackPlayerId:b?.id};}
  function renamePlayer(side:'white'|'black'){if(series)return;if(side==='white')whitePlayerId=undefined;else blackPlayerId=undefined;persist();}
  let variant=$state<'chess'|'checkers'>('chess'),white=$state('White'),black=$state('Black'),id=$state(''),date=$state(''),status=$state(''),message=$state(''),ready=$state(false),busy=$state(false),games=$state<Game[]>([]);
+ const activeSeries=$derived(series?seriesStatus(games,series.id):null);
  type Mode='local'|'computer'|'record';
  type Color='white'|'black';
  let mode=$state<Mode>('local'),humanColor=$state<Color>('white'),difficulty=$state<Difficulty>('medium');
  let setupMode=$state<Mode>('local'),setupColor=$state<Color>('white'),setupDifficulty=$state<Difficulty>('medium');
  const samePlayer=$derived(setupMode!=='computer'&&!!setupWhite&&setupWhite===setupBlack);
  const seriesSetupInvalid=$derived(setupMode!=='computer'&&seriesLimit>0&&(!setupWhite||!setupBlack||samePlayer||!!setupFen.trim()));
- const activeSeries=$derived(series?seriesStatus(games,series.id):null);
  let botThinking=$state(false),botError=$state(''),botToken=0,botTimer:ReturnType<typeof setTimeout>|undefined;
  let chess=new Chess();
  let resigned=$state(false),catalogue=$state.raw<Catalogue|null>(null),openingPath=$state<string[]>([chess.fen()]);
@@ -126,7 +126,7 @@
   window.addEventListener('focus',refreshProfiles);
   void loadCatalogue().then(c=>catalogue=c).catch(()=>{});
   void Promise.all([readLocalGames(),refreshProfiles()]).then(([g])=>{
-   games=g;const requested=requestedSeries?seriesStatus(g,requestedSeries):null;const latest=requested&&!requested.invalid?requested.latest:g.find(x=>x.source==='local'&&x.result==='*'&&(!x.series||seriesStatus(g,x.series.id)?.latest.id===x.id));
+   games=g;const requested=requestedSeries?seriesStatus(g,requestedSeries):null;const latest=requested&&!requested.invalid?requested.latest:g.find(x=>x.source==='local'&&x.result==='*'&&(!x.series||(()=>{const info=seriesStatus(g,x.series.id);return !!info&&!info.invalid&&info.latest.id===x.id;})()));
    if(latest)resume(latest,!requestedFen&&!requestedWhite&&!requestedBlack);else newGame('chess');
    ready=true;
    if(requestedSeries&&(!requested||requested.invalid))message='Series unavailable or inconsistent. Open Players & matches.';
