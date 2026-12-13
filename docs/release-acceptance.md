@@ -97,3 +97,23 @@ Keep `prototype/board-workspace` (draft PR 18) based on `feature/english-checker
 ### Large-library follow-up
 
 Statistics renders up to 50 result groups and 25 selected games per page. Group search affects the display only; CSV retains the full filtered breakdown. Engine performance now requests only the selected search budget by report primary keys in batches of 64 eligible games; only games with reports need their full PGNs read for fingerprint verification (16 at a time). Cancel and budget/library changes invalidate in-progress verification without changing data. This avoids loading unrelated reports and all budgets together, but still retains verified reports for the selected budget and does not guarantee constant memory. No new database schema or measured speed claim. Added browser regressions for group search, budget changes and disconnected navigation to recent local-first routes. Latest candidate verification pending.
+
+
+## December 13 scale and controller checkpoint
+
+PR 20 at dfe0d46, run 49083216358, passed the CPU benchmark and both opt-in browser scale suites (2 tests per browser). At 50,000 synthetic records:
+
+| Operation | Desktop Chromium | Mobile WebKit emulation |
+| --- | ---: | ---: |
+| My Games reload | 956 ms | 1481 ms |
+| Replay 200-ply game | 147 ms | 177 ms |
+| Statistics load | 2384 ms | 2670 ms |
+| Opponent grouping (50k groups) | 51 ms | 143 ms |
+| Search and select one group | 72 ms | 212 ms |
+| Export all groups CSV | 127 ms | 244 ms |
+| Initial 40-ply Stockfish analysis | 5052 ms | 6503 ms |
+| Cached report reopen | 125 ms | 284 ms |
+
+Assertions confirmed all records/groups and CSV rows, with 50 rendered groups per page. These are synthetic GitHub runner observations, not physical phone measurements, real account downloads, or full-history engine search. PR 20 still targets an earlier PR 19 commit; repeat scale tests on the integrated final candidate.
+
+PR 19 candidate 4c2cd1d passed preflight (653 tests, 2 skipped, 0 errors, 10 warnings), UX baseline and both release rehearsals. Full split browser jobs were still running at inspection. Subsequent controller changes distinguish speech/command feedback from wake-lock status, expose stale/rejected room move commands to the remote input, and explicitly label the room activity select. Added LAN acceptance across independent phone/TV browser profiles with role-preserving links, move synchronization and controller reload. These corrections and tests remain unverified; subsequent commits supersede earlier runs. Physical-device testing and full core/LAN acceptance remain release gates. No merge or deployment.
