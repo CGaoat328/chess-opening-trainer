@@ -12,6 +12,7 @@
  let info=(()=>{try{return cardPosition(snapshot);}catch{return null;}})();
  let mode=$state<CardOptions['mode']>(initial?.options.mode??(info?.terminal?'diagram':'challenge'));
  let orientation=$state<CardOptions['orientation']>(initial?.options.orientation??(info?.terminal?snapshot.orientation:info?.parsed.turn==='b'?'black':'white'));
+ let theme=$state<CardOptions['theme']>(initial?.options.theme??untrack(()=>$preferences.theme));
  let title=$state(initial?.title??''),collection=$state(initial?.collection??'General'),answer=$state(initial?.answer?.uci??''),explanation=$state(initial?.answer?.explanation??''),stored=$state<SavedCard|undefined>(initial),saving=$state(false),back=$state(false);
  let question=$state(initial?.options.question??''),includeMoves=$state(initial?.options.includeMoves??false),url=$state(''),file=$state<File|null>(null),message=$state(''),busy=$state(false);
  let dialog:HTMLDialogElement;
@@ -19,7 +20,7 @@
  function invalidate(){generation++;busy=false;file=null;if(url)URL.revokeObjectURL(url);url='';message='';}
  function setMode(next:CardOptions['mode']){back=false;mode=next;orientation=next==='challenge'?(info?.parsed.turn==='b'?'black':'white'):snapshot.orientation;invalidate();}
  function draft():SavedCard{
-  const now=Date.now(),base={id:stored?.id??randomId(),createdAt:stored?.createdAt??now,updatedAt:Math.max(now,(stored?.updatedAt??0)+1),title:title.trim()||question.trim().slice(0,100)||'Chess position',collection:collection.trim()||'General',source:snapshot,options:{mode,orientation,question,includeMoves,theme:$preferences.theme}};
+  const now=Date.now(),base={id:stored?.id??randomId(),createdAt:stored?.createdAt??now,updatedAt:Math.max(now,(stored?.updatedAt??0)+1),title:title.trim()||question.trim().slice(0,100)||'Chess position',collection:collection.trim()||'General',source:snapshot,options:{mode,orientation,question,includeMoves,theme}};
   const solution=mode==='challenge'&&answer.trim()?{uci:resolveCardAnswer(snapshot,answer).uci,explanation}:undefined;
   return validateCard({...base,...(solution?{answer:solution}:{})});
  }
@@ -27,7 +28,7 @@
  async function preview(){
   invalidate();const token=generation;busy=true;
   try{
-   const front={source:snapshot,options:{mode,orientation,question,includeMoves,theme:$preferences.theme}};
+   const front={source:snapshot,options:{mode,orientation,question,includeMoves,theme}};
    const selected=back?answerCard(draft()):front;
    const blob=await renderPositionCard(selected.source,selected.options);
    if(token!==generation)return;
@@ -60,6 +61,7 @@
    <p class="status">{info.status} · Move {info.parsed.fullmove}</p>
    <label>Card type <select value={mode} onchange={e=>setMode(e.currentTarget.value==='diagram'?'diagram':'challenge')}><option value="challenge" disabled={info.terminal}>Challenge / question</option><option value="diagram">Position diagram</option></select></label>
    <label>Board orientation <select value={orientation} onchange={e=>{orientation=e.currentTarget.value==='black'?'black':'white';invalidate();}}><option value="white">White at bottom</option><option value="black">Black at bottom</option></select></label>
+   <label>Image palette <select value={theme} onchange={e=>{theme=e.currentTarget.value as CardOptions['theme'];invalidate();}}><option value="green">Green / cream</option><option value="brown">Wood tones</option><option value="blue">Blue / gray</option><option value="gray">Neutral gray</option></select></label>
    <label>{mode==='challenge'?'Question':'Caption'} <textarea maxlength="240" rows="3" placeholder={mode==='challenge'?'What would you play?':'Optional description'} bind:value={question} oninput={invalidate}></textarea></label>
    {#if info.history.length}<label class="check"><input type="checkbox" bind:checked={includeMoves} onchange={invalidate}/> Include up to six preceding moves</label>{/if}
    <p class="muted">{info.proven?'Replayed from the standard starting position.':'Custom starting position: basic legality checked; historical reachability not proven.'}</p>
