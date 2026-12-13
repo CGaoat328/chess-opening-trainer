@@ -1133,3 +1133,30 @@ test('custom checkers editor and local play preserve a White-first king position
  await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();
  await expect(page.getByText('0 recorded turns · Custom checkers start',{exact:true})).toBeVisible();
 });
+
+
+test('multi-move card plays the saved replies and persists a due review',async({page})=>{
+ await go(page,'editor');
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await dialog.getByText('Save to my cards / add answer',{exact:true}).click();
+ await dialog.getByLabel('Card title',{exact:true}).fill('Opening sequence');
+ await dialog.getByLabel('Answer move (optional, SAN or coordinates)',{exact:true}).fill('e4 e5 Nf3');
+ await dialog.getByRole('button',{name:'Save card',exact:true}).click();
+ await expect(dialog.getByRole('status')).toContainText('Card saved on this device.');
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ await go(page,'cards');
+ await expect(page.getByText('1 due for review',{exact:true})).toBeVisible();
+ await move(page,'e2','e4');
+ await expect(page.getByText('Correct. Opponent reply played; find your next move.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Answer: e4 e5 Nf3',{exact:true})).toBeHidden();
+ await move(page,'g1','f3');
+ await expect(page.getByText('Answer: e4 e5 Nf3',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Good',exact:true}).click();
+ await expect(page.getByText('Review recorded. Select another card to continue.',{exact:true})).toBeVisible();
+ await expect(page.getByText('0 due for review',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('0 due for review',{exact:true})).toBeVisible();
+ await expect(page.getByText(/Reviewed 1 times/)).toBeVisible();
+ await expect(page.getByText('Answer: e4 e5 Nf3',{exact:true})).toBeHidden();
+});
