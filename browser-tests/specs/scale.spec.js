@@ -1,8 +1,9 @@
 import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 test.skip(process.env.RUN_STORAGE_BENCHMARK!=='1','Opt-in local storage profile');
 
 test('cold library scan, replay and IndexedDB point reads at scale',async({page})=>{
- test.setTimeout(240000);
+ test.setTimeout(360000);
  await page.goto('./my-games');
  await expect(page.getByText('No matching games.')).toBeVisible();
  for(const total of [10000,25000,50000]){
@@ -33,13 +34,33 @@ test('cold library scan, replay and IndexedDB point reads at scale',async({page}
    db.close();
    return {added:total-count,saveMs:saved-started,read100Ms:performance.now()-saved};
   },total);
+  await page.goto('./my-games');
   const start=Date.now();
   await page.reload();
   await expect(page.getByText(total+' matching games',{exact:true})).toBeVisible({timeout:45000});
   const scanned=Date.now();
   await page.locator('.game').first().click();
   await expect(page.locator('.notation button')).toHaveCount(200);
-  console.log('IDB',JSON.stringify({total,...timings,reloadMs:scanned-start,replayMs:Date.now()-scanned}));
+  const replayMs=Date.now()-scanned;
+  await page.evaluate(()=>localStorage.setItem('personal-explorer-accounts','pgn:A'));
+  const statsStart=Date.now();
+  await page.goto('./statistics');
+  await expect(page.getByText(new RegExp(total+' unique matching standard chess games'))).toBeVisible({timeout:60000});
+  const statsMs=Date.now()-statsStart,groupStart=Date.now();
+  await page.getByLabel('Group by',{exact:true}).selectOption('opponent');
+  await expect(page.getByText(total+' / '+total+' groups · CSV exports all groups',{exact:true})).toBeVisible();
+  await expect(page.locator('button.group-link')).toHaveCount(50);
+  const groupMs=Date.now()-groupStart,searchStart=Date.now();
+  await page.getByLabel('Find a group',{exact:true}).fill('B'+(total-1));
+  await expect(page.locator('button.group-link')).toHaveCount(1);
+  await page.getByRole('button',{name:'B'+(total-1),exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Games · B'+(total-1),exact:true})).toBeVisible();
+  const searchMs=Date.now()-searchStart,csvStart=Date.now();
+  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Export CSV',exact:true}).click();
+  const csv=await readFile(await (await downloaded).path(),'utf8');
+  expect(csv.split('\r\n')).toHaveLength(total+1);
+  const csvMs=Date.now()-csvStart;
+  console.log('IDB',JSON.stringify({total,...timings,reloadMs:scanned-start,replayMs,statsMs,groupMs,searchMs,csvMs}));
  }
 });
 
@@ -48,7 +69,7 @@ test('bulk Stockfish saves a 40-ply game once and reuses it after reload',async(
  const moves='1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 11. c4 c6 12. Nc3 Qc7 13. Be3 Bb7 14. Rc1 Rfe8 15. a3 Bf8 16. Ba2 h6 17. b4 exd4 18. Nxd4 Ne5 19. cxb5 axb5 20. Ndxb5 Qb8 *';
  await page.goto('./my-games');
  await page.locator('input[type=file]').setInputFiles({name:'study.pgn',mimeType:'text/plain',buffer:Buffer.from('[White "Synthetic"]\n[Black "Tester"]\n[Result "*"]\n\n'+moves)});
- await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
  await page.evaluate(()=>localStorage.setItem('personal-explorer-accounts','pgn:Synthetic\npdn:Black'));
  for(const cached of [false,true]){
   const start=Date.now();
