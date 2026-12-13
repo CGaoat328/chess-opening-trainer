@@ -92,3 +92,23 @@ test('offline library distinguishes public updates from local file imports',asyn
  }finally{await context.setOffline(false);}
  await expect(notice).toHaveCount(0);
 });
+
+test('stale series and ply links never substitute an unrelated local game or position',async({page})=>{
+ await page.goto('./play?series=missing');
+ await expect(page.getByRole('alert')).toContainText('No other game was loaded');
+ await expect(page.locator('cg-board')).toHaveCount(0);
+ await page.goto('./my-games');
+ await expect(page.getByText('0 games saved',{exact:true})).toBeVisible();
+ await page.locator('input[type=file]').setInputFiles({
+  name:'position.pgn',mimeType:'text/plain',
+  buffer:Buffer.from('[Event "Ply fixture"]\n[White "Local A"]\n[Black "Local B"]\n[Result "*"]\n\n1. e4 e5 *')
+ });
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.locator('.game').filter({hasText:'Local A'}).click();
+ const url=new URL(await page.getByRole('link',{name:'Explore variations'}).getAttribute('href'),page.url());
+ url.searchParams.set('ply','99');
+ await page.goto(url.href);
+ await expect(page.getByText(/Requested position not found in this game/)).toBeVisible();
+ await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Return to original game'})).toHaveCount(0);
+});

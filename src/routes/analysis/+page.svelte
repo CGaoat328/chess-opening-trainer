@@ -129,10 +129,13 @@
  try{study=parseStudy(g.pgn);}
  catch{study={tree:fromPgn(g.pgn),comments:{},annotations:{}};notice='Loaded only the main line. The saved PGN uses unsupported annotations.';}
  comments=study.comments;annotations=study.annotations;
- const t=study.tree,main=browseLine(t),key=params.get('position');const ply=params.get('ply');const match=key?main.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?main[Number(ply)]:undefined;tree=match?selectNode(t,match.id):t;const side=params.get('side');if(side==='white'||side==='black'){orientation=side;repColor=side;}if(match&&params.get('origin')==='library'){
+ const t=study.tree,main=browseLine(t),key=params.get('position');const ply=params.get('ply');const match=key?main.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?main[Number(ply)]:undefined;const unavailable=!match&&(key!==null||ply!==null);
+ tree=match?selectNode(t,match.id):unavailable?selectNode(t,0):t;
+ const side=params.get('side');if(side==='white'||side==='black'){orientation=side;repColor=side;}if(match&&params.get('origin')==='library'){
    returnGame=base+'/my-games#'+new URLSearchParams({game:id,ply:String(main.indexOf(match)),side:orientation});
   }
-  if(!notice)notice=key&&!match?'Requested position not found in this game. Loaded from the start.':'Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
+  if(unavailable)notice=('Requested position not found in this game. Loaded from the start. '+notice).trim();
+  else if(!notice)notice='Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
  $effect(()=>{
   const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
   const history={start:path[0].fen,moves:path.slice(1).map(n=>n.uci)};

@@ -11,7 +11,7 @@
  let saved=$derived(listTournaments(games)),plan=$derived(draft?.id===selected?draft:saved.find(s=>s.plan.id===selected)?.plan),info=$derived(plan?tournamentStatus(plan,games):null);
  function name(id:string){const p=profiles.find(p=>p.id===id);return p?p.name+' · '+id.slice(0,4):'Missing profile · '+id.slice(0,8);}
  function toggle(id:string){roster=roster.includes(id)?roster.filter(x=>x!==id):[...roster,id];}
- async function refresh(){busy=true;try{[profiles,games]=await Promise.all([listProfiles(),readLibraryIndex()]);if(draft&&games.some(g=>g.tournament?.plan.id===draft?.id))draft=null;if(!selected||(!saved.some(s=>s.plan.id===selected)&&draft?.id!==selected))selected=saved[0]?.plan.id??'';}catch(e){message=String(e);}finally{busy=false;}}
+ async function refresh(){busy=true;try{[profiles,games]=await Promise.all([listProfiles(),readLibraryIndex()]);if(draft&&games.some(g=>g.tournament?.plan.id===draft?.id))draft=null;if(!selected)selected=saved[0]?.plan.id??'';}catch(e){message=String(e);}finally{busy=false;}}
  onMount(()=>{selected=new URLSearchParams(location.search).get('id')??'';void refresh();});
  function create(){
   const t:Tournament={id:randomId(),title:title.trim(),players:[...roster],kind,legs};
@@ -46,6 +46,7 @@
     <p class="muted">Win = 1, draw = ½, loss = 0. Equal scores share rank; no automatic tiebreak.</p>
     <h3>Schedule</h3>
     <div class="schedule">{#each info.rows as f,i (f.index)}{#if !i||info.rows[i-1].round!==f.round}<h4>Round {f.round}</h4>{/if}<div class="fixture"><div><strong>{name(f.white)} – {name(f.black)}</strong><span>White / Black · {f.game?.result==='*'?'In progress':f.game?.result??'Not started'}{plan.kind==='checkers'?' (Black moves first)':''}</span></div>{#if f.game&&f.game.result!=='*'}<a href={review(f.game)}>Review</a>{:else if !info.conflict}<a href={pairing(f.index)}>{f.game?'Resume':'Set up game'}</a>{/if}</div>{/each}</div>
+   {:else if selected&&!busy}<p role="alert">Requested tournament unavailable. Choose another saved tournament or create a schedule.</p>
    {:else}<p>Create a schedule or select a saved tournament.</p>{/if}
   </section>
  </div><p role="status">{message}</p>

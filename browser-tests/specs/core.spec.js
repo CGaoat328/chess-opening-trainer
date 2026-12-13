@@ -1248,6 +1248,11 @@ test('round-robin tournament saves a pairing and derives standings from the reco
    await expect(restored.getByRole('link',{name:'Review',exact:true})).toHaveCount(1);
    await expect(restored.getByRole('link',{name:'Set up game',exact:true})).toHaveCount(2);
   }
+  await go(restored,'tournaments?id=missing');
+  await expect(restored.getByRole('alert')).toContainText('Requested tournament unavailable');
+  await expect(restored.locator('.fixture')).toHaveCount(0);
+  await restored.getByRole('button',{name:/Weekend round-robin/}).click();
+  await expect(restored.getByText(/1\/3 games complete/)).toBeVisible();
  }finally{await other.close();}
 });
 
