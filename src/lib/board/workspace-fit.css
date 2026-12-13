@@ -1,0 +1,47 @@
+/* Shared board workspace geometry, independent of chess rules and input.
+   Width percentages resolve against the content column, not 100vw: classic
+   scrollbars and safe-area padding are already excluded. The board group
+   includes any evaluation rail and exterior coordinates. */
+.adaptive-board-workspace {
+ --workspace-reserve: 220px;
+ --workspace-edge: max(180px, calc(100dvh - var(--workspace-reserve)));
+ --workspace-panel: clamp(260px, calc(var(--workspace-edge) * .60), 480px);
+ --workspace-gap: 16px;
+ --workspace-rail: 0px;
+ --workspace-group: calc(var(--workspace-edge) + var(--workspace-rail));
+}
+.adaptive-board-workspace .adaptive-columns {
+ display: grid;
+ grid-template-columns: minmax(0, 1fr) var(--workspace-panel);
+ width: min(100%, calc(var(--workspace-group) + var(--workspace-panel) + var(--workspace-gap)));
+ margin-inline: auto;
+ gap: var(--workspace-gap);
+ align-items: start;
+}
+.adaptive-board-workspace .adaptive-board-column { min-width: 0; }
+.adaptive-board-workspace .adaptive-board-group {
+ width: min(100%, var(--workspace-group));
+ min-width: 0;
+ margin-inline: auto;
+}
+.adaptive-board-workspace .adaptive-context {
+ min-width: 0;
+ max-width: 100%;
+ overflow-wrap: anywhere;
+}
+/* Only use two columns if a useful board and readable panel can coexist. */
+@media (max-width: 780px) {
+ .adaptive-board-workspace {
+  --workspace-reserve: 246px;
+  --workspace-gap: 10px;
+ }
+ .adaptive-board-workspace .adaptive-columns {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+ }
+}
+/* Short viewports may scroll vertically instead of crushing the board.
+   Do not hide scrollbars or disable browser zoom. */
+@media (max-height: 480px) {
+ .adaptive-board-workspace { --workspace-reserve: 190px; }
+}
