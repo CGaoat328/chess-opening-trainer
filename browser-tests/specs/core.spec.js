@@ -26,7 +26,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards','players','clock']){
+ for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards','players','clock','tournaments']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
@@ -1064,4 +1064,37 @@ test('completed guest game can be explicitly linked to existing players',async({
  await expect(page.locator('.history .match')).toHaveCount(1);
  await expect(page.locator('.metrics > div').filter({hasText:'Losses'})).toContainText('1');
  await expect(page.locator('.history')).toContainText('White vs Black');
+});
+
+
+test('round-robin tournament saves a pairing and derives standings from the recorded result',async({page})=>{
+ await go(page,'players');
+ for(const name of ['Tournament A','Tournament B','Tournament C']){
+  await page.getByLabel('Player name',{exact:true}).fill(name);
+  await page.getByRole('button',{name:'Add player',exact:true}).click();
+  await expect(page.locator('.players')).toContainText(name);
+ }
+ await go(page,'tournaments');
+ await page.getByLabel('Title',{exact:true}).fill('Weekend round-robin');
+ for(const name of ['Tournament A','Tournament B','Tournament C'])await page.getByRole('checkbox',{name:new RegExp(name)}).check();
+ await page.getByRole('button',{name:'Preview schedule',exact:true}).click();
+ await expect(page.locator('.fixture')).toHaveCount(3);
+ await page.getByRole('link',{name:'Set up game',exact:true}).first().click();
+ await expect(page.getByText('Tournament: Weekend round-robin',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('White player',{exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'e2','e4');
+ await page.getByText('Finish game',{exact:true}).click();
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'Black resigns',exact:true}).click();
+ await expect(page.getByText('Game ended: 1-0 · Resignation',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Return to tournament',exact:true}).click();
+ await expect(page.getByText(/1\/3 games complete/)).toBeVisible();
+ await expect(page.locator('tbody tr').first().locator('td').last()).toHaveText('1');
+ await expect(page.getByRole('link',{name:'Review',exact:true})).toHaveCount(1);
+ await expect(page.getByRole('link',{name:'Set up game',exact:true})).toHaveCount(2);
+ await page.reload();
+ await expect(page.getByText(/1\/3 games complete/)).toBeVisible();
 });
