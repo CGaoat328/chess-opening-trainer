@@ -6,6 +6,7 @@ import {validateLine,type Line} from '$lib/repertoire/model';
 import type {Game} from '$lib/personal-history/history';
 import {validPlayerRefs,type PlayerRefs} from '$lib/players/model';
 import {validClock,validEnd} from '$lib/local-play/clock';
+import {validTournamentGame} from '$lib/players/tournament';
 import {validSeriesGame} from '$lib/players/series';
 import {VERSION,reportId,validReport,signature,type SavedReport} from '$lib/bulk-analysis/model';
 import type {Progress} from '$lib/personal-puzzles/schedule';
@@ -32,6 +33,7 @@ export function decode(raw:string):Backup{
  for(const g of b.games){require(object(g)&&['id','source','pgn','white','black','result','date','opening','eco','url'].every(k=>text(g[k]))&&number(g.importedAt)&&(['chess.com','lichess','pgn','local'].includes(String(g.source))||(g.source==='pdn'&&g.variant==='checkers')),'Invalid game record');
  require(!!g.id&&['1-0','0-1','1/2-1/2','*'].includes(String(g.result)),'Invalid game ID or result');
  require(validPlayerRefs(g as PlayerRefs)&&((g.whitePlayerId===undefined&&g.blackPlayerId===undefined)||g.source==='local'),'Invalid recreational player references');
+ require(validTournamentGame(g as unknown as Game),'Invalid tournament pairing metadata');
  require(validSeriesGame(g as unknown as Game),'Invalid match series metadata');
  require(g.clock===undefined||(g.source==='local'&&g.variant!=='checkers'&&g.mode!=='computer'&&validClock(g.clock)),'Invalid local chess clock');
  require(g.recordedEnd===undefined||(g.source==='local'&&validEnd(g.recordedEnd)&&g.recordedEnd.result===g.result&&(!['time','time-draw'].includes(g.recordedEnd.reason)||g.clock!==undefined)),'Invalid recorded game result');
