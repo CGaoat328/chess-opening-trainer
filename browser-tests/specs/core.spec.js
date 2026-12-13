@@ -507,7 +507,7 @@ test('shared distance analysis commands create and navigate a legal variation',a
 
 test('same-device study room shares a legal branch and enforces spectator role',async({page,context})=>{
  await go(page,'rooms');await page.getByRole('button',{name:'Create same-device room'}).click();await expect(page.getByText(/Revision 0 · host/)).toBeVisible();
- await page.getByText('Pair devices · Controller invitations',{exact:true}).click();
+ await page.getByRole('button',{name:'Expand all controls',exact:true}).click();
  const editor=await context.newPage(),spectator=await context.newPage();try{
  await editor.goto(await page.getByLabel('editor invitation').inputValue());await spectator.goto(await page.getByLabel('spectator invitation').inputValue());await expect(editor.getByText(/Revision 0 · editor/)).toBeVisible();await expect(spectator.getByText(/Revision 0 · spectator/)).toBeVisible();
  await editor.getByRole('button',{name:'Hide phone board'}).click();await editor.getByLabel('Enter or dictate move').fill('e4');await editor.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText(/Revision 1 · host/)).toBeVisible();await expect(spectator.getByText(/Revision 1 · spectator/)).toBeVisible();
@@ -593,4 +593,17 @@ test('teaching coordinates follow orientation and survive settings reload',async
  const board=await page.locator('cg-board').boundingBox(),overlay=await page.locator('.tap-grid').boundingBox();
  expect(Math.abs(board.x-overlay.x)).toBeLessThan(2);expect(Math.abs(board.y-overlay.y)).toBeLessThan(2);
  expect(Math.abs(board.width-overlay.width)).toBeLessThan(2);expect(Math.abs(board.height-overlay.height)).toBeLessThan(2);
+});
+
+
+test('notation size is previewed and persists in analysis and game scoresheets',async({page})=>{
+ await go(page,'settings');
+ const size=page.getByLabel('Notation text size',{exact:true});await size.selectOption('extra-large');
+ await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'Nf3',exact:true})).toHaveCSS('font-size','22px');
+ await page.getByRole('button',{name:'Save settings',exact:true}).click();
+ await page.reload();await expect(size).toHaveValue('extra-large');
+ await go(page,'analysis');await move(page,'e2','e4');
+ await expect(page.getByRole('button',{name:'Go to 1. e4',exact:true})).toHaveCSS('font-size','22px');
+ await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');
+ await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'e4',exact:true})).toHaveCSS('font-size','22px');
 });
