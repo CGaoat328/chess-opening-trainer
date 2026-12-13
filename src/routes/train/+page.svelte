@@ -662,6 +662,32 @@
 <svelte:window onkeydown={onKeydown} />
 {#if recoveryError}<p role="status">{recoveryError}</p>{/if}
 
+{#snippet moveActions(placement:string)}
+			<div class="actions {placement}" role="group" aria-label="Move actions">
+				{#if !postGame}
+					<button
+						class="btn btn-secondary"
+						onclick={() => trainer.showHint()}
+						disabled={trainer.phase !== 'userTurn' || trainer.hintLoading}
+					>
+						{trainer.hintLoading ? 'Hint…' : 'Hint'}
+					</button>
+				{/if}
+				<button
+					class="btn {trainer.retrySuggested ? 'retry' : 'btn-secondary'}"
+					onclick={() => trainer.takeBack()}
+					disabled={!trainer.canTakeBack}
+				>
+					{trainer.retrySuggested ? 'Undo & retry' : 'Take back'}
+				</button>
+				{#if postGame}
+					<button class="btn" onclick={() => trainer.start()}>
+						{trainer.practice ? 'Retry position' : 'New game'}
+					</button>
+				{/if}
+			</div>
+{/snippet}
+
 <div class="train adaptive-board-workspace" class:with-rail={showEval} class:distance>
 	<div class="board-col adaptive-board-column">
 		<div class="board-row adaptive-board-group">
@@ -691,6 +717,8 @@
 				{/if}
 			</div>
 		</div>
+  {#if !inSetup}{@render moveActions('compact-actions')}{/if}
+
 		<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={boardSide}/>
 
  {#if distance}<DistanceControls fen={shownFen} orientation={boardSide} contextKey={shownFen+':'+trainer.phase+':'+shownPly+':'+(excursion?.step??'live')} enabled={viewingLive&&userTurn} message={postGame?(resultText??'Game over'):trainer.phase==='botThinking'?'Computer thinking':viewingLive&&userTurn?'Your move':summary} onMove={uci=>{if(viewingLive&&userTurn)trainer.onUserMove(uci);}} actions={[{id:'hint',label:'Request opening hint',enabled:viewingLive&&userTurn&&!trainer.hintLoading,run:()=>trainer.showHint()},{id:'undo',label:'Take back turn',enabled:viewingLive&&trainer.canTakeBack,run:()=>trainer.takeBack()},{id:'start',label:'Start training',enabled:inSetup||postGame,run:()=>trainer.start()},{id:'previous',label:'Previous position',enabled:!!excursion?excursion.step>0:shownPly>0,run:()=>{if(excursion)excursion.step=Math.max(0,excursion.step-1);else navTo(shownPly-1);}},{id:'next',label:'Next position',enabled:!!excursion?excursion.step<excursion.steps.length:shownPly<game.history.length,run:()=>{if(excursion)excursion.step=Math.min(excursion.steps.length,excursion.step+1);else navTo(shownPly+1);}},{id:'end',label:'Return to live position',enabled:!viewingLive,run:()=>navTo(game.history.length)}]}/>{/if}
@@ -858,29 +886,7 @@
    {#if restoredSession}<p role="status">Training session resumed.</p>{/if}
    {#if trainer.takebacks}<p>Takebacks: {trainer.takebacks}</p>{/if}
    {#if trainer.computerError}<p role="alert">{trainer.computerError}</p><button onclick={()=>trainer.retryComputer()}>Retry computer turn</button>{/if}
-			<div class="actions" role="group" aria-label="Move actions">
-				{#if !postGame}
-					<button
-						class="btn btn-secondary"
-						onclick={() => trainer.showHint()}
-						disabled={trainer.phase !== 'userTurn' || trainer.hintLoading}
-					>
-						{trainer.hintLoading ? 'Hint…' : 'Hint'}
-					</button>
-				{/if}
-				<button
-					class="btn {trainer.retrySuggested ? 'retry' : 'btn-secondary'}"
-					onclick={() => trainer.takeBack()}
-					disabled={!trainer.canTakeBack}
-				>
-					{trainer.retrySuggested ? 'Undo & retry' : 'Take back'}
-				</button>
-				{#if postGame}
-					<button class="btn" onclick={() => trainer.start()}>
-						{trainer.practice ? 'Retry position' : 'New game'}
-					</button>
-				{/if}
-			</div>
+			{@render moveActions('wide-actions')}
 
 			{@render navButtons()}
 
@@ -1309,5 +1315,10 @@
  .train .board-hint{inset:0;align-items:flex-start;padding-top:12px}
  .train.distance{grid-template-columns:minmax(0,1fr)}
  .train.distance .panel{width:100%}
+ .train .compact-actions{display:none}
+ @media(max-width:780px){
+  .train .wide-actions{display:none}
+  .train .compact-actions{display:flex;flex-wrap:wrap;margin-block:6px}
+ }
  @media(max-width:780px){.train.adaptive-board-workspace{--workspace-reserve:240px;grid-template-columns:minmax(0,1fr);width:100%}.train .nav button,.train .actions button{min-height:44px}}
 </style>

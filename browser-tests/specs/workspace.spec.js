@@ -169,3 +169,36 @@ test('narrow custom setup and results preserve the saved position and contextual
  await expect(page.getByRole('button',{name:'Rematch',exact:true})).toBeEnabled();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('Home uses two equal quick-start columns at quarter-screen and mobile widths',async({page})=>{
+ await page.goto('./');
+ const links=page.getByLabel('Quick starts').getByRole('link');
+ await expect(links).toHaveCount(4);
+ for(const width of [425,360]){
+  await page.setViewportSize({width,height:780});
+  const bounds=await links.evaluateAll(items=>items.map(item=>{
+   const box=item.getBoundingClientRect();
+   return {left:box.left,top:box.top,width:box.width,height:box.height};
+  }));
+  expect(bounds[0].top).toBe(bounds[1].top);
+  expect(bounds[2].top).toBe(bounds[3].top);
+  expect(bounds[0].left).toBe(bounds[2].left);
+  expect(bounds[1].left).toBe(bounds[3].left);
+  expect(Math.abs(bounds[0].width-bounds[1].width)).toBeLessThan(1);
+  expect(bounds.every(box=>box.height>=44)).toBe(true);
+ }
+});
+
+test('Train board and immediate controls fit at full, half, quarter and mobile widths',async({page})=>{
+ await page.goto('./train');
+ await page.getByRole('button',{name:'Learn to play it',exact:true}).click();
+ await page.getByRole('button',{name:'New Game',exact:true}).click();
+ await expect(page.getByText('Your move',{exact:true})).toBeVisible();
+ for(const width of [1440,720,425,360]){
+  await page.setViewportSize({width,height:780});
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await expect(page.locator('cg-board')).toBeInViewport({ratio:1});
+  await expect(page.getByRole('button',{name:'Hint',exact:true})).toBeInViewport({ratio:1});
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});

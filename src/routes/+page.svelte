@@ -102,6 +102,10 @@
  .shortcuts,.recovery{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
  .shortcuts a,.recovery a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 12px;border-radius:8px;color:var(--accent)}
  .shortcuts a{flex:1 0 140px;border:1px solid var(--border);text-decoration:none}
+ @media(max-width:480px){
+  .shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shortcuts a{text-align:center;overflow-wrap:anywhere}
+ }
  .shortcuts a:hover{background:var(--panel)}
  .recovery{border-inline-start:3px solid var(--accent)}
  .intro{flex-wrap:wrap}
