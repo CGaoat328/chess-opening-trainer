@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,request as apiRequest} from '@playwright/test';
 const fixture='[Event "Browser smoke test"]\n[White "TestWhite"]\n[Black "TestBlack"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 *';
 async function go(page,path=''){await page.goto(path?'/chess-opening-trainer/'+path:'/chess-opening-trainer/');}
 async function saveLine(page){
@@ -191,12 +191,12 @@ test('cached app survives disconnected origin and retains offline moves',async({
   await expect(request.get('http://127.0.0.1:4174/__uncached_probe',{timeout:5000,maxRetries:0})).rejects.toThrow();
   const response=await page.reload({waitUntil:'domcontentloaded'});
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Local play',exact:true})).toBeVisible();
   await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();
- }finally{await request.post(control,{headers:{'x-test-offline':'false'}});}
+ }finally{const cleanup=await apiRequest.newContext();try{expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);}finally{await cleanup.dispose();}}
 });
 
 test('portable board preferences preserve local settings unless explicitly replaced',async({page,context})=>{
