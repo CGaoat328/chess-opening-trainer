@@ -3,8 +3,8 @@
 </script>
 <div class="workspace-player" class:active>
  <span class="side-dot" class:white={color==='white'} aria-hidden="true"></span>
- <strong title={name}>{name}</strong>
- <span class="player-color">{color==='white'?'White':'Black'}</span>
+ <strong title={name}>{name|| (color==='white'?'White':'Black')}</strong>
+ {#if name.trim().toLowerCase()!==color}<span class="player-color">{color==='white'?'White':'Black'}</span>{/if}
  {#if detail}<span class="detail" title={detail}>{detail}</span>{/if}
  {#if active}<span class="turn-label">To move</span>{/if}
 </div>
