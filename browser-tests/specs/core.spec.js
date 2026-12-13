@@ -485,7 +485,33 @@ test('branch practice accepts an alternative saved move without writing exact re
 
 
 test('navigation menus stay inside narrow viewport and Escape restores focus',async({page})=>{
- await go(page,'dashboard');const menu=page.getByRole('button',{name:'Main menu',exact:true});if(await menu.isVisible()){await expect(menu).toBeEnabled();await menu.click();await expect(menu).toHaveAttribute('aria-expanded','true');}const nav=page.getByRole('navigation',{name:'Main navigation'});await expect(nav).toBeVisible();const settings=nav.locator('summary[aria-label="Settings"]');await settings.click();const link=nav.getByRole('link',{name:'Backup & restore'});await expect(link).toBeVisible();const box=await link.boundingBox();const viewport=page.viewportSize();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(viewport.width+1);await page.keyboard.press('Escape');await expect(link).toBeHidden();await expect(settings).toBeFocused();await settings.click();await link.click();await expect(nav.getByRole('link',{name:'Backup & restore'})).toBeHidden();});
+ await go(page,'dashboard');
+ // A prerendered route shell may still be empty when the load event fires.
+ const nav=page.getByRole('navigation',{name:'Main navigation'});
+ if(await page.evaluate(()=>matchMedia('(max-width: 1199px)').matches)){
+  const menu=page.getByRole('button',{name:'Main menu',exact:true});
+  await expect(menu).toBeVisible();
+  await expect(menu).toBeEnabled();
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded','true');
+ }
+ await expect(nav).toBeVisible();
+ const settings=nav.locator('summary[aria-label="Settings"]');
+ await settings.click();
+ const link=nav.getByRole('link',{name:'Backup & restore'});
+ await expect(link).toBeVisible();
+ const box=await link.boundingBox();
+ const viewport=page.viewportSize();
+ expect(box.x).toBeGreaterThanOrEqual(0);
+ expect(box.x+box.width).toBeLessThanOrEqual(viewport.width+1);
+ await page.keyboard.press('Escape');
+ await expect(link).toBeHidden();
+ await expect(settings).toBeFocused();
+ await settings.click();
+ await link.click();
+ await expect(page).toHaveURL(/\/backup\/?$/);
+ await expect(link).toBeHidden();
+});
 
 
 test('distance puzzle controls reject illegal input and confirm a legal dictated move',async({page})=>{
