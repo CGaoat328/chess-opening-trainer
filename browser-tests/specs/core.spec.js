@@ -683,3 +683,37 @@ test('play layout experiment preserves game, orientation and setup disclosure',a
  await page.reload();
  await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
 });
+
+
+test('analysis fits desktop split windows with an optional evaluation rail',async({page},info)=>{
+ test.skip(info.project.name!=='desktop-chromium','Desktop window resizing with mouse; mobile tested separately.');
+ await go(page,'settings');
+ await page.getByLabel('Coordinate style').selectOption('outside');
+ await page.getByRole('button',{name:'Save settings'}).click();
+ await go(page,'analysis');
+ await move(page,'e2','e4');
+ await page.getByRole('button',{name:'Flip',exact:true}).click();
+ await page.getByRole('button',{name:'Engine',exact:true}).click();
+ await page.getByLabel('Live evaluation',{exact:true}).check();
+ const board=page.locator('.board-frame.outside').first();
+ const rail=page.locator('.eval-rail');
+ await expect(rail).toBeVisible();
+ for(const [width,height] of [[1920,1080],[1366,768],[960,800],[683,700],[480,800],[440,800],[360,768],[320,768]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await expect.poll(()=>page.evaluate(()=>{
+   const b=document.querySelector('.board-frame.outside')?.getBoundingClientRect();
+   const e=document.querySelector('.eval-rail')?.getBoundingClientRect();
+   const w=document.documentElement.clientWidth;
+   const nav=document.querySelector('.move-controls')?.getBoundingClientRect();
+   return !!b&&!!e&&!!nav&&b.left>=-1&&b.right<=w+1&&e.left>=-1&&e.right<=b.left+1&&Math.abs(b.width-b.height)<=1&&b.top>=0&&b.bottom<=innerHeight+1&&nav.bottom<=innerHeight+1&&document.documentElement.scrollWidth<=w+1;
+  }),{message:'Board, rail and move controls fit '+width+'x'+height}).toBe(true);
+  await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+  await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ }
+ await page.getByLabel('Show evaluation bar',{exact:true}).uncheck();
+ await expect(rail).toHaveCount(0);
+ await expect(page.getByLabel('Live evaluation',{exact:true})).toBeChecked();
+ await expect(board).toBeVisible();
+ await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+});
