@@ -5,11 +5,13 @@
  import {readLibraryIndex} from '$lib/personal-history/storage';
  import type {Game} from '$lib/personal-history/history';
  import {decodeProfiles,encodeProfiles,headToHead,type PlayerProfile} from '$lib/players/model';
+ import {listSeries} from '$lib/players/series';
  import {listProfiles,saveProfile,mergeProfiles} from '$lib/players/storage';
  let profiles=$state.raw<PlayerProfile[]>([]),games=$state.raw<Game[]>([]),name=$state(''),edit=$state.raw<PlayerProfile|null>(null),first=$state(''),second=$state(''),kind=$state<'chess'|'checkers'>('chess'),busy=$state(false),message=$state(''),incoming=$state.raw<PlayerProfile[]|null>(null);
  let active=$derived(profiles.filter(p=>!p.archived));
  let a=$derived(profiles.find(p=>p.id===first)),b=$derived(profiles.find(p=>p.id===second));
  let results=$derived(headToHead(games,first,second,kind));
+ let seriesHistory=$derived(listSeries(games).filter(s=>s.kind===kind&&((s.series.first===first&&s.series.second===second)||(s.series.first===second&&s.series.second===first))));
  let unlinked=$derived(games.filter(g=>g.source==='local'&&g.mode!=='computer'&&(!g.whitePlayerId||!g.blackPlayerId)).length);
  function label(p:PlayerProfile){return p.name+' · '+p.id.slice(0,4)+(p.archived?' (archived)':'');}
  async function refresh(){
@@ -44,7 +46,7 @@
    <div class="metrics">{#each [['Games',results.totals.games],['Wins',results.totals.wins],['Draws',results.totals.draws],['Losses',results.totals.losses],['Unfinished / unknown',results.totals.unknown]] as row}<div><span>{row[0]}</span><strong>{row[1]}</strong></div>{/each}</div>
    <p class="muted">Results from {a.name}'s perspective. Chess and checkers are counted separately; unfinished games do not count as losses.</p>
    {#if !a.archived&&!b.archived}<a class="primary" href={base+'/play?whitePlayer='+encodeURIComponent(first)+'&blackPlayer='+encodeURIComponent(second)+'&kind='+kind}>Set up a new match</a>{/if}
-   <div class="history"><h3>Match history</h3>{#each results.rows as row (row.game.id)}<div class="match"><div><strong>{row.game.white} vs {row.game.black}</strong><span>{row.game.date||'Undated'} · {row.result} · {row.side}</span></div><a href={row.game.variant==='checkers'?base+'/checkers-review?game='+encodeURIComponent(row.game.id):base+'/analysis?game='+encodeURIComponent(row.game.id)+'&side='+row.side}>Review</a></div>{:else}<p>No linked matches yet.</p>{/each}</div>
+   <div class="history"><h3>Match series</h3>{#each seriesHistory as s (s.series.id)}<div class="match"><div><strong>{s.series.format==='fixed'?'Fixed':'Best-of'} {s.series.limit} · {s.series.first===first?s.first:s.second} – {s.series.first===first?s.second:s.first}</strong><span>{s.completed} completed · {s.invalid?'Conflicting records':s.complete?(s.first===s.second?'Drawn series':'Complete'):'In progress'}</span></div>{#if !s.invalid}<a href={base+'/play?series='+encodeURIComponent(s.series.id)}>{s.complete?'Open final round':'Resume series'}</a>{/if}</div>{:else}<p>No series yet. Choose a match length in Local Play setup.</p>{/each}</div><div class="history"><h3>Match history</h3>{#each results.rows as row (row.game.id)}<div class="match"><div><strong>{row.game.white} vs {row.game.black}</strong><span>{row.game.date||'Undated'} · {row.result} · {row.side}</span></div><a href={row.game.variant==='checkers'?base+'/checkers-review?game='+encodeURIComponent(row.game.id):base+'/analysis?game='+encodeURIComponent(row.game.id)+'&side='+row.side}>Review</a></div>{:else}<p>No linked matches yet.</p>{/each}</div>
   {:else}<p>Choose two different players to see their history.</p>{/if}
   <p class="muted">{unlinked} local non-computer games lack one or both player IDs. Older records are preserved and are not attributed by name. Explicit historical linking is not yet available.</p>
  </section>
