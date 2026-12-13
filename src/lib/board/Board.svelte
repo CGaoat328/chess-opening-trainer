@@ -5,7 +5,7 @@
 	import './board-theme.css';
 	import { preferences, boardOptions } from './preferences';
 	import { drawingBrushes } from './interaction';
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { Chessground } from 'chessground';
 	import type { Api } from 'chessground/api';
 	import type { Config } from 'chessground/config';
@@ -13,6 +13,7 @@
 	import type { Key } from 'chessground/types';
 
 	interface Props {
+  overlay?: Snippet;
 		fen: string;
 		/** Side to move (chessground needs it to allow that side's pieces to be selected). */
 		turnColor?: 'white' | 'black';
@@ -33,6 +34,7 @@
 	}
 
 	let {
+  overlay,
 		fen,
 		turnColor = 'white',
 		orientation = 'white',
@@ -128,7 +130,7 @@
   <div class="files top" aria-hidden="true">{#each files as file}<span>{file}</span>{/each}</div>
   <div class="ranks left" aria-hidden="true">{#each ranks as rank}<span>{rank}</span>{/each}</div>
  {/if}
- <div class="board" class:interactive={!!movableColor||allowDrawing} class:largeCoordinates={$preferences.coordinates&&$preferences.coordinateStyle==='large'} bind:this={el}></div>
+ <div class="board-surface"><div class="board" class:interactive={!!movableColor||allowDrawing} class:largeCoordinates={$preferences.coordinates&&$preferences.coordinateStyle==='large'} bind:this={el}></div>{#if overlay}{@render overlay()}{/if}</div>
  {#if outside}
   <div class="ranks right" aria-hidden="true">{#each ranks as rank}<span>{rank}</span>{/each}</div>
   <div class="files bottom" aria-hidden="true">{#each files as file}<span>{file}</span>{/each}</div>
@@ -143,7 +145,9 @@
 	.board.interactive { touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
  .board-frame{width:100%;aspect-ratio:1;min-width:0}
  .board-frame.outside{display:grid;grid-template-columns:var(--gutter) minmax(0,1fr) var(--gutter);grid-template-rows:var(--gutter) minmax(0,1fr) var(--gutter);--gutter:clamp(16px,3.3vw,24px);background:var(--panel);border-radius:4px;overflow:hidden}
- .outside .board{grid-area:2/2;min-width:0;min-height:0;align-self:stretch}
+ .board-surface{position:relative;min-width:0;min-height:0;aspect-ratio:1;width:100%}
+ .outside .board-surface{grid-area:2/2;align-self:stretch}
+ .outside .board{min-width:0;min-height:0}
  .files,.ranks{display:grid;text-align:center;align-items:center;color:var(--text);font-weight:700;font-size:clamp(12px,2.8vw,18px);line-height:1;user-select:none;pointer-events:none;font-variant-numeric:tabular-nums}
  .files{grid-template-columns:repeat(8,minmax(0,1fr))}.ranks{grid-template-rows:repeat(8,minmax(0,1fr))}
  .files.top{grid-area:1/2}.files.bottom{grid-area:3/2}.ranks.left{grid-area:2/1}.ranks.right{grid-area:2/3}
