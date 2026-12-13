@@ -1147,12 +1147,14 @@ test('multi-move card plays the saved replies and persists a due review',async({
  await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
  await go(page,'cards');
  await expect(page.getByText('1 due for review',{exact:true})).toBeVisible();
- await move(page,'e2','e4');
+ await page.getByRole('button',{name:'Distance card practice',exact:true}).click();
+ const remote=page.getByRole('region',{name:'Distance practice controls'});
+ await remote.getByLabel('Enter or dictate move').fill('e4');await remote.getByRole('button',{name:'Confirm move',exact:true}).click();
  await expect(page.getByText('Correct. Opponent reply played; find your next move.',{exact:true})).toBeVisible();
  await expect(page.getByText('Answer: e4 e5 Nf3',{exact:true})).toBeHidden();
- await move(page,'g1','f3');
+ await remote.getByLabel('Enter or dictate move').fill('knight f three');await remote.getByRole('button',{name:'Confirm move',exact:true}).click();
  await expect(page.getByText('Answer: e4 e5 Nf3',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Good',exact:true}).click();
+ await remote.getByLabel('Enter or dictate move').fill('good');await remote.getByRole('button',{name:'Confirm command',exact:true}).click();
  await expect(page.getByText('Review recorded. Select another card to continue.',{exact:true})).toBeVisible();
  await expect(page.getByText('0 due for review',{exact:true})).toBeVisible();
  await page.reload();
@@ -1187,4 +1189,23 @@ test('optional opening curriculum adds one chosen line and links to existing rep
  await row.getByRole('link',{name:'Open saved line',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Scotch Game — first decisions',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Practise this line',exact:true})).toBeVisible();
+});
+
+
+test('TV spectator and compact editor invitation presets keep roles and moves synchronized',async({page,context})=>{
+ await go(page,'rooms');await page.getByRole('button',{name:'Create same-device room'}).click();
+ await expect(page.locator('.room-status')).toContainText('Revision 0 · host');
+ await page.getByRole('button',{name:'Expand all controls',exact:true}).click();
+ const editor=await context.newPage(),tv=await context.newPage();
+ try{
+  const editorUrl=new URL(await page.getByLabel('editor invitation').inputValue()),tvUrl=new URL(await page.getByLabel('spectator invitation').inputValue());
+  const e=new URLSearchParams(editorUrl.hash.slice(1)),v=new URLSearchParams(tvUrl.hash.slice(1));e.set('view','controller');v.set('view','tv');editorUrl.hash=e.toString();tvUrl.hash=v.toString();
+  await editor.goto(editorUrl.href);await tv.goto(tvUrl.href);
+  await expect(editor.locator('.controllerView')).toBeVisible();await expect(tv.locator('.tvMode')).toBeVisible();
+  await expect(tv.locator('.room-status')).toContainText('spectator');
+  await editor.getByLabel('Enter or dictate move').fill('e4');
+  await editor.getByRole('button',{name:'Confirm move',exact:true}).click();
+  await expect(tv.locator('.room-status')).toContainText('Revision 1 · spectator');
+  await expect(tv.getByRole('region',{name:'Distance practice controls'})).toHaveCount(0);
+ }finally{await editor.close();await tv.close();}
 });
