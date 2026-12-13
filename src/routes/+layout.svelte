@@ -20,6 +20,7 @@
 	let aboutOpen = $state(false);
  let navOpen=$state(false),navCollapsed=$state(false);
 	let offlineReady = $state(false);
+ let updateWaiting=$state(false);
 	let online = $state(true);
 	function closeMenus(except?:Element){if(typeof document==='undefined')return;for(const el of document.querySelectorAll('nav details[open]'))if(el!==except)el.removeAttribute('open');}
 	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('.app-header')){closeMenus();navOpen=false;}}
@@ -31,11 +32,16 @@
   if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryBlocked.set(true));
   else loadPreferences();
 		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
+  let alive=true,registration:ServiceWorkerRegistration|undefined,installing:ServiceWorker|null=null;
+  const inspectUpdate=()=>{if(alive)updateWaiting=!!registration?.waiting;};
+  const trackInstall=()=>{installing?.removeEventListener('statechange',inspectUpdate);installing=registration?.installing??null;installing?.addEventListener('statechange',inspectUpdate);inspectUpdate();};
+  if(navigator.serviceWorker)void navigator.serviceWorker.getRegistration().then(r=>{if(!alive||!r)return;registration=r;registration.addEventListener('updatefound',trackInstall);trackInstall();}).catch(()=>{});
+  const controllerChanged=()=>{refresh();inspectUpdate();};
 		refresh();
 		window.addEventListener('online', refresh);
 		window.addEventListener('offline', refresh);
-		navigator.serviceWorker?.addEventListener('controllerchange', refresh);
-		return () => { stopWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', refresh); };
+		navigator.serviceWorker?.addEventListener('controllerchange', controllerChanged);
+		return () => { alive=false;registration?.removeEventListener('updatefound',trackInstall);installing?.removeEventListener('statechange',inspectUpdate);stopWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', controllerChanged); };
 	});
 </script>
 
@@ -84,6 +90,7 @@
 	</main>
 	<footer>
 		<span title="Initial online download required">{offlineReady ? (online ? 'Offline files ready' : 'Offline mode') : (online ? 'Offline files not ready' : 'Disconnected')}</span> ·
+{#if updateWaiting}<span class="update-note" role="status">Update ready. Save your work, close all trainer tabs and reopen.</span> · {/if}
 		v{VERSION} ·
 		<a href="{REPO_URL}/commit/{GIT_SHA}" target="_blank" rel="noopener">{GIT_SHA}</a>
 	</footer>
@@ -205,4 +212,5 @@ nav{gap:8px;align-items:center}nav details{position:relative}nav summary{padding
  .app-header nav .menu a{min-height:40px}
  main{padding-block:8px}
 }
+.update-note{color:var(--accent);font-weight:600}
 </style>
