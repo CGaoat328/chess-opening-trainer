@@ -1,4 +1,5 @@
-import {validateCard,encodeCardCollection,type SavedCard} from './card-collection';
+import {validateCard,encodeCardCollection,sameExercise,type SavedCard} from './card-collection';
+import {review,type Grade} from '$lib/personal-puzzles/schedule';
 function open():Promise<IDBDatabase>{
  return new Promise((resolve,reject)=>{
   const req=indexedDB.open('oct-position-cards',1);
@@ -26,6 +27,7 @@ export function saveCard(card:SavedCard,expectedUpdatedAt:number|null=null){
   const q=store.getAll();q.onsuccess=()=>{try{
    const rows=q.result.map(validateCard),old=rows.find(c=>c.id===next.id);
    if(expectedUpdatedAt===null?!!old:!old||old.updatedAt!==expectedUpdatedAt)throw Error('This card changed in another tab. Reopen it and try again.');
+   if(old&&sameExercise(old,next)&&old.progress)next.progress=old.progress;else delete next.progress;
    encodeCardCollection([...rows.filter(c=>c.id!==next.id),next]);
    store.put(next);set(undefined);
   }catch(e){fail(e);}};
@@ -45,6 +47,17 @@ export function mergeCards(cards:SavedCard[]){
    encodeCardCollection([...rows,...add]);
    for(const card of add)store.add(card);
    set({added:add.length,kept:incoming.length-add.length});
+  }catch(e){fail(e);}};
+ });
+}
+
+export function reviewCard(id:string,expectedUpdatedAt:number,grade:Grade,stats:{solved:boolean;wrong:number;hints:number},now=Date.now()){
+ return transaction<SavedCard>('readwrite',(store,set,fail)=>{
+  const q=store.get(id);q.onsuccess=()=>{try{
+   const old=validateCard(q.result);
+   if(old.updatedAt!==expectedUpdatedAt||!old.answer)throw Error('Card changed. Reopen before recording a review.');
+   const next=validateCard({...old,updatedAt:Math.max(now,old.updatedAt+1),progress:review(id,old.progress,grade,stats,Math.max(now,old.progress?.lastReviewed??0))});
+   store.put(next);set(next);
   }catch(e){fail(e);}};
  });
 }
