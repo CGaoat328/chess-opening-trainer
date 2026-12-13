@@ -191,3 +191,26 @@ test('consolidated restore rolls back new collections on quota failure and retri
  const recovered=await readExport();
  for(const key of ['games','players','cards','learning','accounts'])expect(recovered[key]).toEqual(data[key]);
 });
+
+test('restore rejects a different game ID for a stored series round without writing other records',async({page})=>{
+ const data=JSON.parse(file.buffer.toString());
+ const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+ const first={...data.games[0],id:'local:'+uuid(4),source:'local',mode:'local',
+  whitePlayerId:uuid(1),blackPlayerId:uuid(2),
+  series:{id:uuid(3),first:uuid(1),second:uuid(2),format:'fixed',limit:3,round:1}};
+ const upload=games=>page.locator('input[type=file]').setInputFiles({...file,buffer:Buffer.from(JSON.stringify({...data,games}))});
+ await page.goto('./backup');
+ await upload([first]);
+ await preview(page);
+ await page.getByRole('button',{name:'Merge into this device'}).click();
+ await expect(page.getByText(/Restored 1 games/)).toBeVisible();
+ await upload([...data.games,{...first,id:'local:'+uuid(5)}]);
+ await page.getByRole('button',{name:'Preview merge',exact:true}).click();
+ await expect(page.getByText(/Match series conflict/)).toBeVisible();
+ await expect(page.getByRole('button',{name:'Merge into this device'})).toBeDisabled();
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download JSON backup'}).click();
+ const {readFile}=await import('node:fs/promises');
+ const result=JSON.parse(await readFile(await (await pending).path(),'utf8'));
+ expect(result.games).toEqual([first]);
+});

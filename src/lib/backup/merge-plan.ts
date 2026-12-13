@@ -1,3 +1,6 @@
+import type {Game} from '$lib/personal-history/history';
+import {seriesStatus} from '$lib/players/series';
+import {tournamentStatus} from '$lib/players/tournament';
 import {missing,matchingReports,type Backup} from './model';
 import {encodeProfiles} from '$lib/players/model';
 import {encodeCardCollection} from '$lib/board/card-collection';
@@ -9,6 +12,30 @@ function count<T extends {id:string}>(incoming:T[],existing:T[],eligible?:T[]):M
  return {incoming:incoming.length,add:(eligible??additions).length,existing:incoming.length-additions.length,ineligible:additions.length-(eligible??additions).length};
 }
 
+// Restore bypasses the interactive per-game write guards. Validate the final
+// merged state, independent of backup order. A pre-existing conflict in an
+// untouched competition must not block recovery of unrelated records.
+function validateCompetitions(additions:Game[],existing:Game[]){
+ const series=new Map<string,Game[]>(),tournaments=new Map<string,Game[]>();
+ for(const game of additions){
+  if(game.series)series.set(game.series.id,[]);
+  if(game.tournament)tournaments.set(game.tournament.plan.id,[]);
+ }
+ if(!series.size&&!tournaments.size)return;
+ for(const rows of [existing,additions])for(const game of rows){
+  if(game.series)series.get(game.series.id)?.push(game);
+  if(game.tournament)tournaments.get(game.tournament.plan.id)?.push(game);
+ }
+ for(const [id,games] of series){
+  const status=seriesStatus(games,id);
+  if(!status||status.invalid)throw Error('Match series conflict. Check for duplicate, incomplete or missing rounds. No records were changed.');
+ }
+ for(const games of tournaments.values()){
+  if(tournamentStatus(games[0].tournament!.plan,games).conflict)
+   throw Error('Tournament conflict. Check for duplicate pairings or changed rosters. No records were changed.');
+ }
+}
+
 /** Pure, read-only plan against a particular library snapshot.
  * Existing IDs always win, even if their contents differ. */
 export async function planBackupMerge(incoming:Backup,current:Backup,replaceBoard=false){
@@ -16,6 +43,7 @@ export async function planBackupMerge(incoming:Backup,current:Backup,replaceBoar
  encodeProfiles([...(current.players??[]),...players]);encodeCardCollection([...(current.cards??[]),...cards]);
  const learning=(incoming.learning??[]).filter(id=>!(current.learning??[]).includes(id));
  const games=missing(incoming.games,current.games);
+ validateCompetitions(games,current.games);
  const reports=await matchingReports(missing(incoming.reports,current.reports),[...current.games,...games]);
  const repertoire=missing(incoming.repertoire,current.repertoire);
  const progress=missing(incoming.progress,current.progress);
