@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {onMount,tick} from 'svelte';
+ import {decodeTrainCheckpoint,maxTrainCheckpointSize,trainCheckpointKey,type TrainCheckpoint} from '$lib/trainer/checkpoint';
  import DistanceControls from '$lib/board/DistanceControls.svelte';
  let distance=$state(false);
  import Explore from '$lib/board/Explore.svelte';
@@ -43,10 +45,13 @@
 
 	// Arriving from review with a "practice from here" request: start immediately.
 	const practiceRequest = getPractice();
+ const sharedEntry=browser&&location.hash.length>1;
+ let checkpointReady=$state(false),recoveryError=$state(''),restoredSession=$state(false);
+ let alive=true;
 	if (practiceRequest) {
 		trainer.practice = practiceRequest;
 		void trainer.start();
-	} else if (browser && location.hash.length > 1) {
+	} else if (sharedEntry) {
 		// Shared link: the whole practice state lives in the URL fragment.
 		void startShared(location.hash);
 	}
@@ -127,19 +132,86 @@
 
 	const SETTINGS_KEY = 'oct:train:settings';
 	const DEFAULT_OPENING = 'london';
-	let settingsLoaded = false;
+	let settingsLoaded = $state(false);
 
-	$effect(() => {
-		loadIndex().then(
-			(idx) => {
-				openings = idx.openings;
-				restoreSettings(idx.openings);
-			},
-			() => (indexError = true)
-		);
-	});
+ onMount(()=>{
+  function persist(){
+   if(!checkpointReady)return;
+   try{
+    if(trainer.phase==='idle'){
+     if(!recoveryError)sessionStorage.removeItem(trainCheckpointKey);
+     return;
+    }
+    const data:TrainCheckpoint={
+     version:1,opening:selectedOpening,variation:selectedVariation,
+     root:game.history[0]?.fenBefore??trainer.practice?.fen??game.fen,
+     moves:game.uciMoves,basePly:game.basePly,fen:game.fen,
+     mode:trainer.mode,manualSide:trainer.manualSide,userSide:trainer.userSide,
+     practiceLabel:trainer.practice?.label??null,elo:trainer.elo,variability:trainer.variability,
+     pin:trainer.pinnedLine,pinName:trainer.pinnedName,
+     feedback:trainer.feedback,hint:trainer.hint,takebacks:trainer.takebacks,reversed,viewPly
+    };
+    const serialized=JSON.stringify(data);
+    if(data.moves.length>512||serialized.length>maxTrainCheckpointSize)throw Error('Training checkpoint is too large.');
+    sessionStorage.setItem(trainCheckpointKey,serialized);
+   }catch{recoveryError='Could not save training recovery in this tab.';}
+  }
+  const stop=$effect.root(()=>{$effect(persist);});
+  window.addEventListener('pagehide',persist);
+  void initialize();
+  return ()=>{
+   persist();
+   alive=false;
+   trainer.invalidate();
+   stop();
+   window.removeEventListener('pagehide',persist);
+  };
+ });
 
-	function restoreSettings(available: OpeningIndexEntry[]) {
+ async function initialize(){
+  try{
+   const index=await loadIndex();
+   if(!alive)return;
+   openings=index.openings;
+   if(!practiceRequest&&!sharedEntry){
+    const raw=sessionStorage.getItem(trainCheckpointKey);
+    if(raw){
+     const {data,history}=decodeTrainCheckpoint(raw);
+     const opening=index.openings.find(entry=>entry.id===data.opening);
+     if(data.opening&&!opening)throw Error('The saved opening is unavailable.');
+     const expectedSide=data.practiceLabel!==null
+      ?((history[data.basePly]?.fenBefore??history[data.basePly-1]?.fenAfter??data.root).split(' ')[1]==='b'?'black':'white')
+      :opening?(data.mode==='play'?opening.side:opening.side==='white'?'black':'white'):data.manualSide;
+     if(expectedSide!==data.userSide)throw Error('The saved side does not match the opening.');
+     await pickOpening(data.opening);
+     if(!alive)return;
+     trainer.mode=data.mode;
+     trainer.manualSide=data.manualSide;
+     trainer.elo=Math.max(MIN_ELO,Math.min(MAX_ELO,data.elo));
+     trainer.variability=Math.max(0,Math.min(1,data.variability));
+     selectedVariation=data.variation;
+     trainer.restoreGame(data,history);
+     reversed=data.reversed;
+     await tick();
+     if(!alive)return;
+     if(data.viewPly!==null)navTo(data.viewPly);
+     restoredSession=true;
+     trainer.resumeRecoveredTurn();
+     settingsLoaded=true;
+     return;
+    }
+   }
+   await restoreSettings(index.openings);
+  }catch(e){
+   if(!alive)return;
+   recoveryError='Training recovery unavailable. '+(e instanceof Error?e.message:'');
+   indexError=!openings.length;
+  }finally{
+   if(alive)checkpointReady=true;
+  }
+ }
+
+	async function restoreSettings(available: OpeningIndexEntry[]) {
 		let stored: Record<string, unknown> = {};
 		try {
 			stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
@@ -163,9 +235,9 @@
 		const wantVariation = typeof stored.variation === 'string' ? stored.variation : '';
 		if (openingId) {
 			// Restore the pinned variation once the tree (with its variations) has loaded.
-			void pickOpening(openingId).then(() => {
-				if (wantVariation) pickVariation(wantVariation);
-			});
+   await pickOpening(openingId);
+   if(!alive)return;
+   if(wantVariation)pickVariation(wantVariation);
 		}
 		settingsLoaded = true;
 	}
@@ -181,7 +253,7 @@
 			showSuggestions: trainer.showSuggestions,
 			showEval
 		};
-		if (settingsLoaded) localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+		if(settingsLoaded){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));}catch{/* optional preferences */}}
 	});
 
 	const game = trainer.game;
@@ -588,6 +660,7 @@
 </script>
 
 <svelte:window onkeydown={onKeydown} />
+{#if recoveryError}<p role="status">{recoveryError}</p>{/if}
 
 <div class="train adaptive-board-workspace" class:with-rail={showEval} class:distance>
 	<div class="board-col adaptive-board-column">
@@ -767,7 +840,7 @@
 				</label>
 			{/if}
 
-			<button class="btn" onclick={() => trainer.start()}>
+			<button class="btn" disabled={!checkpointReady} onclick={() => trainer.start()}>
 				New Game
 			</button>
 		{:else}
@@ -782,6 +855,9 @@
 			</p>
 
    {#if trainer.hint}<p role="status">{trainer.hint.source==='book'?'Opening book hint':'Engine hint'}</p>{/if}
+   {#if restoredSession}<p role="status">Training session resumed.</p>{/if}
+   {#if trainer.takebacks}<p>Takebacks: {trainer.takebacks}</p>{/if}
+   {#if trainer.computerError}<p role="alert">{trainer.computerError}</p><button onclick={()=>trainer.retryComputer()}>Retry computer turn</button>{/if}
 			<div class="actions" role="group" aria-label="Move actions">
 				{#if !postGame}
 					<button

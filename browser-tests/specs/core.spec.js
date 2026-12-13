@@ -1647,3 +1647,73 @@ test('statistics account changes keep matchups excluded and export only the sele
   expect(csv).not.toContain(excluded);
  }
 });
+
+for(const [opening,name,side,from,to,plies] of [
+ ['london','London System','white','d2','d4',2],
+ ['caro-kann','Caro-Kann Defence','black','c7','c6',3]
+]){
+ test('live Train restores '+side+' opening progress through browser history and reload',async({page})=>{
+  await go(page);
+  await page.evaluate(opening=>{
+   localStorage.setItem('oct:train:settings',JSON.stringify({opening,mode:'play',variability:0}));
+  },opening);
+  const key='oct:train:checkpoint:v1';
+  const checkpoint=()=>page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)),key);
+  await page.getByRole('link',{name:'Practice openings',exact:true}).click();
+  await expect(page.getByText('You play the '+name+' as '+side+'.')).toBeVisible();
+  await page.getByRole('button',{name:'New Game',exact:true}).click();
+  await expect(page.getByText('Your move',{exact:true})).toBeVisible();
+  await move(page,from,to);
+  await expect.poll(async()=> (await checkpoint())?.moves.length).toBe(plies);
+  await page.getByRole('button',{name:/^(Take back|Undo & retry)$/}).click();
+  await expect(page.getByText('Takebacks: 1',{exact:true})).toBeVisible();
+  await move(page,from,to);
+  await expect.poll(async()=> (await checkpoint())?.moves.length).toBe(plies);
+  await page.getByRole('button',{name:'Hint',exact:true}).click();
+  await expect(page.getByText(/^(Opening book|Engine) hint$/)).toBeVisible();
+  await page.getByRole('button',{name:'Flip board',exact:true}).click();
+  await page.getByTitle('Previous move (←)',{exact:true}).click();
+  await expect.poll(async()=> (await checkpoint())?.viewPly).toBe(plies-1);
+  const saved=await checkpoint();
+  expect(saved.feedback).toHaveLength(1);
+  expect(saved.hint.uci).toBeTruthy();
+  await page.reload();
+  await expect(page.getByText('Training session resumed.',{exact:true})).toBeVisible();
+  await expect.poll(checkpoint).toMatchObject(saved);
+  await page.getByRole('link',{name:'OpenChessTrainer home'}).click();
+  await expect(page).toHaveURL(/\/chess-opening-trainer\/$/);
+  await page.goBack();
+  await expect(page.getByText('Training session resumed.',{exact:true})).toBeVisible();
+  await expect(page.locator('.cg-wrap')).toHaveClass(new RegExp('orientation-'+(side==='white'?'black':'white')));
+  await expect.poll(checkpoint).toMatchObject(saved);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/chess-opening-trainer\/$/);
+  await page.goBack();
+  await expect(page.getByText('Training session resumed.',{exact:true})).toBeVisible();
+  await expect.poll(checkpoint).toMatchObject(saved);
+ });
+}
+
+test('Train resumes a saved interrupted computer turn with exactly one reply',async({page})=>{
+ const key='oct:train:checkpoint:v1';
+ await go(page);
+ await page.evaluate(key=>{
+  sessionStorage.setItem(key,JSON.stringify({
+   version:1,root:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+   fen:'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1',
+   moves:['d2d4'],basePly:0,opening:'london',variation:'',mode:'play',manualSide:'white',userSide:'white',
+   practiceLabel:null,elo:1200,variability:0,pin:null,pinName:null,
+   feedback:[{ply:0,label:'1.',san:'d4',badge:'book'}],
+   hint:null,takebacks:0,reversed:false,viewPly:null
+  }));
+ },key);
+ await go(page,'train');
+ const checkpoint=()=>page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)),key);
+ await expect(page.getByText('Training session resumed.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Your move',{exact:true})).toBeVisible();
+ await expect.poll(async()=> (await checkpoint()).moves.length).toBe(2);
+ const saved=await checkpoint();
+ await page.reload();
+ await expect(page.getByText('Your move',{exact:true})).toBeVisible();
+ await expect.poll(checkpoint).toMatchObject(saved);
+});
