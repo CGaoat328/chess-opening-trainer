@@ -60,7 +60,7 @@
    <label>Side to move <select value={position.turn} onchange={e=>commit({...position,turn:e.currentTarget.value==='b'?'b':'w',ep:'-'})}><option value="w">White</option><option value="b">Black</option></select></label>
    <details><summary>Special rights and move counters</summary>
     <p class="muted">Only enable castling if the king and rook have never moved. Editing pieces clears en passant and removes incompatible castling rights.</p>
-    {#each ['K','Q','k','q'] as r}<label class="check"><input type="checkbox" checked={position.rights.includes(r)} disabled={!possibleRight(position,r)} onchange={e=>right(r,e.currentTarget.checked)}/>{r===r.toUpperCase()?'White':'Black'} {r.toLowerCase()==='k'?'kingside':'queenside'}</label>{/each}
+    {#each ['K','Q','k','q'] as r}<label class="check"><input type="checkbox" checked={position.rights.includes(r)} disabled={!position.rights.includes(r)&&!possibleRight(position,r)} onchange={e=>right(r,e.currentTarget.checked)}/>{r===r.toUpperCase()?'White':'Black'} {r.toLowerCase()==='k'?'kingside':'queenside'}</label>{/each}
     <label>En passant target <select value={position.ep} onchange={e=>commit({...position,ep:e.currentTarget.value})}><option value="-">None</option>{#each 'abcdefgh'.split('') as f}<option value={f+(position.turn==='w'?'6':'3')}>{f+(position.turn==='w'?'6':'3')}</option>{/each}</select></label>
     <label>Halfmove clock <input type="number" min="0" max="999999" value={position.halfmove} onchange={e=>{const v=e.currentTarget.valueAsNumber;if(Number.isSafeInteger(v)&&v>=0&&v<=999999)commit({...position,halfmove:v});}}/></label>
     <label>Move number <input type="number" min="1" max="999999" value={position.fullmove} onchange={e=>{const v=e.currentTarget.valueAsNumber;if(Number.isSafeInteger(v)&&v>=1&&v<=999999)commit({...position,fullmove:v});}}/></label>
@@ -85,7 +85,7 @@
  .square-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));z-index:5}
  .outside .square-grid{inset:clamp(16px,3.3vw,24px)}
  .square-grid button{padding:0;border:0;border-radius:0;background:transparent;min-width:0;min-height:0;cursor:pointer}
- .square-grid button.chosen,.square-grid button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+ .square-grid button[aria-pressed=true]{background:transparent}.square-grid button.chosen,.square-grid button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
  .palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:8px 0}
  button,select,input,textarea{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;min-width:0;max-width:100%}
  .palette button{font-size:26px;line-height:1;padding:6px 0;min-height:38px}
