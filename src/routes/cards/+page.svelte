@@ -3,29 +3,45 @@
  import {base} from '$lib/base';
  import Board from '$lib/board/Board.svelte';
  import PositionCard from '$lib/board/PositionCard.svelte';
- import {listCards,removeCard,mergeCards} from '$lib/board/card-storage';
- import {decodeCardCollection,encodeCardCollection,resolveCardAnswer,type SavedCard} from '$lib/board/card-collection';
+ import {listCards,removeCard,mergeCards,reviewCard} from '$lib/board/card-storage';
+ import {decodeCardCollection,encodeCardCollection,resolveCardAnswer,resolveCardLine,answerMoves,cardAt,type SavedCard} from '$lib/board/card-collection';
+ import type {Grade} from '$lib/personal-puzzles/schedule';
  import {cardPosition} from '$lib/board/position-card';
  import {legalDestinations} from '$lib/board/interaction';
  import type {Key} from 'chessground/types';
  import '$lib/board/workspace-fit.css';
  let cards=$state.raw<SavedCard[]>([]),selectedId=$state(''),search=$state(''),collection=$state(''),busy=$state(false),message=$state(''),editing=$state.raw<SavedCard|null>(null);
  let incoming=$state.raw<SavedCard[]|null>(null),revealed=$state(false),feedback=$state(''),revision=$state(0),promotion=$state<{from:Key;to:Key}|null>(null);
+ let step=$state(0),wrong=$state(0),hints=$state(0),solved=$state(false),graded=$state(false),dueOnly=$state(false),now=$state(Date.now());
  let selected=$derived(cards.find(c=>c.id===selectedId));
  let collections=$derived([...new Set(cards.map(c=>c.collection))].sort());
- let filtered=$derived(cards.filter(c=>(!collection||c.collection===collection)&&(!search.trim()||(c.title+' '+c.options.question+' '+c.collection).toLowerCase().includes(search.trim().toLowerCase()))));
- let info=$derived(selected?cardPosition(selected.source):null);
- let answer=$derived(selected&&revealed&&selected.answer?resolveCardAnswer(selected.source,selected.answer.uci):null);
- let fen=$derived(answer?.fen??selected?.source.fen??'');
- function reset(){revealed=false;feedback='';promotion=null;revision++;}
- function choose(id:string){selectedId=id;reset();}
- async function refresh(){busy=true;try{cards=await listCards();if(!cards.some(c=>c.id===selectedId))choose(cards[0]?.id??'');}catch(e){message=String(e);}finally{busy=false;}}
- onMount(()=>{void refresh();});
- function submit(uci:string){if(!selected?.answer||revealed)return;promotion=null;revision++;
-  try{const m=resolveCardAnswer(selected.source,uci);if(m.uci===selected.answer.uci){revealed=true;feedback='Correct — matches your saved answer.';}else feedback='Legal move, but different from the saved answer. Try again or reveal.';}
-  catch{feedback='That move is not legal. Try again.';}
+ let dueCount=$derived(cards.filter(c=>c.answer&&(c.progress?.due??0)<=now).length);
+ let filtered=$derived(cards.filter(c=>(!dueOnly||!!c.answer&&(c.progress?.due??0)<=now)&&(!collection||c.collection===collection)&&(!search.trim()||(c.title+' '+c.options.question+' '+c.collection).toLowerCase().includes(search.trim().toLowerCase()))));
+ let line=$derived(selected?.answer?resolveCardLine(selected.source,answerMoves(selected)).steps:[]);
+ let currentSource=$derived(selected?cardAt(selected,revealed?line.length:step):null);
+ let info=$derived(currentSource?cardPosition(currentSource):null);
+ let fen=$derived(currentSource?.fen??'');
+ let answer=$derived(revealed&&line.length?line.map(m=>m.san).join(' '):'');
+ function reset(clear=false){revealed=false;step=0;feedback='';promotion=null;solved=false;revision++;if(clear){wrong=0;hints=0;graded=false;}}
+ function choose(id:string){selectedId=id;reset(true);}
+ function nextCard(){const i=filtered.findIndex(c=>c.id===selectedId);const next=filtered[i+1]??(i<0?filtered[0]:undefined);if(next)choose(next.id);}
+ async function refresh(){busy=true;try{cards=await listCards();now=Date.now();if(!cards.some(c=>c.id===selectedId))choose(cards[0]?.id??'');}catch(e){message=String(e);}finally{busy=false;}}
+ onMount(()=>{void refresh();const timer=setInterval(()=>now=Date.now(),30000);return()=>clearInterval(timer);});
+ function submit(uci:string){
+  if(!selected?.answer||!currentSource||revealed||graded||busy||step>=line.length)return;promotion=null;revision++;
+  try{const m=resolveCardAnswer(currentSource,uci);if(m.uci!==line[step].uci){wrong++;feedback='Legal move, but different from the saved answer. Try again or reveal.';return;}
+   step=Math.min(step+2,line.length);
+   if(step===line.length){revealed=true;solved=true;feedback='Correct — matches your saved answer.';}
+   else feedback='Correct. Opponent reply played; find your next move.';
+  }catch{wrong++;feedback='That move is not legal. Try again.';}
  }
- function move(from:Key,to:Key){if(!info||!selected?.answer||revealed)return;if(info.replay.moves({verbose:true}).some(m=>m.from===from&&m.to===to&&m.promotion)){promotion={from,to};revision++;return;}submit(from+to);}
+ function move(from:Key,to:Key){if(!info||!selected?.answer||revealed||graded||busy)return;if(info.replay.moves({verbose:true}).some(m=>m.from===from&&m.to===to&&m.promotion)){promotion={from,to};revision++;return;}submit(from+to);}
+ function reveal(){if(!revealed){hints++;revealed=true;solved=false;feedback='Answer revealed. Review it, then record Again.';}else reset();promotion=null;revision++;}
+ function hint(){if(revealed||graded||!line[step])return;hints++;feedback='Hint: move the piece on '+line[step].uci.slice(0,2)+'.';}
+ async function grade(value:Grade){
+  if(!selected?.answer||!revealed||graded||busy)return;
+  const card=selected;busy=true;try{const updated=await reviewCard(card.id,card.updatedAt,value,{solved,wrong,hints});cards=cards.map(c=>c.id===updated.id?updated:c);graded=true;now=Date.now();message='Review saved. Next due: '+new Date(updated.progress!.due).toLocaleString();}catch(e){message=String(e);}finally{busy=false;}
+ }
  async function erase(){if(!selected||busy||!confirm('Delete this card from this device?'))return;busy=true;try{await removeCard(selected.id,selected.updatedAt);message='Card deleted.';await refresh();}catch(e){message=String(e);}finally{busy=false;}}
  async function download(){try{const raw=encodeCardCollection(await listCards());const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='chess-cards-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message='Card collection exported. Keep it private; it contains answers.';}catch(e){message=String(e);}}
  async function inspect(e:Event){const input=e.currentTarget as HTMLInputElement,file=input.files?.[0];incoming=null;if(!file)return;try{if(file.size>8*1024*1024)throw Error('Card file exceeds 8 MiB.');incoming=decodeCardCollection(await file.text());message='Validated '+incoming.length+' cards. Nothing written yet.';}catch(err){message=String(err);}finally{input.value='';}}
@@ -40,26 +56,26 @@
    {#if selected&&info}
     <div class="adaptive-board-group">
      <h2>{selected.title}</h2><p class="question">{selected.options.question||(selected.options.mode==='challenge'?'What would you play?':'Position diagram')}</p>
-     {#if answer}<p class="answer">Answer: {answer.san}</p>{:else}<p class="muted">{info.status} · Move {info.parsed.fullmove}</p>{/if}
-     {#key selected.id+':'+revision}<Board {fen} orientation={selected.options.orientation} turnColor={info.parsed.turn==='w'?'white':'black'} dests={legalDestinations(info.replay)} movableColor={!revealed&&!promotion&&selected.answer?(info.parsed.turn==='w'?'white':'black'):undefined} onUserMove={move}/>{/key}
+     {#if answer}<p class="answer">Answer: {answer}</p>{:else}<p class="muted">{info.status} · Move {info.parsed.fullmove}</p>{/if}
+     {#key selected.id+':'+revision}<Board {fen} orientation={selected.options.orientation} turnColor={info.parsed.turn==='w'?'white':'black'} dests={legalDestinations(info.replay)} movableColor={!revealed&&!promotion&&!graded&&!busy&&selected.answer?(info.parsed.turn==='w'?'white':'black'):undefined} onUserMove={move}/>{/key}
      {#if promotion}<div class="actions">Promote to {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}
-     {#if selected.answer}<div class="actions"><button onclick={()=>{revealed=!revealed;promotion=null;feedback='';revision++;}}>{revealed?'Hide answer':'Reveal answer'}</button><button onclick={reset}>Try again</button></div><p aria-live="polite">{feedback}</p>{#if revealed}<p class="answer">{selected.answer.explanation}</p>{/if}{:else}<p class="muted">No answer saved. Edit this card to add one.</p>{/if}
-     <div class="actions"><button onclick={()=>{const i=filtered.findIndex(c=>c.id===selectedId);if(i>=0&&i<filtered.length-1)choose(filtered[i+1].id);}} disabled={filtered.findIndex(c=>c.id===selectedId)<0||filtered.at(-1)?.id===selectedId}>Next card</button><button onclick={()=>editing=selected??null}>Edit / export card</button><button disabled={busy} onclick={erase}>Delete card</button></div>
+     {#if selected.answer}<p class="muted">{line.length} half-move{line.length===1?'':'s'} · {selected.progress?'Reviewed '+selected.progress.reviews+' times · Due '+new Date(selected.progress.due).toLocaleString():'New card'}</p><div class="actions"><button onclick={hint} disabled={revealed||graded||busy}>Hint</button><button onclick={reveal} disabled={graded||busy}>{revealed?'Hide answer':'Reveal answer'}</button><button onclick={()=>reset()} disabled={graded||busy}>Try again</button></div><p aria-live="polite">{feedback}</p>{#if revealed}<p class="answer">{selected.answer.explanation}</p>{#if !graded}<p>Record this review</p><div class="actions"><button onclick={()=>grade('again')} disabled={busy}>Again</button>{#if solved}<button onclick={()=>grade('hard')} disabled={busy}>Hard</button><button onclick={()=>grade('good')} disabled={busy||wrong>0||hints>0}>Good</button><button onclick={()=>grade('easy')} disabled={busy||wrong>0||hints>0}>Easy</button>{/if}</div>{:else}<p>Review recorded. Select another card to continue.</p>{/if}{/if}{:else}<p class="muted">No answer saved. Edit this card to add one.</p>{/if}
+     <div class="actions"><button onclick={nextCard} disabled={busy||!filtered.length||filtered.at(-1)?.id===selectedId}>Next card</button><button onclick={()=>editing=selected??null}>Edit / export card</button><button disabled={busy} onclick={erase}>Delete card</button></div>
     </div>
    {:else}<p>{busy?'Loading cards…':'No saved cards yet. Create one from Analysis, My Games, Review, Personal Puzzles or Board Editor.'}</p>{/if}
   </section>
   <aside class="adaptive-context panel">
-   <h2>Collection · {cards.length} cards</h2>
+   <h2>Collection · {cards.length} cards</h2><p>{dueCount} due for review</p><label><span><input type="checkbox" bind:checked={dueOnly} onchange={()=>{if(dueOnly){const first=filtered[0];if(first)choose(first.id);}}}/> Due cards only</span></label><button onclick={()=>{dueOnly=true;const first=filtered[0];if(first)choose(first.id);}} disabled={!dueCount||busy}>Start due reviews</button>
    <label>Find a card <input bind:value={search} placeholder="Title, question or collection"/></label>
    <label>Collection <select bind:value={collection}><option value="">All collections</option>{#each collections as name}<option value={name}>{name}</option>{/each}</select></label>
-   <div class="card-list">{#each filtered as card (card.id)}<button aria-pressed={selectedId===card.id} onclick={()=>choose(card.id)}><strong>{card.title}</strong><span>{card.collection} · {card.answer?'Question and answer':'Position'}</span></button>{:else}<p>No matching cards.</p>{/each}</div>
+   <div class="card-list">{#each filtered as card (card.id)}<button aria-pressed={selectedId===card.id} disabled={busy} onclick={()=>choose(card.id)}><strong>{card.title}</strong><span>{card.collection} · {card.answer?(card.progress&&(card.progress.due>now)?'Scheduled':'Due'):'Position'}</span></button>{:else}<p>No matching cards.</p>{/each}</div>
    <button disabled={busy} onclick={refresh}>Refresh collection</button>
-   <details><summary>Card collection backup</summary><p>Cards are stored on this device and are not yet included in the main game backup. Export them separately. The JSON includes answers; share PNG fronts instead of this file.</p><button onclick={download} disabled={busy}>Export all cards JSON</button><label>Import cards JSON<input type="file" accept=".json,application/json" onchange={inspect} disabled={busy}/></label>{#if incoming}<p>{incoming.length} validated cards. Matching IDs stay local.</p><div class="actions"><button onclick={merge} disabled={busy}>Merge cards</button><button onclick={()=>incoming=null}>Cancel</button></div>{/if}</details>
+   <details><summary>Card collection backup</summary><p>Cards are stored on this device and are not yet included in the main game backup. Export them separately. The JSON includes answers and review progress; share PNG fronts instead of this file.</p><button onclick={download} disabled={busy}>Export all cards JSON</button><label>Import cards JSON<input type="file" accept=".json,application/json" onchange={inspect} disabled={busy}/></label>{#if incoming}<p>{incoming.length} validated cards. Matching IDs stay local.</p><div class="actions"><button onclick={merge} disabled={busy}>Merge cards</button><button onclick={()=>incoming=null}>Cancel</button></div>{/if}</details>
    <p role="status">{message}</p>
   </aside>
  </div>
 </section>
-{#if editing}<PositionCard source={editing.source} saved={editing} onsaved={()=>{void refresh();reset();}} onclose={()=>{editing=null;}}/>{/if}
+{#if editing}<PositionCard source={editing.source} saved={editing} onsaved={()=>{void refresh();reset(true);}} onclose={()=>{editing=null;}}/>{/if}
 <style>
  .wrap{--workspace-reserve:280px;max-width:none}.wrap .adaptive-columns{grid-template-columns:minmax(0,1fr) minmax(230px,min(var(--workspace-panel),35%))}
  header,.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}header{justify-content:space-between}h1,h2{font-size:20px;margin:6px 0}p{line-height:1.4;margin:8px 0}.muted{font-size:13px;color:var(--text-dim)}.question,.answer{font-weight:600;overflow-wrap:anywhere}
