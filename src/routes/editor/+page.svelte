@@ -3,6 +3,9 @@
  import type {Square} from 'chess.js';
  import {base} from '$lib/base';
  import Board from '$lib/board/Board.svelte';
+ import PositionCard from '$lib/board/PositionCard.svelte';
+ import type {CardSource} from '$lib/board/position-card';
+ let cardSource=$state<CardSource|null>(null);
  import {preferences} from '$lib/board/preferences';
  import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
  import '$lib/board/workspace-fit.css';
@@ -66,7 +69,7 @@
     <label>Move number <input type="number" min="1" max="999999" value={position.fullmove} onchange={e=>{const v=e.currentTarget.valueAsNumber;if(Number.isSafeInteger(v)&&v>=1&&v<=999999)commit({...position,fullmove:v});}}/></label>
    </details>
    <p class="validation" class:valid={validation.valid} role="status">{validation.message}</p>
-   {#if validation.valid}<a class="primary" href={analysisUrl} target="_blank" rel="noopener">Analyze position ↗</a>{:else}<button class="primary" disabled>Analyze position</button>{/if}
+   {#if validation.valid}<a class="primary" href={analysisUrl} target="_blank" rel="noopener">Analyze position ↗</a><button onclick={()=>cardSource={fen,orientation}}>Create position card</button>{:else}<button class="primary" disabled>Analyze position</button>{/if}
    <details><summary>FEN import / export</summary>
     <label>Current FEN <textarea readonly value={fen} rows="3"></textarea></label><button onclick={copy} disabled={!validation.valid}>Copy FEN</button>
     <label>Paste FEN <textarea bind:value={input} rows="3"></textarea></label><button onclick={load}>Load FEN</button>
@@ -76,6 +79,7 @@
   </section>
  </div>
 </section>
+{#if cardSource}<PositionCard source={cardSource} onclose={()=>cardSource=null}/>{/if}
 <style>
  .wrap{--workspace-reserve:260px;max-width:none}
  .wrap .adaptive-columns{grid-template-columns:minmax(0,1fr) minmax(230px,min(var(--workspace-panel),35%))}
