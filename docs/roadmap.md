@@ -7,6 +7,8 @@ See [contributor guidance](../AGENTS.md) and [architecture decisions](architectu
 
 ## Assignment 02 continuation
 
+Start at the [persistent development status](development-status.md). S5/S7 now validate newly merged match and tournament records before writes. Next exercise complete tournament transfer between profiles and review conflicting game IDs.
+
 - S1/S4 · Quick starts precede the activity cards. Home shows the analysis draft count and links to the existing recovery chooser, paused drill and puzzle. Starting a fresh attempt asks before replacing a tab checkpoint. No new attempt or draft format. After 09eb503, Pages build and ten focused checks across Chromium and WebKit passed, including two retained analysis drafts and cancelled replacements. Physical novice and screen-reader review remain pending.
 - S2/S3 · The Stockfish journey now checks actual review and independent rematch IDs. Library return restores filters, grouping and page. Statistics retains session scope, includes explicit local modes in CSV and treats missing modes as unknown. See [development status](development-status.md) before choosing the next task.
 
