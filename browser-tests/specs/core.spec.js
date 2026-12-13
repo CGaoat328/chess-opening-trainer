@@ -850,6 +850,10 @@ test('statistics uses identified completed games and keeps unknown outcomes sepa
  await expect(page.getByRole('link',{name:'Analyze',exact:true})).toHaveCount(2);
  await page.getByLabel('Year',{exact:true}).selectOption('2025');
  await expect(page.getByText(/0 unknown or incomplete results/)).toBeVisible();
+ await page.getByRole('button',{name:'Load saved analysis',exact:true}).click();
+ await expect(page.getByText('Saved analysis verified against original game records.',{exact:true})).toBeVisible();
+ await expect(page.getByText('No graded own moves at this search budget. Select another budget or run bulk analysis.',{exact:true})).toBeVisible();
+
 });
 
 
