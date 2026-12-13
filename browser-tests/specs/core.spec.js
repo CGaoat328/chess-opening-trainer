@@ -1233,6 +1233,9 @@ test('round-robin tournament saves a pairing and derives standings from the reco
  const pending=page.waitForEvent('download');
  await page.getByRole('button',{name:'Download JSON backup'}).click();
  const path=await (await pending).path();
+ const exported=JSON.parse(await readFile(path,'utf8'));
+ expect(exported.games).toHaveLength(1);
+ expect(exported.games[0].tournament.fixture).toBe(0);
  const other=await browser.newContext({baseURL});
  try{
   const restored=await other.newPage();

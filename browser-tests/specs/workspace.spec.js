@@ -94,6 +94,8 @@ test('offline library distinguishes public updates from local file imports',asyn
 });
 
 test('stale series and ply links never substitute an unrelated local game or position',async({page})=>{
+ await page.goto('./play?pairing=bad');
+ await expect(page.getByRole('alert')).toContainText('No other game was loaded');
  await page.goto('./play?series=missing');
  await expect(page.getByRole('alert')).toContainText('No other game was loaded');
  await expect(page.locator('cg-board')).toHaveCount(0);

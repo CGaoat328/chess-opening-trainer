@@ -70,7 +70,7 @@
  import {parsePairing,fixtures,tournamentStatus,type TournamentGame} from '$lib/players/tournament';
  let tournament=$state<TournamentGame|undefined>(undefined),pendingPairing=$state<TournamentGame|undefined>(undefined);
  let series=$state<SeriesRound|undefined>(undefined),seriesLimit=$state(0),seriesFormat=$state<SeriesRound['format']>('fixed');
- let missingResume=$state(false),missingSeries=$state(false);
+ let missingResume=$state(false),missingSeries=$state(false),invalidPairing=$state(false);
  let requestedKind=$state<'chess'|'checkers'|null>(null);
  let profiles=$state.raw<PlayerProfile[]>([]),setupWhite=$state(''),setupBlack=$state(''),whitePlayerId=$state<string|undefined>(undefined),blackPlayerId=$state<string|undefined>(undefined),profileError=$state('');
  const availableProfiles=$derived(profiles.filter(p=>!p.archived));
@@ -160,6 +160,29 @@
     missingSeries=true;
     return;
    }
+   // A setup handoff is not a game. Resolve it before ordinary auto-resume
+   // so opening a pairing never saves a placeholder or loads another player.
+   if(request.has('pairing')){
+    try{
+     const pairing=parsePairing(requestedPairing??'');
+     const info=tournamentStatus(pairing.plan,g),fixture=info.rows[pairing.fixture];
+     if(info.conflict)throw Error('Tournament records conflict.');
+     if(fixture.game){
+      if(fixture.game.result!=='*')throw Error('This pairing is already complete.');
+      resume(fixture.game,false);
+      if(id!==fixture.game.id)throw Error('Could not open the saved pairing.');
+     }else{
+      pendingPairing=pairing;
+      setupMode='local';
+      setupWhite=fixture.white;
+      setupBlack=fixture.black;
+      requestedKind=pairing.plan.kind;
+      setupOpen=true;
+     }
+     ready=true;
+    }catch(e){message=String(e);invalidPairing=true;}
+    return;
+   }
    if(direct&&fragment.has('resume')){
     const saved=resumableGames(g).find(game=>game.id===fragment.get('resume'));
     if(!saved){missingResume=true;return;}
@@ -169,17 +192,19 @@
    }else if(start==='chess'||start==='checkers'){
     newGame(start);
     consumeHandoff();
+   }else if(!requested&&(requestedFen||requestedCheckers||requestedWhite||requestedBlack)){
+    setupOpen=true;
    }else{
     const latest=requested&&!requested.invalid?requested.latest:resumableGames(g)[0];
     if(latest)resume(latest,direct||!!requestedSeries);else newGame('chess');
    }
    ready=true;
-   if(requestedPairing){try{const m=parsePairing(requestedPairing),info=tournamentStatus(m.plan,g),fixture=info.rows[m.fixture];if(info.conflict)throw Error('Tournament records conflict.');if(fixture.game){if(fixture.game.result==='*')resume(fixture.game,false);else message='This pairing is already complete. Return to the tournament.';}else{pendingPairing=m;setupMode='local';setupWhite=fixture.white;setupBlack=fixture.black;setupFen='';setupCheckersFen='';seriesLimit=0;requestedKind=m.plan.kind;setupOpen=true;}}catch(e){message=String(e);}}
-
-   if(requestedCheckers&&!requestedPairing){try{setupCheckersFen=playableCheckersStart(requestedCheckers);setupMode='local';setupOrientation=fragment.get('side')==='black'?'black':'white';requestedKind='checkers';setupOpen=true;}catch(e){startError=String(e);setupOpen=true;}}
+   if(requestedCheckers){try{setupCheckersFen=playableCheckersStart(requestedCheckers);setupMode='local';setupOrientation=fragment.get('side')==='black'?'black':'white';requestedKind='checkers';setupOpen=true;}catch(e){startError=String(e);setupOpen=true;}}
    if(requestedFen){try{playableStart(requestedFen);setupFen=requestedFen;setupOrientation=fragment.get('side')==='black'?'black':'white';setupMode='local';setupOpen=true;}catch(e){startError=String(e);setupOpen=true;}}
    if(requestedWhite&&requestedBlack&&requestedWhite!==requestedBlack&&availableProfiles.some(p=>p.id===requestedWhite)&&availableProfiles.some(p=>p.id===requestedBlack)){
     setupMode='local';setupWhite=requestedWhite;setupBlack=requestedBlack;setupOpen=true;requestedKind=request.get('kind')==='checkers'?'checkers':'chess';
+   }else if(requestedWhite||requestedBlack){
+    startError='Requested players are unavailable. Choose players before starting a game.';
    }
   }).catch(e=>message=String(e));
   return()=>{window.removeEventListener('focus',refreshProfiles);document.removeEventListener('visibilitychange',visibility);if(clockInterval)clearInterval(clockInterval);};
@@ -191,14 +216,19 @@
 {#if !fit}<div class="controls play-heading"><h1>Local play &amp; recording</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance play mode'}</button></div>{/if}<p class="play-intro">Play a computer opponent, share a device, or record a physical-board game. Every completed turn is saved locally.</p>
 {#snippet quickActions()}<div class="controls quick-actions"><button class:primary-action={fit} aria-expanded={setupOpen} onclick={()=>{setupOpen=!setupOpen;if(setupOpen)void refreshProfiles();}}>{fit?'New game':'Game setup'}</button><button aria-expanded={playersOpen} onclick={()=>playersOpen=!playersOpen}>Player names</button><button aria-expanded={libraryOpen} onclick={()=>libraryOpen=!libraryOpen}>Saved games</button></div>{/snippet}
 {#if prototype&&!fit}{@render quickActions()}{/if}
-{#snippet setupControls()}<div class="setup" hidden={prototype&&!setupOpen}>{#if pendingPairing}<p><strong>Tournament: {pendingPairing.plan.title}</strong> · Round {fixtures(pendingPairing.plan)[pendingPairing.fixture].round}</p><p>Players, colours and game type are fixed by the pairing. Standard start required.</p><button onclick={()=>{pendingPairing=undefined;requestedKind=null;consumeHandoff();}}>Cancel tournament setup</button>{/if}<div class="controls"><label>Mode <select aria-label="Mode" bind:value={setupMode} disabled={!!pendingPairing}><option value="local">Two players</option><option value="computer">Computer opponent</option><option value="record">Physical game recording</option></select></label>{#if setupMode==='computer'}<label>Your side <select bind:value={setupColor}><option value="white">White</option><option value="black">Black</option></select></label><label>Difficulty <select bind:value={setupDifficulty}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>{/if}</div>
+{#snippet setupControls()}<div class="setup" hidden={prototype&&!setupOpen&&!!id}>{#if pendingPairing}<p><strong>Tournament: {pendingPairing.plan.title}</strong> · Round {fixtures(pendingPairing.plan)[pendingPairing.fixture].round}</p><p>Players, colours and game type are fixed by the pairing. Standard start required.</p><button onclick={()=>{pendingPairing=undefined;requestedKind=null;consumeHandoff();}}>Cancel tournament setup</button>{/if}<div class="controls"><label>Mode <select aria-label="Mode" bind:value={setupMode} disabled={!!pendingPairing}><option value="local">Two players</option><option value="computer">Computer opponent</option><option value="record">Physical game recording</option></select></label>{#if setupMode==='computer'}<label>Your side <select bind:value={setupColor}><option value="white">White</option><option value="black">Black</option></select></label><label>Difficulty <select bind:value={setupDifficulty}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>{/if}</div>
 {#if setupMode!=='computer'}<details open={!!requestedKind}><summary>Choose saved players</summary><div class="controls"><label>White player <select aria-label="White player" bind:value={setupWhite} disabled={!!pendingPairing}><option value="">Guest / unnamed</option>{#each availableProfiles as p}<option value={p.id}>{p.name} · {p.id.slice(0,4)}</option>{/each}</select></label><label>Black player <select aria-label="Black player" bind:value={setupBlack} disabled={!!pendingPairing}><option value="">Guest / unnamed</option>{#each availableProfiles as p}<option value={p.id}>{p.name} · {p.id.slice(0,4)}</option>{/each}</select></label><a href={base+'/players'} target="_blank" rel="noopener">Manage players ↗</a></div>{#if samePlayer}<p role="alert">Choose two different player profiles.</p>{/if}<label>Match length <select aria-label="Match length" bind:value={seriesLimit} disabled={!!pendingPairing}><option value={0}>Single game</option>{#each [3,5,7,9,11] as n}<option value={n}>{n} games</option>{/each}</select></label>{#if seriesLimit}<label>Series format <select aria-label="Series format" bind:value={seriesFormat}><option value="fixed">Play every game</option><option value="best-of">Best of — stop when lead cannot be caught</option></select></label><p>Colours alternate each round. Draws count half a point. Two saved players and standard starting position required.</p>{#if seriesSetupInvalid}<p role="alert">Choose two distinct saved players and clear any custom starting positions to start a series.</p>{/if}{/if}{#if profileError}<p role="alert">{profileError}</p>{/if}</details>{/if}
 <details open={!!setupFen||!!startError}><summary>Custom chess starting position</summary><label>Starting FEN <textarea rows="3" bind:value={setupFen} disabled={!!pendingPairing} placeholder={DEFAULT_POSITION}></textarea></label><p>Leave blank for a normal new game. Custom positions start a new record; previous move history and repetition counts are not carried over.</p><div class="controls"><button onclick={()=>{setupFen='';startError='';}}>Use standard start</button><a href={base+'/editor'} target="_blank" rel="noopener">Open Board Editor ↗</a></div></details><details open={!!setupCheckersFen}><summary>Custom checkers starting position</summary><label>Checkers starting FEN <textarea rows="3" bind:value={setupCheckersFen} disabled={!!pendingPairing} placeholder="W:BK1:WK32"></textarea></label><p>Leave blank for standard checkers. A new custom root has no prior repetition or no-progress history.</p><div class="controls"><button onclick={()=>{setupCheckersFen='';startError='';}}>Use standard checkers start</button><a href={base+'/checkers-editor'} target="_blank" rel="noopener">Open checkers editor ↗</a></div></details>{#if startError}<p role="alert">{startError}</p>{/if}{#if setupMode!=='computer'}<details open={setupSeconds>0}><summary>Chess clock (optional)</summary><label>Time control <select aria-label="Time control" bind:value={setupSeconds}><option value={0}>Untimed</option>{#each [60,180,300,600,900,1800,3600] as sec}<option value={sec}>{sec/60} minutes per player</option>{/each}</select></label>{#if setupSeconds}<label>Increment <select aria-label="Increment" bind:value={setupIncrement}>{#each [0,1,2,3,5,10,30] as sec}<option value={sec}>{sec} seconds per move</option>{/each}</select></label><p>Casual chess only. Clock starts when you press Start, pauses on tab hide, and resumes paused from the last saved checkpoint after reload. Checkers and computer games are untimed.</p>{/if}</details>{/if}{#if requestedKind}<p>Match setup: {requestedKind==='chess'?'chess':'English checkers'}. Choose the corresponding New game button to start.</p>{/if}<div class="controls"><button disabled={!ready||busy||saveFailed||samePlayer||seriesSetupInvalid||(!!pendingPairing&&pendingPairing.plan.kind!=='chess')} onclick={startChess}>New chess game</button><button disabled={!ready||busy||saveFailed||samePlayer||seriesSetupInvalid||(!!pendingPairing&&pendingPairing.plan.kind!=='checkers')} onclick={startCheckers}>New checkers game</button><a href={base+'/my-games'}>Game library</a></div></div>{/snippet}
-{#if !fit}{@render setupControls()}{/if}
+{#if !fit&&!invalidPairing&&!missingResume&&!missingSeries}{@render setupControls()}{/if}
 {#snippet openingLabel()}{#if customRoot}<p class="opening-label">Custom starting position</p>{:else if namedOpening}<p class="opening-label" aria-label="Current opening"><strong>{namedOpening.eco} · {namedOpening.name}</strong></p>{/if}{/snippet}
 {#snippet gameState()}{#if tournament}<p class="opening-label"><strong>{tournament.plan.title}</strong> · Round {fixtures(tournament.plan)[tournament.fixture].round} · <a href={base+'/tournaments?id='+encodeURIComponent(tournament?.plan.id??'')}>Tournament standings</a></p>{/if}{#if clock}<div class="clock-panel"><div class="clock-values"><span>White <strong>{clockLabel('white')}</strong></span><span>Black <strong>{clockLabel('black')}</strong></span></div>{#if !finished}{#if flagged}<p>Time expired. Confirm result; if the opponent cannot possibly checkmate, record a draw.</p><button onclick={()=>decideFlag(false)}>Record loss on time</button><button onclick={()=>decideFlag(true)}>Record draw on time</button>{:else}<button disabled={clockStarted===null&&(busy||saveFailed)} onclick={()=>clockStarted===null?startClock():pauseClock()}>{clockStarted===null?'Start / resume clock':'Pause clock'}</button>{/if}{/if}</div>{/if}{#if botThinking}<p class="bot-thinking" aria-live="polite">Computer thinking…</p>{/if}{#if botError}<p role="alert">{botError}</p><button onclick={scheduleBot}>Retry computer move</button>{/if}{#if mode==='computer'&&(variant==='chess'?boardMovable!==undefined||botThinking||!!botError:checkers.result==='*')&&!resigned}<button onclick={()=>{cancelBot();mode='local';syncChess();persist();}}>Continue as two players</button>{/if}{#if variant==='chess'&&mode==='computer'&&!resigned&&status.startsWith('Game ended:')===false}<button onclick={resign}>Resign game</button>{/if}{#if mode!=='computer'&&!finished&&!flagged}<details><summary>Finish game</summary><div class="controls"><button onclick={()=>resignSide('white')}>White resigns</button><button onclick={()=>resignSide('black')}>Black resigns</button><button onclick={agreeDraw}>Agree draw</button></div></details>{/if}<p class="game-status" role="status">{variant==='chess'?status:checkers.result!=='*'?'Game ended: '+checkers.result+(recordedEnd?' · '+(recordedEnd.reason==='resignation'?'Resignation':'Draw agreed'):''):(checkers.turn===1?'Black':'White')+' to move'+(legal(checkers).some(m=>m.captures.length)?' · Capture required':'')}</p>{/snippet}
 
-{#if ready}<div class="columns adaptive-columns"><div class="playing-column adaptive-board-column"><h2>{variant==='chess'?'Chess':'English checkers'}</h2><p class="mode-description">{mode==='computer'?'Computer · '+difficulty+' · You play '+humanColor:mode==='record'?'Physical game recording':'Local two players'}</p>{#if !fit}{@render gameState()}{/if}
+{#if invalidPairing}
+ <p role="alert">{message} No other game was loaded.</p>
+ <a href={base+'/tournaments'}>Return to tournaments</a>
+{:else if ready&&!id}
+ {#if fit}<section class="play-panel"><h1>New game</h1>{@render setupControls()}</section>{/if}
+{:else if ready}<div class="columns adaptive-columns"><div class="playing-column adaptive-board-column"><h2>{variant==='chess'?'Chess':'English checkers'}</h2><p class="mode-description">{mode==='computer'?'Computer · '+difficulty+' · You play '+humanColor:mode==='record'?'Physical game recording':'Local two players'}</p>{#if !fit}{@render gameState()}{/if}
 {#if prototype&&variant==='chess'}<div class="player-strip opponent"><PlayerStrip color={boardOrientation==='white'?'black':'white'} name={boardOrientation==='white'?black:white} active={liveChess&&boardTurn!==boardOrientation} detail={clockLabel(boardOrientation==='white'?'black':'white')}/></div>{/if}
 {#if variant==='chess'}{#if !fit}{@render openingLabel()}{/if}<div class="chessboard">{#key boardRevision}<Board fen={boardFen} turnColor={boardTurn} orientation={boardOrientation} dests={boardDests} movableColor={boardMovable} check={boardCheck} lastMove={boardLast} allowDrawing onUserMove={after}/>{/key}</div>{#if prototype}<div class="player-strip own"><PlayerStrip color={boardOrientation} name={boardOrientation==='white'?white:black} active={liveChess&&boardTurn===boardOrientation} detail={clockLabel(boardOrientation)}/></div>{/if}{#if promotion}<div class="controls">Promote to: {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)moveChess(promotion.from,promotion.to,p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;syncChess();}}>Cancel</button></div>{/if}{:else}<div class="checkers-frame"><CheckersBoard position={preview} flipped={checkersFlipped} selected={prefix.at(-1)??-1} targets={computerTurn()?[]:targets} onclick={checkClick}/></div>{/if}
  {#if distance&&variant==='chess'}<DistanceControls fen={boardFen} orientation={boardOrientation} contextKey={id+':'+boardFen+':'+chessMoves.length} enabled={!!id&&!!boardMovable&&!busy&&!botThinking&&!promotion} message={botThinking?'Computer thinking…':status} onMove={uci=>{if(!id||!boardMovable||busy||botThinking||promotion||computerTurn()||chessResult()!=='*')return;moveChess(uci.slice(0,2) as Square,uci.slice(2,4) as Square,uci[4]);}} actions={[
