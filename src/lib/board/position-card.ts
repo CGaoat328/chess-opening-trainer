@@ -9,6 +9,7 @@ export function cardPosition(source:CardSource){
  if(!validation.valid)throw Error(validation.message);
  const final=new Chess(source.fen);
  const hasPath=source.root!==undefined;
+ if(source.root!==undefined){const root=validateEditorPosition(parseEditorFen(source.root));if(!root.valid)throw Error('Invalid history root: '+root.message);}
  const replay=new Chess(source.root??source.fen);
  const history:string[]=[];
  for(const uci of source.moves??[]){
@@ -61,7 +62,7 @@ function lines(ctx:CanvasRenderingContext2D,text:string,max:number){
 export async function renderPositionCard(source:CardSource,options:CardOptions):Promise<Blob>{
  const {parsed,history,terminal,status}=cardPosition(source);
  if(options.mode==='challenge'&&terminal)throw Error('A finished position can be shared as a diagram, not a playable challenge.');
- const images=await pieceImages(Object.values(parsed.pieces));
+ const images=await pieceImages(Object.values(parsed.pieces).filter((p):p is PieceCode=>p!==undefined));
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  if(!ctx)throw Error('Image rendering is unavailable.');
  const width=960,edge=832,sq=edge/8,x0=64;
