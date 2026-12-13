@@ -1,12 +1,12 @@
 import {Chess} from 'chess.js';
 import {moveCommand} from './move-command';
-export const ACTIONS=['hint','next','resume','previous','start','end','flip','undo','engine-on','engine-off','next-variation','previous-variation','grade-again','grade-hard','grade-good','grade-easy'] as const;
+export const ACTIONS=['hint','reveal','next','resume','previous','start','end','flip','undo','engine-on','engine-off','next-variation','previous-variation','grade-again','grade-hard','grade-good','grade-easy'] as const;
 export type ActionId=(typeof ACTIONS)[number];
 export type Intent={kind:'move';uci:string;san:string}|{kind:'action';id:ActionId;label:string};
 export type ControlAction={id:ActionId;label:string;enabled:boolean;run:()=>void|Promise<void>};
 export type ControlContext={key:string;fen:string;canMove:boolean;actions:readonly ControlAction[]};
 export type Resolution=Intent|{kind:'ambiguous';choices:string[]}|{kind:'invalid'}|{kind:'unavailable';label:string};
-const aliases:Record<string,ActionId>={'hint':'hint','next':'next','next move':'next','next puzzle':'next','next exercise':'next','resume':'resume','resume puzzle':'resume','back':'previous','previous':'previous','previous move':'previous','start':'start','first move':'start','end':'end','last move':'end','flip':'flip','flip board':'flip','undo':'undo','undo turn':'undo','engine on':'engine-on','enable engine':'engine-on','engine off':'engine-off','disable engine':'engine-off','next variation':'next-variation','previous variation':'previous-variation','again':'grade-again','hard':'grade-hard','good':'grade-good','easy':'grade-easy'};
+const aliases:Record<string,ActionId>={'hint':'hint','reveal':'reveal','reveal answer':'reveal','next':'next','next move':'next','next puzzle':'next','next exercise':'next','resume':'resume','resume puzzle':'resume','back':'previous','previous':'previous','previous move':'previous','start':'start','first move':'start','end':'end','last move':'end','flip':'flip','flip board':'flip','undo':'undo','undo turn':'undo','engine on':'engine-on','enable engine':'engine-on','engine off':'engine-off','disable engine':'engine-off','next variation':'next-variation','previous variation':'previous-variation','again':'grade-again','hard':'grade-hard','good':'grade-good','easy':'grade-easy'};
 export function resolveControl(context:ControlContext,text:string):Resolution{
  const phrase=text.toLowerCase().trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ');
  if(Object.prototype.hasOwnProperty.call(aliases,phrase)){
