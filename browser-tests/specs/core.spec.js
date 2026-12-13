@@ -26,7 +26,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards','players','clock','tournaments']){
+ for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards','players','clock','tournaments','checkers-editor']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
@@ -1103,4 +1103,33 @@ test('round-robin tournament saves a pairing and derives standings from the reco
  await expect(page.getByRole('link',{name:'Set up game',exact:true})).toHaveCount(2);
  await page.reload();
  await expect(page.getByText(/1\/3 games complete/)).toBeVisible();
+});
+
+
+test('custom checkers editor and local play preserve a White-first king position through undo and reload',async({page})=>{
+ await go(page,'checkers-editor');
+ await page.getByRole('button',{name:'Clear board',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Play from checkers position',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Place Black king',exact:true}).click();
+ await page.getByRole('button',{name:'Square 1',exact:true}).click();
+ await page.getByRole('button',{name:'Place White king',exact:true}).click();
+ await page.getByRole('button',{name:'Square 32',exact:true}).click();
+ await page.getByRole('button',{name:'White',exact:true}).click();
+ await expect(page.getByText(/Playable position/)).toBeVisible();
+ const link=await page.getByRole('link',{name:/Play from checkers position/}).getAttribute('href');
+ expect(link).toContain('checkers=');
+ await page.goto(new URL(link,page.url()).href);
+ await expect(page.getByLabel('Checkers starting FEN',{exact:true})).toHaveValue('W:BK1:WK32');
+ await page.getByRole('button',{name:'New checkers game',exact:true}).click();
+ await expect(page.getByText('White to move',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Square 32, White king',exact:true}).click();
+ await page.getByRole('button',{name:'Square 28',exact:true}).click();
+ await expect(page.getByText('1 recorded turns · Custom checkers start',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 28, White king',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Undo turn',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Square 32, White king',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();
+ await expect(page.getByText('0 recorded turns · Custom checkers start',{exact:true})).toBeVisible();
 });
