@@ -3,10 +3,20 @@
  import {onMount} from 'svelte';
  import {readLocalGames} from '$lib/personal-history/storage';
  import {resumableGames} from '$lib/local-play/resumable';
+ import {countDrafts} from '$lib/analysis/draft-storage';
+ import {draftKey} from '$lib/repertoire/drill-draft';
+ import {puzzleDraftKey} from '$lib/personal-puzzles/draft';
+ let studies=$state(0),drill=$state(false),puzzle=$state(false),recoveryError=$state(false);
  let recent=$state.raw<ReturnType<typeof resumableGames>>([]);
  let unavailable=$state(false);
  onMount(()=>{
   let active=true;
+  // The destination owns validation and recovery. Never pick a draft for the user.
+  countDrafts().then(n=>{if(active)studies=n;}).catch(()=>{if(active)recoveryError=true;});
+  try{
+   drill=sessionStorage.getItem(draftKey)!==null;
+   puzzle=sessionStorage.getItem(puzzleDraftKey)!==null;
+  }catch{recoveryError=true;}
   readLocalGames().then(games=>{if(active)recent=resumableGames(games).slice(0,5);})
    .catch(()=>{if(active)unavailable=true;});
   return ()=>{active=false;};
@@ -48,6 +58,20 @@
    {/if}
   </section>
  {:else if unavailable}<p role="status">Could not read recent games. Reopen Play to retry.</p>{/if}
+ {#if studies||drill||puzzle}
+  <nav class="recovery" aria-label="Continue study and practice">
+   {#if studies}<a href={base+'/analysis#recovery'}>Review analysis drafts ({studies})</a>{/if}
+   {#if drill}<a href={base+'/repertoire'}>Paused repertoire drill</a>{/if}
+   {#if puzzle}<a href={base+'/personal-puzzles'}>Paused personal puzzle</a>{/if}
+  </nav>
+ {/if}
+ {#if recoveryError}<p role="status">Unable to check all saved sessions. Open the relevant tool to retry.</p>{/if}
+ <div class="shortcuts" aria-label="Quick starts">
+  <a href={base+'/play#start=chess'}>Play chess</a>
+  <a href={base+'/play#start=checkers'}>Play checkers</a>
+  <a href={base+'/personal-puzzles'}>Solve puzzles</a>
+  <a href={base+'/train'}>Practice openings</a>
+ </div>
  <div class="tasks" aria-label="Main activities">
   {#each tasks as task,i}
    <a href={base+task.path} class="task" class:primary={i===0}>
@@ -56,12 +80,6 @@
     <span class="chevron" aria-hidden="true">›</span>
    </a>
   {/each}
- </div>
- <div class="shortcuts" aria-label="Quick starts">
-  <a href={base+'/play#start=chess'}>Play chess</a>
-  <a href={base+'/play#start=checkers'}>Play checkers</a>
-  <a href={base+'/personal-puzzles'}>Solve puzzles</a>
-  <a href={base+'/train'}>Practice openings</a>
  </div>
  <section class="library" aria-label="Your chess library">
   <h2>Your library</h2>
@@ -81,7 +99,14 @@
  .resume span{font-size:14px;color:var(--text-dim)}
  .resume summary,.shortcuts a{display:flex;align-items:center;min-height:44px;color:var(--accent);cursor:pointer}
  .resume summary{display:list-item;line-height:44px}
- .shortcuts{display:flex;gap:0 20px;flex-wrap:wrap;margin-top:8px}
+ .shortcuts,.recovery{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+ .shortcuts a,.recovery a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 12px;border-radius:8px;color:var(--accent)}
+ .shortcuts a{flex:1 0 140px;border:1px solid var(--border);text-decoration:none}
+ .shortcuts a:hover{background:var(--panel)}
+ .recovery{border-inline-start:3px solid var(--accent)}
+ .intro{flex-wrap:wrap}
+ .intro h1{overflow-wrap:anywhere}
+ @media(min-width:651px){.tasks .task:last-child:nth-child(odd){grid-column:1/-1}}
 
  .home{max-width:1040px;margin:clamp(8px,3vh,36px) auto;padding:0 4px}.intro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.intro h1{font-size:clamp(24px,4vw,36px);margin:0;letter-spacing:-.025em}.intro p{margin:4px 0;color:var(--text-dim)}.settings{color:var(--text);text-decoration:none;padding:10px;border:1px solid var(--border);border-radius:8px;min-height:44px;display:flex;align-items:center}.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.task{display:flex;align-items:center;gap:14px;min-height:110px;padding:20px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;color:var(--text);text-decoration:none;min-width:0}.task.primary{border-color:var(--accent)}.symbol{font-size:32px;line-height:1;flex:none;color:var(--accent);width:38px;text-align:center}.task-copy{display:grid;gap:5px;flex:1;min-width:0}.task-copy strong{font-size:18px}.task-copy span,.library-links span,.groups a span{font-size:13px;color:var(--text-dim)}.chevron{font-size:22px;color:var(--text-dim)}.task:hover,.settings:hover,.library-links a:hover,.groups a:hover{background:var(--panel-raised)}.library{margin:24px 0}.library h2,.groups h2{font-size:16px;margin:0 0 10px}.library-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.library-links a,.groups a{display:grid;gap:3px;border-radius:8px;text-decoration:none;color:var(--text);padding:12px;background:var(--panel)}.library-links a{border:1px solid var(--border)}.directory{border:1px solid var(--border);border-radius:10px;padding:4px 12px;background:var(--panel)}.directory summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:10px 0}.groups section{border:1px solid var(--border);border-radius:8px;padding:10px;min-width:0}.groups a{padding:8px}.local-note{font-size:13px;color:var(--text-dim);margin:14px 0}.local-note a{color:var(--accent)}
  @media(max-width:640px){.home{padding:0}.intro{margin-bottom:14px}.tasks,.library-links{grid-template-columns:1fr;gap:8px}.task{padding:12px;min-height:80px}.task-copy strong{font-size:16px}.symbol{font-size:27px;width:32px}.library{margin:18px 0}.groups{grid-template-columns:1fr}.intro h1{font-size:24px}}

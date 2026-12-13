@@ -37,7 +37,9 @@
  function edit(l:Line){editId=l.id;name=l.name;color=l.color;pgn=l.pgn;notes=l.notes;}
  async function remove(l:Line){if(recording)return;if(!confirm('Delete this repertoire line?'))return;try{await deleteLine(l.id,l.updatedAt);if(selected?.id===l.id){selected=null;parsed=null;drill=false;ply=0;}if(editId===l.id)clearEditor();refresh();message='Line deleted.';}catch(e){message=String(e);}}
  function choose(l:Line){if(recording)return;branch=null;try{const next=parseLine(l.pgn);selected=l;parsed=next;ply=0;drill=false;hint=false;promotion=null;wrong=0;attemptId='';finishedAt=null;showAlternatives=false;revision++;message='';}catch(e){message=String(e);}}
- function start(){if(!parsed||!selected||recording)return;drill=true;wrong=0;hintsUsed=0;backtracks=0;recorded=false;hint=false;promotion=null;attemptId=crypto.randomUUID();finishedAt=null;showAlternatives=false;ply=advanceOpponent(parsed,0,selected.color);revision++;message='Play your prepared move.';checkpoint();}
+ function start(){if(!parsed||!selected||recording)return;
+  if(paused&&!confirm('Replace this tab’s paused drill with a new attempt? Cancel to keep the existing progress.'))return;
+  drill=true;wrong=0;hintsUsed=0;backtracks=0;recorded=false;hint=false;promotion=null;attemptId=crypto.randomUUID();finishedAt=null;showAlternatives=false;ply=advanceOpponent(parsed,0,selected.color);revision++;message='Play your prepared move.';checkpoint();}
  function stop(){if(recording)return;checkpoint();drill=false;hint=false;promotion=null;revision++;}
  function snapshot():DrillDraft|null{if(!drill||!selected||!parsed||!attemptId||recorded)return null;return {version:1,id:attemptId,lineId:selected.id,fingerprint:fingerprint(selected,parsed),ply,wrong,hints:hintsUsed,backtracks,hint,finishedAt};}
  function checkpoint(){const d=snapshot();if(!d)return;try{sessionStorage.setItem(draftKey,JSON.stringify(d));paused=d;draftError='';}catch(e){draftError='Could not save paused drill: '+String(e);}}

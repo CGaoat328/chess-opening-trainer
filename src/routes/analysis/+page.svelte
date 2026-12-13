@@ -109,6 +109,7 @@
  async function deleteWorkspace(w:Workspace){if(workspaceBusy||!confirm('Delete this saved workspace?'))return;workspaceBusy=true;try{await removeWorkspace(w.id,w.updatedAt);if(activeWorkspace?.id===w.id)activeWorkspace=null;await refreshWorkspaces();workspaceMessage='Workspace deleted. Current board remains open.';}catch(e){workspaceMessage=String(e);}finally{workspaceBusy=false;}}
  let generation=0;
  onMount(()=>{newDraftSession();draftReady=true;void refreshDrafts();loaded=true;void refreshWorkspaces();refreshRepertoire();const params=new URLSearchParams(location.search);const id=params.get('game');const prep=params.get('prep');const fragment=new URLSearchParams(location.hash.slice(1));
+ if(!id&&!prep&&location.hash==='#recovery')switchPanel('Library');
  const start=fragment.get('fen');
  prepareOpenings(id||prep||start?null:params.get('opening'));
  if(!id&&!prep&&start){

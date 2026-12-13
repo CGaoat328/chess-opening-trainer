@@ -5,6 +5,11 @@
 See [contributor guidance](../AGENTS.md) and [architecture decisions](architecture.md).
 
 
+## Assignment 02 continuation
+
+- S1/S4 · Quick starts precede the activity cards. Home shows the analysis draft count and links to the existing recovery chooser, paused drill and puzzle. Starting a fresh attempt asks before replacing a tab checkpoint. No new attempt or draft format. After 09eb503, Pages build and ten focused checks across Chromium and WebKit passed, including two retained analysis drafts and cancelled replacements. Physical novice and screen-reader review remain pending.
+- Next · Retain library and statistics context and verify population filters against the selected evidence and CSV.
+
 ## Product consolidation — next delivery gate
 
 The [product requirements register](product-requirements.md) is open for owner review. The [foundation audit](foundation-audit.md) confirms upstream reuse and maps overlapping routes; it is source-level only. Follow [workflow-led delivery and acceptance](workflow-acceptance.md) for the next work: scope review, rendered baseline comparison and reversible reference prototype before broad refactoring or speculative feature expansion. Existing numbered phases below remain implementation history and release evidence; their technical constraints and unresolved acceptance are not waived. The stacked candidate includes position cards with PNG export, a single authored answer line and review progress. Alternative answers and physical sharing acceptance remain open. No production deployment or sync activation.
