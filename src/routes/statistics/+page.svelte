@@ -8,6 +8,8 @@
  import {personalStats} from '$lib/training-dashboard/model';
  import {score,type Counts} from '$lib/personal-explorer/index';
  import RatingChart from '$lib/statistics/RatingChart.svelte';
+ import EnginePerformance from '$lib/statistics/EnginePerformance.svelte';
+ let libraryRevision=$state(0);
  import {breakdown,dateRange,comparePeriods,ratingSummary,openingTrend,opponentRating} from '$lib/statistics/model';
  let from=$state(''),to=$state(''),priorFrom=$state(''),priorTo=$state(''),opening=$state(''),groupSelection=$state(''),drillPage=$state(0);
  let games=$state.raw<Game[]>([]),accounts=$state.raw(safeAccounts('')),busy=$state(true),error=$state(''),identity=$state(''),filters=$state<Filters>({...defaults,kind:'chess'}),dimension=$state('opening'),seriesKey=$state('');
@@ -33,7 +35,7 @@
  function pct(c:Counts){const n=score(c);return n===null?'—':(n*100).toFixed(1)+'%';}
  function csvCell(v:unknown){let s=String(v??'');if(/^[\s]*[=+@\-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
  function exportCsv(){const lines=[['Group', 'Games','Wins','Draws','Losses','Unknown','Score %'],...groups.map(({key,counts:c})=>[key,c.games,c.wins,c.draws,c.losses,c.unknown,pct(c)])];const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='chess-statistics-'+dimension+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
- async function refresh(){busy=true;error='';try{accounts=safeAccounts(readAccounts());games=await readLibraryIndex();}catch(e){error=String(e);}finally{busy=false;}}
+ async function refresh(){busy=true;error='';try{accounts=safeAccounts(readAccounts());games=await readLibraryIndex();libraryRevision++;}catch(e){error=String(e);}finally{busy=false;}}
  onMount(()=>{void refresh();});
 </script>
 <svelte:head><title>Statistics | OpenChessTrainer</title></svelte:head>
@@ -56,6 +58,7 @@
  <section class="panel"><div class="row"><h2>Results breakdown</h2><label>Group by<select bind:value={dimension} onchange={()=>{groupSelection='';drillPage=0;}}>{#each ['opening','opponent','opponent-rating','month','side','speed','source'] as v}<option value={v}>{v}</option>{/each}</select></label><button disabled={!groups.length} onclick={exportCsv}>Export CSV</button></div><div class="table-wrap"><table><thead><tr><th>{dimension}</th><th>Games</th><th>W</th><th>D</th><th>L</th><th>Unknown</th><th>Score</th></tr></thead><tbody>{#each groups as g (g.key)}{@const c=g.counts}<tr><td><button class="group-link" aria-pressed={groupSelection===g.key} onclick={()=>inspectGroup(g.key)}>{g.key}</button></td><td>{c.games}</td><td>{c.wins}</td><td>{c.draws}</td><td>{c.losses}</td><td>{c.unknown}</td><td>{pct(c)}</td></tr>{:else}<tr><td colspan="7">No matching games.</td></tr>{/each}</tbody></table></div></section>
  {#if chosen}<section class="panel"><div class="row"><h2>Games · {chosen.key}</h2><button onclick={()=>{groupSelection='';drillPage=0;}}>Close game list</button></div><p>{chosen.rows.length} matching games</p><div class="table-wrap"><table><thead><tr><th>Date</th><th>Opponent</th><th>Rating</th><th>Side</th><th>Result</th><th>Review</th></tr></thead><tbody>{#each detailRows as r (r.game.id)}<tr><td>{r.date||'Undated'}</td><td>{r.side==='white'?r.game.black:r.game.white}</td><td>{opponentRating(r)??'—'}</td><td>{r.side}</td><td>{r.result}</td><td><a href={base+'/analysis?game='+encodeURIComponent(r.game.id)+'&side='+r.side}>Analyze</a></td></tr>{/each}</tbody></table></div><div class="row"><button disabled={detailPage===0} onclick={()=>drillPage=detailPage-1}>Previous games</button><span>Page {detailPage+1} / {Math.ceil(chosen.rows.length/25)}</span><button disabled={(detailPage+1)*25>=chosen.rows.length} onclick={()=>drillPage=detailPage+1}>Next games</button></div></section>{/if}
  <section class="panel"><h2>Opening performance over time</h2>{#if openingGroups.length}<label>Opening<select value={activeOpening} onchange={e=>opening=e.currentTarget.value}>{#each openingGroups as g}<option value={g.key}>{g.key}</option>{/each}</select></label><div class="table-wrap"><table><thead><tr><th>Month</th><th>Games</th><th>Score</th><th>Score distribution</th></tr></thead><tbody>{#each trend as g}<tr><td>{g.key}</td><td>{g.counts.games}</td><td>{pct(g.counts)}</td><td><div class="score-track"><div class="score-fill" style:width={((score(g.counts)??0)*100)+'%'}></div></div></td></tr>{:else}<tr><td colspan="4">No dated games in this opening.</td></tr>{/each}</tbody></table></div><p class="muted">Based on saved opening tags and completed results; sample size matters. No engine-quality inference.</p>{:else}<p>No openings in this selection.</p>{/if}</section>
+ <EnginePerformance rows={matching} libraryRows={rows} revision={libraryRevision}/>
  <section class="panel"><h2>Investigate your results</h2><div class="row"><a href={base+'/my-games'}>Game library</a><a href={base+'/personal-explorer'}>Opening explorer</a><a href={base+'/bulk-analysis'}>Engine insights</a><a href={base+'/dashboard'}>Training dashboard</a></div></section>
  {/if}
 </section>
