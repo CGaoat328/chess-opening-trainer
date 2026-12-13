@@ -1,4 +1,15 @@
-import {test,expect,devices} from '@playwright/test';
+import {test,expect,devices,request as apiRequest} from '@playwright/test';
+
+// Restore the shared proxy even if the browser fixture was disposed by a timeout.
+// A failed offline scenario must not leave later unrelated tests disconnected.
+test.afterEach(async({baseURL},info)=>{
+ if(!info.title.startsWith('disconnected app loads'))return;
+ const control=await apiRequest.newContext();
+ try{
+  const response=await control.post(new URL('/__test_network',baseURL).href,{headers:{'x-test-offline':'false'},timeout:10000});
+  expect(response.status()).toBe(204);
+ }finally{await control.dispose();}
+});
 
 test('mobile manifest resolves under Pages and supplies install icons',async({browser,browserName,baseURL})=>{
  const profile=browserName==='chromium'?devices['Pixel 5']:devices['iPhone 13'];
@@ -36,7 +47,7 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
  await page.goto('./');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
  const control=new URL('/__test_network',baseURL).href;
- await request.post(control,{headers:{'x-test-offline':'true'}});
+ expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
  try{
   await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
   await page.goto('./analysis',{waitUntil:'domcontentloaded'});
@@ -65,7 +76,12 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
- }finally{await request.post(control,{headers:{'x-test-offline':'false'}});}
+ }finally{
+  // Do not reuse the browser-bound request fixture during failure recovery.
+  const cleanup=await apiRequest.newContext();
+  try{expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);}
+  finally{await cleanup.dispose();}
+ }
 });
 
 test('temporary database disconnect retries once and a lasting outage remains visible',async({page})=>{
