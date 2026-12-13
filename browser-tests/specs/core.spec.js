@@ -659,6 +659,23 @@ test('play layout experiment preserves game, orientation and setup disclosure',a
  await expect(page.getByRole('heading',{name:'Saved local games'})).toBeHidden();
  await page.getByRole('button',{name:'Saved games',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Saved local games'})).toBeVisible();
+ await page.getByRole('button',{name:'C · Fit to screen',exact:true}).click();
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await expect(page.getByLabel('Mode',{exact:true})).toBeHidden();
+ const board=page.locator('cg-board').first();
+ await page.evaluate(()=>window.scrollTo(0,0));
+ if(test.info().project.name==='desktop-chromium'){
+  await page.setViewportSize({width:1366,height:768});
+  await expect.poll(async()=>board.evaluate(el=>el.getBoundingClientRect().bottom-innerHeight)).toBeLessThanOrEqual(0);
+  const before=await board.boundingBox();
+  await page.getByRole('button',{name:'Game setup',exact:true}).click();
+  await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
+  const after=await board.boundingBox();
+  expect(after?.y).toBe(before?.y);
+  expect(after?.width).toBe(before?.width);
+  await page.getByRole('button',{name:'Game setup',exact:true}).click();
+ }
  await page.getByRole('button',{name:'Current',exact:true}).click();
  await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
  await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
