@@ -6,3 +6,12 @@ export const navigation=[
  {name:'Library',links:[{path:'/my-games',label:'My games',description:'Import, record and replay games'},{path:'/cards',label:'My cards',description:'Saved positions, answers and personal practice'},{path:'/review',label:'Chess review',description:'Review individual chess games'},{path:'/checkers-review',label:'Checkers review',description:'Compare recorded checkers moves'},{path:'/bulk-analysis',label:'Insights',description:'Bulk analysis and recurring weaknesses'}]},
  {name:'Settings',links:[{path:'/settings',label:'Board settings',description:'Appearance and interaction'},{path:'/accounts',label:'My accounts',description:'Public identities for personal analysis'},{path:'/backup',label:'Backup & restore',description:'Protect and transfer personal data'}]}
 ] as const;
+
+/** Search existing destinations without renaming routes or duplicating navigation. */
+export function findTools(query:string){
+ const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+ return navigation.flatMap(group=>group.links.map(link=>({...link,group:group.name}))).filter(link=>{
+  const haystack=[link.label,link.description,link.path,link.group].join(' ').toLowerCase();
+  return terms.every(term=>haystack.includes(term));
+ });
+}
