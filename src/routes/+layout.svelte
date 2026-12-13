@@ -18,7 +18,7 @@
 
 	let { children } = $props();
 	let aboutOpen = $state(false);
- let navOpen=$state(false),navCollapsed=$state(false);
+ let navOpen=$state(false),navCollapsed=$state(false),navReady=$state(false);
 	let offlineReady = $state(false);
  let updateWaiting=$state(false);
 	let online = $state(true);
@@ -28,7 +28,8 @@
  function currentPath(path:string){return page.url.pathname.replace(/\/$/,'')===base+path;}
  afterNavigate(()=>{closeMenus();navOpen=false;});
 	onMount(() => {
-		const stopWatching=watchRestore(active=>externalRestore=active);
+		navReady=true;
+  const stopWatching=watchRestore(active=>externalRestore=active);
   if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryBlocked.set(true));
   else loadPreferences();
 		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
@@ -58,7 +59,7 @@
 <div class="app" class:nav-collapsed={navCollapsed} data-board-theme={$preferences.theme}>
  <a class="skip" href="#main-content">Skip to main content</a>
 	<header class="app-header">
-  <button class="compact-nav" id="compact-navigation" aria-label="Main menu" aria-expanded={navOpen} aria-controls="primary-navigation" onclick={()=>{navOpen=!navOpen;if(!navOpen)closeMenus();}}>☰</button>
+  <button class="compact-nav" id="compact-navigation" disabled={!navReady} aria-label="Main menu" aria-expanded={navOpen} aria-controls="primary-navigation" onclick={()=>{navOpen=!navOpen;if(!navOpen)closeMenus();}}>☰</button>
 		<a class="logo" href="{base}/" aria-label="OpenChessTrainer home">
 			<span class="logo-mark">♞</span> <span class="brand-name">OpenChessTrainer</span>
 		</a>
@@ -74,7 +75,7 @@
 				</details>
 			{/each}
 		</nav>
-  <button class="collapse-nav" aria-label={navCollapsed?'Expand navigation':'Collapse navigation'} aria-expanded={!navCollapsed} onclick={()=>{closeMenus();navCollapsed=!navCollapsed;}}>{navCollapsed?'»':'«'}<span class="nav-label"> {navCollapsed?'Expand':'Collapse'}</span></button>
+  <button class="collapse-nav" disabled={!navReady} aria-label={navCollapsed?'Expand navigation':'Collapse navigation'} aria-expanded={!navCollapsed} onclick={()=>{closeMenus();navCollapsed=!navCollapsed;}}>{navCollapsed?'»':'«'}<span class="nav-label"> {navCollapsed?'Expand':'Collapse'}</span></button>
 		<button
 			class="iconbtn"
 			title="About OpenChessTrainer"

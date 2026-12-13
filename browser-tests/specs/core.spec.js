@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,request as apiRequest} from '@playwright/test';
 const fixture='[Event "Browser smoke test"]\n[White "TestWhite"]\n[Black "TestBlack"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 *';
 async function go(page,path=''){await page.goto(path?'/chess-opening-trainer/'+path:'/chess-opening-trainer/');}
 async function saveLine(page){
@@ -8,8 +8,9 @@ async function saveLine(page){
 async function move(page,from,to){
  const board=page.locator('cg-board').first();await expect(board).toBeVisible();
  for(const sq of [from,to]){
-  const size=await board.evaluate(e=>({width:e.clientWidth,height:e.clientHeight}));
-  const position={x:('abcdefgh'.indexOf(sq[0])+.5)*size.width/8,y:(8-Number(sq[1])+.5)*size.height/8};
+  const size=await board.evaluate(e=>({width:e.clientWidth,height:e.clientHeight,flipped:!!e.closest('.orientation-black')}));
+  const file='abcdefgh'.indexOf(sq[0]),rank=Number(sq[1]);
+  const position={x:((size.flipped?7-file:file)+.5)*size.width/8,y:((size.flipped?rank-1:8-rank)+.5)*size.height/8};
   if(test.info().project.name==='mobile-webkit')await board.tap({position});else{
    await board.scrollIntoViewIfNeeded();
    // A previous action may have scrolled the move controls into view; keep the target square visible.
@@ -191,12 +192,12 @@ test('cached app survives disconnected origin and retains offline moves',async({
   await expect(request.get('http://127.0.0.1:4174/__uncached_probe',{timeout:5000,maxRetries:0})).rejects.toThrow();
   const response=await page.reload({waitUntil:'domcontentloaded'});
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Local play',exact:true})).toBeVisible();
   await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();
- }finally{await request.post(control,{headers:{'x-test-offline':'false'}});}
+ }finally{const cleanup=await apiRequest.newContext();try{expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);}finally{await cleanup.dispose();}}
 });
 
 test('portable board preferences preserve local settings unless explicitly replaced',async({page,context})=>{
@@ -249,11 +250,11 @@ test('endgame practice validates mates and promotion objectives',async({page})=>
 });
 
 test('beginner lessons guide legal moves and special moves without an engine',async({page})=>{
- await go(page,'learn');await expect(page.getByText('Lesson 1 of 12')).toBeVisible();await move(page,'e2','e3');await expect(page.getByText('Other legal moves tried: 1')).toBeVisible();await page.getByRole('button',{name:'Show hint'}).click();await move(page,'e2','e4');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();await page.getByRole('button',{name:'Next lesson'}).click();await move(page,'b1','c3');await expect(page.getByText('2 / 12 completed this session.',{exact:false})).toBeVisible();
+ await go(page,'learn');await expect(page.getByText('Lesson 1 of 12')).toBeVisible();await move(page,'e2','e3');await expect(page.getByText('Other legal moves tried: 1')).toBeVisible();await page.getByRole('button',{name:'Show hint'}).click();await move(page,'e2','e4');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();await page.getByRole('button',{name:'Next lesson'}).click();await move(page,'b1','c3');await expect(page.getByText('2 / 12 completed on this device.',{exact:false})).toBeVisible();
  await page.getByRole('button',{name:/8\. Check: save the king/}).click();await move(page,'e1','d1');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
  await page.getByRole('button',{name:/10\. Castling/}).click();await move(page,'e1','g1');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
  await page.getByRole('button',{name:/11\. En passant/}).click();await move(page,'e5','d6');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
- await page.getByRole('button',{name:/10\. Pawn promotion/}).click();await move(page,'e7','e8');await page.getByRole('button',{name:'Q',exact:true}).click();await expect(page.getByText('5 / 11 completed this session.',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:/12\. Pawn promotion/}).click();await move(page,'e7','e8');await page.getByRole('button',{name:'Q',exact:true}).click();await expect(page.getByText('6 / 12 completed on this device.',{exact:false})).toBeVisible();await page.reload();await expect(page.getByText('6 / 12 completed on this device.',{exact:false})).toBeVisible();
 });
 test('shared local chess board retains saved games and orientation controls',async({page})=>{
  await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('black to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Flip board'}).click();await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);await page.getByRole('button',{name:'Undo turn'}).click();await expect(page.getByText('white to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('white to move',{exact:true})).toBeVisible();
@@ -484,7 +485,7 @@ test('branch practice accepts an alternative saved move without writing exact re
 
 
 test('navigation menus stay inside narrow viewport and Escape restores focus',async({page})=>{
- await go(page,'dashboard');const menu=page.getByRole('button',{name:'Main menu',exact:true});if(await menu.isVisible())await menu.click();const nav=page.getByRole('navigation',{name:'Main navigation'});const settings=nav.locator('summary[aria-label="Settings"]');await settings.click();const link=nav.getByRole('link',{name:'Backup & restore'});await expect(link).toBeVisible();const box=await link.boundingBox();const viewport=page.viewportSize();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(viewport.width+1);await page.keyboard.press('Escape');await expect(link).toBeHidden();await expect(settings).toBeFocused();await settings.click();await link.click();await expect(nav.getByRole('link',{name:'Backup & restore'})).toBeHidden();});
+ await go(page,'dashboard');const menu=page.getByRole('button',{name:'Main menu',exact:true});if(await menu.isVisible()){await expect(menu).toBeEnabled();await menu.click();await expect(menu).toHaveAttribute('aria-expanded','true');}const nav=page.getByRole('navigation',{name:'Main navigation'});await expect(nav).toBeVisible();const settings=nav.locator('summary[aria-label="Settings"]');await settings.click();const link=nav.getByRole('link',{name:'Backup & restore'});await expect(link).toBeVisible();const box=await link.boundingBox();const viewport=page.viewportSize();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(viewport.width+1);await page.keyboard.press('Escape');await expect(link).toBeHidden();await expect(settings).toBeFocused();await settings.click();await link.click();await expect(nav.getByRole('link',{name:'Backup & restore'})).toBeHidden();});
 
 
 test('distance puzzle controls reject illegal input and confirm a legal dictated move',async({page})=>{
@@ -544,15 +545,16 @@ test('bot resignation records final result and cannot resume or undo as unfinish
  await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByLabel('Mode',{exact:true}).selectOption('computer');
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
- await expect(page.getByText('Computer · medium · You play white',{exact:true})).toBeVisible();
+ await expect(page.locator('.fit-mode:visible, .mode-description:visible')).toContainText('Computer · medium · You play white');
  page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Resign game'}).click();
  await expect(page.getByRole('button',{name:'Resign game'})).toBeVisible();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Resign game'}).click();
  await expect(page.getByText('Game ended: 0-1 · Resignation',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Undo turn'})).toBeDisabled();
  const saved=page.getByRole('button',{name:/chess · computer · You vs Computer · 0-1/});
- await expect(saved).toBeVisible();
- await page.reload();await expect(saved).toBeVisible();await saved.click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Saved games',exact:true}).click();await expect(saved).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:'Saved games',exact:true}).click();await expect(saved).toBeVisible();await saved.click();
  await expect(page.getByText('Game ended: 0-1 · Resignation',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Resign game'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Undo turn'})).toBeDisabled();
@@ -592,9 +594,7 @@ test('teaching coordinates follow orientation and survive settings reload',async
  await page.reload();await expect(style).toHaveValue('outside');
  await go(page,'analysis');await page.getByRole('button',{name:'Notes',exact:true}).click();await expect(page.locator('.board-frame.outside')).toBeVisible();
  await page.getByRole('button',{name:'Tap to mark',exact:true}).click();
- const board=await page.locator('cg-board').boundingBox(),overlay=await page.locator('.tap-grid').boundingBox();
- expect(Math.abs(board.x-overlay.x)).toBeLessThan(2);expect(Math.abs(board.y-overlay.y)).toBeLessThan(2);
- expect(Math.abs(board.width-overlay.width)).toBeLessThan(2);expect(Math.abs(board.height-overlay.height)).toBeLessThan(2);
+ await expect.poll(async()=>{const board=await page.locator('cg-board').boundingBox(),overlay=await page.locator('.tap-grid').boundingBox();return board&&overlay?Math.max(Math.abs(board.x-overlay.x),Math.abs(board.y-overlay.y),Math.abs(board.width-overlay.width),Math.abs(board.height-overlay.height)):Infinity;}).toBeLessThan(2);
  await go(page,'editor');
  await page.getByRole('button',{name:'Flip board',exact:true}).click();
  const check=async()=>page.evaluate(()=>{
@@ -748,7 +748,7 @@ test('quick board settings are shared without resetting the game',async({page})=
  await move(page,'e2','e4');
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByText('Options',{exact:true}).click();
- await page.getByText('Board settings',{exact:true}).click();
+ await page.locator('summary').filter({hasText:/^Board settings$/}).click();
  await page.getByLabel('Coordinates',{exact:true}).selectOption('outside');
  await expect(page.locator('.board-frame.outside')).toBeVisible();
  await page.getByLabel('Notation size',{exact:true}).selectOption('extra-large');
@@ -756,7 +756,7 @@ test('quick board settings are shared without resetting the game',async({page})=
  await go(page,'analysis');
  await expect(page.locator('.board-frame.outside')).toBeVisible();
  await page.getByText('Options',{exact:true}).click();
- await page.getByText('Board settings',{exact:true}).click();
+ await page.locator('summary').filter({hasText:/^Board settings$/}).click();
  await expect(page.getByLabel('Notation size',{exact:true})).toHaveValue('extra-large');
  await go(page,'play');
  await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'e4',exact:true})).toBeVisible();
@@ -955,7 +955,7 @@ test('saved player match retains stable identity through game completion, rename
  await page.getByRole('button',{name:'Save changes',exact:true}).click();
  await expect(page.locator('.players')).toContainText('Alex renamed');
  await expect(page.locator('.history .match')).toHaveCount(2);
- await expect(page.locator('.history')).toContainText('Alex vs Morgan');
+ await expect(page.locator('.history .match').filter({hasText:'Alex vs Morgan'})).toHaveCount(2);
 });
 
 
@@ -1076,7 +1076,7 @@ test('completed guest game can be explicitly linked to existing players',async({
  await go(page,'players');
  await expect(page.locator('.history .match')).toHaveCount(1);
  await expect(page.locator('.metrics > div').filter({hasText:'Losses'})).toContainText('1');
- await expect(page.locator('.history')).toContainText('White vs Black');
+ await expect(page.locator('.history .match').filter({hasText:'White vs Black'})).toHaveCount(1);
 });
 
 
@@ -1097,6 +1097,10 @@ test('round-robin tournament saves a pairing and derives standings from the reco
  await expect(page.getByLabel('White player',{exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Player names',exact:true}).click();
+ await expect(page.getByLabel('White',{exact:true})).toBeDisabled();
+ await expect(page.getByLabel('Black',{exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Player names',exact:true}).click();
  await move(page,'e2','e4');
  await page.getByText('Finish game',{exact:true}).click();
  page.once('dialog',d=>d.accept());
@@ -1226,4 +1230,28 @@ test('home tool finder exposes direct navigation without expanding every menu',a
  await expect(finder.getByRole('status')).toHaveText('1 matching tools');
  await finder.getByRole('link',{name:/Checkers editor/}).click();
  await expect(page.getByRole('heading',{name:'Checkers editor',exact:true})).toBeVisible();
+});
+
+
+test('large opponent breakdown paginates and searches without dropping games',async({page})=>{
+ const records=Array.from({length:121},(_,i)=>'[Event "Scale fixture '+i+'"]\n[Date "2025.01.01"]\n[White "ScalePlayer"]\n[Black "Opponent'+String(i).padStart(3,'0')+'"]\n[Result "1-0"]\n\n1. e4 e5 1-0').join('\n\n');
+ await go(page,'my-games');
+ await page.locator('input[type=file]').setInputFiles({name:'scale-groups.pgn',mimeType:'text/plain',buffer:Buffer.from(records)});
+ await expect(page.getByText(/Finished: 121 new games/)).toBeVisible();
+ await page.evaluate(()=>localStorage.setItem('personal-explorer-accounts','pgn:ScalePlayer'));
+ await go(page,'statistics');
+ await expect(page.getByText(/121 unique matching standard chess games/)).toBeVisible();
+ await page.getByLabel('Group by',{exact:true}).selectOption('opponent');
+ await expect(page.getByText('121 / 121 groups · CSV exports all groups',{exact:true})).toBeVisible();
+ await expect(page.locator('button.group-link')).toHaveCount(50);
+ await page.getByRole('button',{name:'Next groups',exact:true}).click();
+ await expect(page.locator('button.group-link')).toHaveCount(50);
+ await page.getByRole('button',{name:'Next groups',exact:true}).click();
+ await expect(page.locator('button.group-link')).toHaveCount(21);
+ await expect(page.getByRole('button',{name:'Next groups',exact:true})).toBeDisabled();
+ await page.getByLabel('Find a group',{exact:true}).fill('Opponent120');
+ await expect(page.locator('button.group-link')).toHaveCount(1);
+ await page.getByRole('button',{name:'Opponent120',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Games · Opponent120',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Analyze',exact:true})).toHaveCount(1);
 });

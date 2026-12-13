@@ -38,11 +38,11 @@ test('simulated hands-free speech stages and confirms only current legal command
  await region.getByRole('button',{name:'Start hands-free voice session'}).click();
  async function utter(text){await expect.poll(()=>page.evaluate(()=>window.__speechReady())).toBe(true);await page.evaluate(t=>window.__utter(t),text);}
  await utter('e4');await plies(page,0);
- await utter('chess e4');await expect(region.getByRole('status')).toHaveText('Ready: e4. Say chess confirm.');await plies(page,0);
+ await utter('chess e4');await expect(region.getByRole('status',{name:'Command feedback',exact:true})).toHaveText('Ready: e4. Say chess confirm.');await plies(page,0);
  await utter('chess confirm');await plies(page,1);
- await utter('chess e5');await expect(region.getByRole('status')).toHaveText('Ready: e5. Say chess confirm.');
+ await utter('chess e5');await expect(region.getByRole('status',{name:'Command feedback',exact:true})).toHaveText('Ready: e5. Say chess confirm.');
  await page.getByRole('button',{name:'Previous move',exact:true}).click();await plies(page,0);
- await utter('chess confirm');await expect(region.getByRole('status')).toHaveText('No valid pending command. Say chess and the command again.');await plies(page,0);
+ await utter('chess confirm');await expect(region.getByRole('status',{name:'Command feedback',exact:true})).toHaveText('No valid pending command. Say chess and the command again.');await plies(page,0);
  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
  await expect(region.getByRole('button',{name:'Stop listening'})).toHaveCount(0);await expect.poll(()=>page.evaluate(()=>window.__speechReady())).toBe(false);
 });

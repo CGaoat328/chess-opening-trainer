@@ -61,7 +61,7 @@
   <section class="card-options">
    <p class="status">{info.status} · Move {info.parsed.fullmove}</p>
    <label>Card type <select value={mode} onchange={e=>setMode(e.currentTarget.value==='diagram'?'diagram':'challenge')}><option value="challenge" disabled={info.terminal}>Challenge / question</option><option value="diagram">Position diagram</option></select></label>
-   <label>Board orientation <select value={orientation} onchange={e=>{orientation=e.currentTarget.value==='black'?'black':'white';invalidate();}}><option value="white">White at bottom</option><option value="black">Black at bottom</option></select></label>
+   <label>Board orientation <select aria-label="Board orientation" value={orientation} onchange={e=>{orientation=e.currentTarget.value==='black'?'black':'white';invalidate();}}><option value="white">White at bottom</option><option value="black">Black at bottom</option></select></label>
    <label>Image palette <select value={theme} onchange={e=>{theme=e.currentTarget.value as CardOptions['theme'];invalidate();}}><option value="green">Green / cream</option><option value="brown">Wood tones</option><option value="blue">Blue / gray</option><option value="gray">Neutral gray</option></select></label>
    <label>{mode==='challenge'?'Question':'Caption'} <textarea maxlength="240" rows="3" placeholder={mode==='challenge'?'What would you play?':'Optional description'} bind:value={question} oninput={invalidate}></textarea></label>
    {#if info.history.length}<label class="check"><input type="checkbox" bind:checked={includeMoves} onchange={invalidate}/> Include up to six preceding moves</label>{/if}

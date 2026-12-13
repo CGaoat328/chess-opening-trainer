@@ -34,3 +34,30 @@ The LAN host saves completed games using stable room IDs and local storage, but 
 ## Acceptance decision
 
 Prioritize data integrity, legal moves, role enforcement, live authorized imports, offline use and actual physical controller acceptance before promoting a release. Record the exact candidate and device evidence in [release acceptance](release-acceptance.md). Keep the draft main-targeted PR open, preserve backups and do not deploy until approved. Partial optional features must be described as such; no claim of full feature completion.
+
+
+## December 13 stacked prototype follow-up
+
+Source and test inventory reviewed at `c169341` (draft PR 18). The following supersedes earlier partial coverage descriptions for implemented additions; it does not certify the new features.
+
+| Area | Candidate implementation | Remaining acceptance or limitation |
+| --- | --- | --- |
+| P03/P06–P08 | Custom chess/checkers roots, profiles, historical assignment, match series, tournament standings, casual chess clocks and separate physical clock | Result-only recording, private ratings and tournament clock are not implemented; physical use unverified |
+| H05–H08/H12 | Rating charts, date comparisons, opening/opponent groups, CSV, verified engine reports, coverage and mistake examples | Real personal histories and large-library performance unverified; no automatic custom report builder |
+| C01–C08/T08 | Position card PNG, authored legal sequences, due reviews, portable progress | One authored answer line per card; alternative acceptable branches and native sharing acceptance remain open |
+| T07/T04 | Beginner progress, notation exercises, guided demonstrations and opt-in curriculum | Scripted demonstrations, not full guided opponent games; starter examples not comprehensive coverage |
+| S04 | Consolidated v2 backup includes cards/profiles/learning, preview and recovery journal | Legacy v1 import supported; full physical transfer, quota/interruption and multi-tab acceptance remain necessary |
+| U02/U03/U12/U13 | Context panels, board workspace, role-specific TV/phone presets and shared distance controls | Real iPhone, TV, Bluetooth, PiP, voice, narrow-window behavior not certified |
+
+Candidate `c169341`, [49079973448](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49079973448): preflight passed (653 unit tests, 2 skipped; 0 errors, 10 warnings), UX baseline and both release rehearsals passed; static build passed, core browser suite still running at inspection. Three consecutive candidate rehearsals passed, not proof all intermittent failures are resolved.
+
+Prior cancelled run 49079438723 logged failures for checkers PDN export, agreed draw undo and disconnected play. Source inspection identified outdated navigation into collapsed setup/saved-game controls and a stale Local Play heading. Prepare targeted corrections in `stabilization/browser-regressions`, based exactly on c169341, without pushing further commits to the active PR while its browser suite runs. Also lock Black's tournament player-name field, test both fixed names, and add a synthetic 121-group pagination/search regression. These are candidate corrections, not verified fixes; retain the original failed test evidence. New branch has no integrated CI evidence yet. No production changes, merge or release authorization.
+
+
+## Regression triage checkpoint
+
+PR 19 candidate c085dd2 passed 653 unit tests, UX baseline and both release rehearsals. Its full browser job was cancelled by subsequent fixes; partial log 49081517492 shows earlier checkers and disconnected-play cases no longer marked failed in the desktop portion, but other core failures remain. Do not infer full pass. Restore scenarios were still clicking a disabled merge button without mandatory preview. They now preview before injection, including the lock-stall scenario, and a new v2 late-quota regression tests rollback of games, players, cards, learning and account edits, then idempotent retry. The restore handler also requires a preview. Added explicit accessible names for existing statistics/player/clock/card/quick-settings controls, updated stale beginner completion assertions and bot saved-game disclosure interaction. These are source-inspected candidate fixes, not confirmed complete.
+
+Full browser acceptance now separates desktop Chromium and mobile WebKit into independent jobs, retains both suites and LAN checks, and uploads separate traces; desktop still publishes the static site artifact. Core actions have a 15-second default timeout, navigation 45 seconds; explicit longer waits remain in place. This avoids repeated 90-second missing-control timeouts consuming the whole 30-minute job. The prior serial run timed out before full evidence. No tests are removed. Latest exact candidate results pending.
+
+PR 20 CPU profile passed at 25k records. Both large browser profiles timed out waiting for the exact Group by label; cached-engine profile passed in each (Chromium 5066/119 ms, WebKit 6425/273 ms initial/cached). PR 20 corrects the selector within the results section and bounds action timeouts while preserving all 50k assertions. No measured 50k result yet. No merge or deployment, no production sync activation.
