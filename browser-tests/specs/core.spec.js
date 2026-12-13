@@ -792,3 +792,26 @@ test('board editor can compose a position and open a separate analysis copy',asy
  await page.getByRole('button',{name:'Undo edit',exact:true}).click();
  await expect(page.getByRole('button',{name:'b2 · empty',exact:true})).toBeVisible();
 });
+
+
+test('analysis position card creates a local PNG without changing selected position',async({page})=>{
+ await go(page,'analysis');
+ await move(page,'e2','e4');
+ await page.getByText('Share / Export',{exact:true}).click();
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await expect(dialog).toBeVisible();
+ await expect(dialog.getByLabel('Board orientation',{exact:true})).toHaveValue('black');
+ await dialog.getByLabel('Question',{exact:true}).fill('What would you play?');
+ await dialog.getByRole('button',{name:'Generate PNG',exact:true}).click();
+ const img=dialog.getByRole('img',{name:'Generated chess position card preview'});
+ await expect(img).toBeVisible();
+ await expect.poll(()=>img.evaluate(el=>el.naturalWidth)).toBe(960);
+ const download=dialog.getByRole('link',{name:'Save PNG',exact:true});
+ await expect(download).toHaveAttribute('download','chess-position.png');
+ const href=await download.getAttribute('href');
+ expect(await page.evaluate(async u=>{const b=await(await fetch(u)).arrayBuffer();return Array.from(new Uint8Array(b).slice(0,8));},href)).toEqual([137,80,78,71,13,10,26,10]);
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+});
