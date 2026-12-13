@@ -747,3 +747,26 @@ test('quick board settings are shared without resetting the game',async({page})=
  await go(page,'play');
  await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'e4',exact:true})).toBeVisible();
 });
+
+
+test('completed local game opens exact saved analysis and can start a rematch',async({page})=>{
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ for(const [from,to] of [['f2','f3'],['e7','e5'],['g2','g4'],['d8','h4']])await move(page,from,to);
+ await expect(page.getByText('Game complete',{exact:true})).toBeVisible();
+ const review=page.getByRole('link',{name:'Review game',exact:true});
+ await expect(review).toBeVisible();
+ const url=await review.getAttribute('href');
+ expect(url).toContain('&ply=4');
+ await review.click();
+ await expect(page.getByText('4 plies',{exact:true})).toBeVisible();
+ await expect(page.getByText('Checkmate',{exact:true})).toBeVisible();
+ await go(page,'play');
+ await page.getByRole('button',{name:'Saved games',exact:true}).click();
+ await page.locator('.saved-list button').filter({hasText:'0-1'}).first().click();
+ await expect(page.getByText('Game complete',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Rematch',exact:true}).click();
+ await expect(page.getByText('Game complete',{exact:true})).toBeHidden();
+ await expect(page.getByText('No moves yet.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+});
