@@ -5,7 +5,27 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Keep a single acceptance run for the latest candidate per PR. Obsolete
+# intermediate design commits need not queue full browser/release rehearsals.
+concurrency:
+  group: browser-acceptance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
