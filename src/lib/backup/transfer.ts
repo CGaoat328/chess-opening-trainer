@@ -44,7 +44,7 @@ export async function restoreBackup(b:Backup,onProgress:(message:string)=>void,r
  onProgress('Saving validated backup…');
  await publish({rows,edits});
  if(boardRestored)loadPreferences();
- return {games:rows.games.length,repertoire:added.length,reports:rows.reports.length,progress:rows.progress.length,
+ return {games:rows.games.length,gameConflicts:plan.summary.gameConflicts,repertoire:added.length,reports:rows.reports.length,progress:rows.progress.length,
   accounts,sessions:merged?.added??0,sessionConflicts:merged?.conflicts??0,goalsRestored,drills:drills.length,
   reviewEvents:rows.events.length,boardRestored,workspaces:rows.workspaces.length,players:rows.players.length,cards:rows.cards.length,learning:plan.learning.length,playerConflicts:plan.summary.playerConflicts,cardConflicts:plan.summary.cardConflicts,missingPlayers:plan.summary.missingPlayers};
  });

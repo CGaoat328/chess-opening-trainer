@@ -18,6 +18,7 @@ describe('backup merge preview',()=>{
   expect(p.summary.repertoire).toEqual({incoming:1,add:0,existing:1,ineligible:0});
   expect(p.summary.reports).toEqual({incoming:1,add:0,existing:0,ineligible:1});
   expect(p.rows.games.map(g=>g.id)).toEqual(['b']);
+  expect(p.summary.gameConflicts).toBe(1);
   expect(JSON.stringify([local,incoming])).toBe(before);
  });
  it('reports conflicting study sessions and respects the local settings policy',async()=>{
@@ -76,4 +77,13 @@ describe('merge integrity across recreational game IDs',()=>{
   await expect(planBackupMerge({...empty(),games:[games[0],collision]},empty())).rejects.toThrow(/tournament/i);
   expect((await planBackupMerge({...empty(),games:[game]},{...empty(),games:[games[0],collision]})).rows.games).toEqual([game]);
  });
+});
+
+it('compares JSON content without treating field order or omitted values as edits',async()=>{
+ const original={...game,paths:[[1,2],[3,4]],startFen:undefined};
+ const other={...Object.fromEntries(Object.entries(game).reverse()),paths:[[1,2],[3,4]]} as Game;
+ const current={...empty(),games:[original]};
+ expect((await planBackupMerge({...empty(),games:[other]},current)).summary.gameConflicts).toBe(0);
+ other.paths?.reverse();
+ expect((await planBackupMerge({...empty(),games:[other]},current)).summary.gameConflicts).toBe(1);
 });

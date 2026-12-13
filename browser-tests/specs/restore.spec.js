@@ -138,6 +138,18 @@ test('merge preview is read-only and recalculates after a prior restore',async({
  await expect(preview.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Games',exact:true})}).getByRole('cell')).toHaveText(['0','1','0']);
  await page.getByRole('button',{name:'Cancel',exact:true}).click();
  await expect(preview).toHaveCount(0);
+ const different=JSON.parse(file.buffer.toString());
+ different.games[0].pgn='1. d4 *';
+ await page.locator('input[type=file]').setInputFiles({...file,buffer:Buffer.from(JSON.stringify(different))});
+ await page.getByRole('button',{name:'Preview merge',exact:true}).click();
+ await expect(preview.getByText(/Game IDs with different contents: 1/)).toBeVisible();
+ await page.getByRole('button',{name:'Merge into this device'}).click();
+ await expect(page.getByText(/Different game versions kept local: 1/)).toBeVisible();
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download JSON backup'}).click();
+ const {readFile}=await import('node:fs/promises');
+ const result=JSON.parse(await readFile(await (await pending).path(),'utf8'));
+ expect(result.games).toEqual(JSON.parse(file.buffer.toString()).games);
  await page.goto('./my-games');
  await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
 });

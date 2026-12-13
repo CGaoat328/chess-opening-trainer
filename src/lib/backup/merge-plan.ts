@@ -12,6 +12,24 @@ function count<T extends {id:string}>(incoming:T[],existing:T[],eligible?:T[]):M
  return {incoming:incoming.length,add:(eligible??additions).length,existing:incoming.length-additions.length,ineligible:additions.length-(eligible??additions).length};
 }
 
+// Backups are JSON. Ignore object key order and omitted optional fields, but
+// keep array order (moves, rosters) and original PGN/PDN text significant.
+// Compare only collisions, without retaining another serialized library.
+function contents(record:unknown){
+ return JSON.stringify(record,(_,value)=>value&&typeof value==='object'&&!Array.isArray(value)
+  ?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
+}
+function conflicts<T extends {id:string}>(incoming:T[],current:T[]){
+ if(!incoming.length||!current.length)return 0;
+ const local=new Map(current.map(record=>[record.id,record]));
+ let different=0;
+ for(const record of incoming){
+  const prior=local.get(record.id);
+  if(prior&&contents(prior)!==contents(record))different++;
+ }
+ return different;
+}
+
 // Restore bypasses the interactive per-game write guards. Validate the final
 // merged state, independent of backup order. A pre-existing conflict in an
 // untouched competition must not block recovery of unrelated records.
@@ -57,9 +75,9 @@ export async function planBackupMerge(incoming:Backup,current:Backup,replaceBoar
  const sessions=incoming.trainingLog?.sessions??[];
  const profileIds=new Set([...(current.players??[]),...players].map(p=>p.id));
  const missingPlayers=new Set([...current.games,...games].flatMap(g=>[g.whitePlayerId,g.blackPlayerId,...(g.tournament?.plan.players??[])]).filter((id):id is string=>!!id&&!profileIds.has(id)));
- const conflicts=(a:{id:string}[],b:{id:string}[])=>{const map=new Map(b.map(r=>[r.id,JSON.stringify(r)]));return a.filter(r=>map.has(r.id)&&map.get(r.id)!==JSON.stringify(r)).length;};
  const summary={
   players:count(incoming.players??[],current.players??[]),cards:count(incoming.cards??[],current.cards??[]),learning:{incoming:incoming.learning?.length??0,add:learning.length,existing:(incoming.learning?.length??0)-learning.length,ineligible:0},
+  gameConflicts:conflicts(incoming.games,current.games),
   playerConflicts:conflicts(incoming.players??[],current.players??[]),cardConflicts:conflicts(incoming.cards??[],current.cards??[]),missingPlayers:missingPlayers.size,
   games:count(incoming.games,current.games,games),
   repertoire:count(incoming.repertoire,current.repertoire,repertoire),

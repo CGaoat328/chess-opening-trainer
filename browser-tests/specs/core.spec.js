@@ -1188,7 +1188,7 @@ test('completed guest game can be explicitly linked to existing players',async({
 });
 
 
-test('round-robin tournament saves a pairing and derives standings from the recorded result',async({page})=>{
+test('round-robin tournament saves a pairing and derives standings from the recorded result',async({page,browser,baseURL})=>{
  await go(page,'players');
  for(const name of ['Tournament A','Tournament B','Tournament C']){
   await page.getByLabel('Player name',{exact:true}).fill(name);
@@ -1222,6 +1222,33 @@ test('round-robin tournament saves a pairing and derives standings from the reco
  await expect(page.getByRole('link',{name:'Set up game',exact:true})).toHaveCount(2);
  await page.reload();
  await expect(page.getByText(/1\/3 games complete/)).toBeVisible();
+ const standings=await page.locator('tbody tr').allTextContents();
+ // Exercise in-app navigation after the hard reload. A second immediate
+ // document navigation hits a native WebKit optional assertion on Linux.
+ const menu=page.getByRole('button',{name:'Main menu',exact:true});
+ if(await menu.isVisible())await menu.click();
+ const nav=page.getByRole('navigation',{name:'Main navigation'});
+ await nav.locator('summary[aria-label="Settings"]').click();
+ await nav.getByRole('link',{name:'Backup & restore',exact:true}).click();
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download JSON backup'}).click();
+ const path=await (await pending).path();
+ const other=await browser.newContext({baseURL});
+ try{
+  const restored=await other.newPage();
+  for(const pass of [1,2]){
+   await go(restored,'backup');
+   await restored.locator('input[type=file]').setInputFiles(path);
+   await restored.getByRole('button',{name:'Preview merge',exact:true}).click();
+   await restored.getByRole('button',{name:'Merge into this device',exact:true}).click();
+   await expect(restored.getByText(pass===1?/Restored [1-9]\d* games/:/Restored 0 games/)).toBeVisible();
+   await go(restored,'tournaments');
+   await expect(restored.getByText(/1\/3 games complete/)).toBeVisible();
+   await expect(restored.locator('tbody tr')).toHaveText(standings);
+   await expect(restored.getByRole('link',{name:'Review',exact:true})).toHaveCount(1);
+   await expect(restored.getByRole('link',{name:'Set up game',exact:true})).toHaveCount(2);
+  }
+ }finally{await other.close();}
 });
 
 
