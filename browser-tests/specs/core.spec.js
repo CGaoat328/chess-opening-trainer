@@ -845,7 +845,9 @@ test('statistics uses identified completed games and keeps unknown outcomes sepa
  await expect(page.getByText(/1 unknown or incomplete results/)).toBeVisible();
  await expect(page.locator('.metric').filter({hasText:'Score'})).toContainText('100.0%');
  await page.getByLabel('Group by',{exact:true}).selectOption('opponent');
- await expect(page.getByRole('cell',{name:'TestBlack',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'TestBlack',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Games · TestBlack',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Analyze',exact:true})).toHaveCount(2);
  await page.getByLabel('Year',{exact:true}).selectOption('2025');
  await expect(page.getByText(/0 unknown or incomplete results/)).toBeVisible();
 });
