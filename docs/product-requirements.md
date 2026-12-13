@@ -56,6 +56,7 @@ The proposed release priorities below are review aids, not owner approvals. **E*
 | A07 | Clear distinction between public frequency, engine quality, preferred repertoire and personal results | S | E | Partial |
 | A08 | Personal notebook/linked concepts, compare positions, verified tactical explanations and endgame tablebases | P | I | Partial |
 | A09 | Optional human-like opponents, deeper engine adapters, master database and richer searches | P | O | New |
+| A10 | Lichess-inspired standard chess board editor: place, move and remove pieces, flip, set side/rights/counters, FEN transfer, basic legal-position checks and non-destructive analysis handoff; future position-card integration | U | E | Partial; prototype added |
 
 ## 4. Training and learning
 
