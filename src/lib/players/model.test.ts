@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {headToHead,validateProfile,validPlayerRefs,encodeProfiles,decodeProfiles} from './model';
+import {linkHistorical,canLinkHistorical,headToHead,validateProfile,validPlayerRefs,encodeProfiles,decodeProfiles} from './model';
 import type {Game} from '$lib/personal-history/history';
 const a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002',c='00000000-0000-4000-8000-000000000003';
 const game:Game={id:'local:1',source:'local',white:'Sam',black:'Sam',pgn:'',result:'1-0',date:'2026-12-12',opening:'',eco:'',url:'',importedAt:1,whitePlayerId:a,blackPlayerId:b};
@@ -22,5 +22,27 @@ describe('recreational player identities',()=>{
   expect(()=>validateProfile({...p,name:'   '})).toThrow();
   expect(validPlayerRefs({whitePlayerId:a,blackPlayerId:a})).toBe(false);
   expect(validPlayerRefs({whitePlayerId:a,blackPlayerId:b})).toBe(true);
+ });
+});
+
+describe('historical player assignment',()=>{
+ it('changes references only and permits explicit correction and removal',()=>{
+  const linked=linkHistorical(game,game,{whitePlayerId:b,blackPlayerId:c});
+  expect(linked).toEqual({...game,whitePlayerId:b,blackPlayerId:c});
+  expect(game.whitePlayerId).toBe(a);
+  const cleared=linkHistorical(linked,linked,{});
+  expect(cleared.whitePlayerId).toBeUndefined();
+  expect(cleared.blackPlayerId).toBeUndefined();
+  expect(cleared.pgn).toBe(game.pgn);
+  expect(cleared.importedAt).toBe(game.importedAt);
+ });
+ it('rejects unfinished, computer, imported, series and stale records',()=>{
+  expect(canLinkHistorical({...game,result:'*'})).toBe(false);
+  expect(canLinkHistorical({...game,mode:'computer'})).toBe(false);
+  expect(canLinkHistorical({...game,source:'pgn'})).toBe(false);
+  expect(canLinkHistorical({...game,series:{id:c,first:a,second:b,limit:3,format:'fixed',round:1}})).toBe(false);
+  expect(()=>linkHistorical({...game,importedAt:2},game,{whitePlayerId:a})).toThrow();
+  expect(()=>linkHistorical({...game,whitePlayerId:c},game,{})).toThrow();
+  expect(()=>linkHistorical(game,game,{whitePlayerId:a,blackPlayerId:a})).toThrow();
  });
 });
