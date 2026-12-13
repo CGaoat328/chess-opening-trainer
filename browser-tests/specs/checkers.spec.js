@@ -38,7 +38,7 @@ test('local checkers exports dated PDN for another library and scoped result fil
   await p.getByRole('button',{name:'Download JSON backup'}).click();
   await page.goto('./backup');
   await page.locator('input[type=file]').setInputFiles(await (await backup).path());
-  await page.getByRole('button',{name:'Merge into this device'}).click();
+  await page.getByRole('button',{name:'Preview merge',exact:true}).click();await page.getByRole('button',{name:'Merge into this device'}).click();
   await expect(page.getByText(/Restored 2 games/)).toBeVisible();
   await page.goto('./my-games');
   await page.getByText('More library filters').click();
