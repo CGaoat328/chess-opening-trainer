@@ -156,7 +156,7 @@
  function back(){if(current.parent!==null)select(current.parent);}
  function next(){if(current.children.length)select(current.children[0]);}
  function end(){let n=current;while(n.children.length)n=tree.nodes[n.children[0]];select(n.id);}
- function keys(e:KeyboardEvent){if(blocksNavigation(e)||promotion||tapping)return;const id=navigationTarget(tree,e.key);if(id!==null){e.preventDefault();select(id);}}
+ function keys(e:KeyboardEvent){if(cardSource||blocksNavigation(e)||promotion||tapping)return;const id=navigationTarget(tree,e.key);if(id!==null){e.preventDefault();select(id);}}
  function reset(){beforeReplacement();comments={};annotations={};activeWorkspace=null;workspaceName='';workspaceNotes='';tree=createTree();promotion=null;notice='';boardRevision++;}
  function load(){try{const raw=input.trim();if(!raw)throw Error('Paste a PGN or FEN first.');const study:Study=!raw.includes('\n')&&/^[prnbqkPRNBQK1-8]+(?:\/[prnbqkPRNBQK1-8]+){7}\s/.test(raw)?{tree:createTree(raw),comments:{},annotations:{}}:parseStudy(raw);
  beforeReplacement();tree=study.tree;comments=study.comments;annotations=study.annotations;activeWorkspace=null;workspaceName='';workspaceNotes='';promotion=null;notice='Position loaded. Browse the move tree to explore variations.';boardRevision++;}catch(e){notice='Could not load position or game: '+String(e);}}
