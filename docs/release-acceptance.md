@@ -71,3 +71,29 @@ The synthetic fixture includes original game records, repertoire, a fingerprinte
 4. Only after approval, integrate the reviewed candidate into main without force-pushing; the existing Pages workflow performs its checks and deploys. Confirm the expected build identity, public smoke tests and core workflows from a clean profile; separately check upgrade of a disposable test profile. If critical data loss, illegal moves, permission failures or core regressions appear, stop promotion and review rollback to the compatible artifact/commit with the owner.
 
 At review, the preceding HTTP-backup audit candidate `2675904` passed application validation, security audit, library benchmark, dependency experiment and sync pilot. Browser acceptance 49030010589 remained in progress. The new rehearsal requires integrated CI, and physical acceptance and release authorization remain outstanding.
+
+
+## Stacked prototype stabilization checkpoint
+
+Observed on candidate `d82269c`, [run 49079438723](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49079438723): preflight passed (653 tests, 2 skipped, 0 type errors, 10 warnings), UX baseline passed, and both Chromium and mobile WebKit release rehearsals passed. The prior candidate `7c6d017` also passed the rehearsal; its browser job was cancelled by superseding commits, not certified. Full browser acceptance on d82269c was running at inspection. Do not infer physical iPhone support from these results.
+
+The expanded rehearsal checks shared v1/v2 records, nonempty v2 profiles, multi-move cards, card review progress and learning completion after rollback and re-upgrade. An old build must not be used to edit records created by unsupported newer features. Preserve the full v2 export before rollback.
+
+### Owner acceptance pass (synthetic local data)
+
+| Scenario | Expected result | Status |
+| --- | --- | --- |
+| Desktop full, half and narrow windows: Play, Analysis, Cards | Board and essential controls remain usable, context scrolls independently where enabled | Not run on owner hardware |
+| iPhone Safari and installed Home Screen | Tap, drag, promotion, notation, offline cold launch and engine work | Not run |
+| Two-account and Lichess imports | Correct identity, original game links, repeat imports skip duplicates | Live import not run |
+| Personal statistics and report filtering | Correct account/date/quality coverage, group pagination and original-position drill-down | New regression pending |
+| Checkers editor, local play, tournament and clock | Legal moves, custom start retained, results persist | Owner acceptance not run |
+| Encrypted v2 export and isolated restore | All new collections and progress restored; conflicts keep local; no data cleared | Physical acceptance not run |
+| TV spectator and phone controller | Correct role, moves and reconnection, no host secrets shown | New preset acceptance pending |
+| Dictation, Bluetooth, PiP | Explicit confirmation, no unintended command, safe stationary test first | Not run |
+
+Keep `prototype/board-workspace` (draft PR 18) based on `feature/english-checkers-pdn` (draft PR 16). No merge into either base or deployment during this checkpoint. After the candidate is frozen, allow the full browser job to finish; frequent incremental commits cancel older runs. Review failures before adding scope, then repeat main-targeted integration checks with explicit approval. Production synchronization remains disabled.
+
+### Large-library follow-up
+
+Statistics renders up to 50 result groups and 25 selected games per page. Group search affects the display only; CSV retains the full filtered breakdown. Engine performance now requests only the selected search budget by report primary keys in batches of 64 eligible games; only games with reports need their full PGNs read for fingerprint verification (16 at a time). Cancel and budget/library changes invalidate in-progress verification without changing data. This avoids loading unrelated reports and all budgets together, but still retains verified reports for the selected budget and does not guarantee constant memory. No new database schema or measured speed claim. Added browser regressions for group search, budget changes and disconnected navigation to recent local-first routes. Latest candidate verification pending.
