@@ -1,5 +1,5 @@
-import {validateCard,encodeCardCollection,sameExercise,type SavedCard} from './card-collection';
-import {review,type Grade} from '$lib/personal-puzzles/schedule';
+import {validateCard,encodeCardCollection,sameExercise,recordCardReview,type SavedCard} from './card-collection';
+import type {Grade} from '$lib/personal-puzzles/schedule';
 function open():Promise<IDBDatabase>{
  return new Promise((resolve,reject)=>{
   const req=indexedDB.open('oct-position-cards',1);
@@ -56,7 +56,7 @@ export function reviewCard(id:string,expectedUpdatedAt:number,grade:Grade,stats:
   const q=store.get(id);q.onsuccess=()=>{try{
    const old=validateCard(q.result);
    if(old.updatedAt!==expectedUpdatedAt||!old.answer)throw Error('Card changed. Reopen before recording a review.');
-   const next=validateCard({...old,updatedAt:Math.max(now,old.updatedAt+1),progress:review(id,old.progress,grade,stats,Math.max(now,old.progress?.lastReviewed??0))});
+   const next=recordCardReview(old,grade,stats,now);
    store.put(next);set(next);
   }catch(e){fail(e);}};
  });
