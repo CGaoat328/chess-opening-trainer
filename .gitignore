@@ -24,3 +24,11 @@ vite.config.ts.timestamp-*
 /static/stockfish/
 scripts/.cache/
 .claude/
+
+# Local release rehearsals, synthetic benchmarks and browser evidence
+/.release-baseline/
+/.ux-upstream/
+/benchmark-results/
+/browser-tests/*-report/
+/browser-tests/*-results/
+/browser-tests/ux-evidence/

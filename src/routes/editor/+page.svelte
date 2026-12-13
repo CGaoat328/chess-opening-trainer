@@ -89,7 +89,7 @@
  h1,h2{font-size:18px;margin:0 0 4px}
  .editor-board{position:relative;min-width:0}
  .square-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));z-index:5}
- 
+
  .square-grid button{padding:0;border:0;border-radius:0;background:transparent;min-width:0;min-height:0;cursor:pointer}
  .square-grid button[aria-pressed=true]{background:transparent}.square-grid button.chosen,.square-grid button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
  .palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:8px 0}

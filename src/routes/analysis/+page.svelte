@@ -194,7 +194,7 @@
 <svelte:window onkeydown={keys} onpagehide={checkpoint}/>
 <svelte:head><title>Analysis Board | Chess Opening Trainer</title></svelte:head>
 <section class="wrap adaptive-board-workspace" class:distance class:with-rail={enabled&&showEvalRail}>
- 
+
  <div class="layout adaptive-columns">
   <section class="board-panel adaptive-board-column">
    <div class="adaptive-board-group">
@@ -241,7 +241,7 @@
       {#if current.nags?.length}<span>Glyphs {current.nags.map(n=>'$'+n).join(' ')}</span>{/if}
      </div>
     {/if}
-    
+
     <details><summary>Full move tree</summary><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div></details><div class="controls"><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div></div>
    <div class="workspace-section" hidden={!showPanel('Notes')}><div class="panel notes-panel"><h2>Position notes</h2>   <label>Position note<textarea rows="2" maxlength="2000" value={comments[tree.current]??''} oninput={e=>comment(e.currentTarget.value)}></textarea></label>
    {#if $preferences.drawing}<div class="controls">

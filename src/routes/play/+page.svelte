@@ -15,7 +15,7 @@
  let prototype=$derived(layout!=='current');
  let fit=$derived(layout==='fit');
  let compareLayouts=$state(false);
- 
+
  import {legalDestinations} from '$lib/board/interaction';
  import {onMount,onDestroy} from 'svelte';
  import {engine} from '$lib/engine/engine';
