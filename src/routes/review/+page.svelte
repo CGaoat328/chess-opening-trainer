@@ -1,4 +1,5 @@
 <script lang="ts">
+ import OrganizationActions from '$lib/game-organization/OrganizationActions.svelte';
  import {onMount} from 'svelte';
  import {readGame} from '$lib/personal-history/storage';
  import DistanceControls from '$lib/board/DistanceControls.svelte';
@@ -101,6 +102,7 @@
 	}
 
  let localReview=false;
+ let sourceGameId=$state('');
  let localReviewError=$state('');
  let restoredPosition:{ply:number;flipped:boolean}|undefined;
  snapshot({
@@ -127,6 +129,7 @@
    const ply=restoredPosition?.ply??Number(params.get('ply')??0);
    viewPly=Number.isSafeInteger(ply)&&ply>=0&&ply<=moves.length?ply:0;
    localReview=true;
+   sourceGameId=id;
   }catch(e){localReviewError=String(e);}
  });
 
@@ -545,6 +548,7 @@
 		analysing = false;
 		current = null;
   localReview=false;
+  sourceGameId='';
   if(new URLSearchParams(location.search).has('game'))replaceState(location.pathname,{});
 		report = null;
 		excursion = null;
@@ -760,6 +764,10 @@
 		</div>
 
 		<aside class="panel adaptive-context workspace-scroll-panel"><div class="review-heading"><h2>Game review</h2><details><summary>Options</summary><QuickBoardSettings/><label class="arrows-toggle"><input type="checkbox" bind:checked={showRail}/> Show evaluation bar</label><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance game review mode'}</button></details></div>
+   {#if sourceGameId}
+    <OrganizationActions ids={[sourceGameId]} position={excursion?undefined:{kind:'chess',ply:viewPly,fen:shownFen,side:flipped?'black':'white'}}/>
+   {/if}
+
 			<button class="btn btn-secondary back" onclick={closeGame}>← Games</button>
 
 			{#snippet nameChip(p: { name: string }, chip: string)}

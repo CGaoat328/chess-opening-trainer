@@ -1,4 +1,5 @@
 <script lang="ts">
+ import OrganizationActions from '$lib/game-organization/OrganizationActions.svelte';
  import {blocksNavigation} from '$lib/browse';
  import DistanceControls from '$lib/board/DistanceControls.svelte';
  let distance=$state(false);
@@ -93,6 +94,8 @@
  function queueDraft(data:ReturnType<typeof draftData>,id:string){if(!id)return;const signature=JSON.stringify(data);if(signature===lastQueued&&id===draftId)return;lastQueued=signature;const updatedAt=Math.max(Date.now(),draftCreated,draftStamp+1);draftStamp=updatedAt;const w:Workspace={...data,id,createdAt:draftCreated,updatedAt};if(alive)draftMessage='Saving recovery draft…';draftQueue=draftQueue.catch(()=>{}).then(async()=>{await saveDraft(w);if(alive&&id===draftId)draftMessage='Recovery draft saved.';if(alive)await refreshDrafts();}).catch(e=>{if(id===draftId)lastQueued='';if(alive)draftMessage='Recovery save failed: '+String(e)+' — check storage or remove an old draft (limit '+MAX_DRAFTS+').';});}
  function checkpoint(){if(draftReady&&draftEnabled&&meaningful())queueDraft(draftData(),draftId);}
  let returnGame=$state('');
+ let sourceGame=$state(''),sourceLine=$state.raw<number[]>([]);
+ let sourcePly=$derived(sourceLine.indexOf(tree.current));
  let traversingHistory=false;
  afterNavigate(navigation=>{traversingHistory=navigation.type==='popstate';});
  function captureHistory(){
@@ -100,7 +103,7 @@
   const active=activeWorkspace?{
    id:activeWorkspace.id,createdAt:activeWorkspace.createdAt,updatedAt:activeWorkspace.updatedAt
   }:null;
-  const view={workspace,name:workspaceName,panel,returnGame,active};
+  const view={workspace,name:workspaceName,panel,returnGame,active,sourceGame,sourceLine};
   // Large studies already use the IndexedDB recovery workspace.
   return JSON.stringify(view).length<=65536?view:null;
  }
@@ -122,12 +125,14 @@
     workspaceNotes=workspace.notes;
     panel=view.panel;
     returnGame=view.returnGame;
+    sourceGame=view.sourceGame??'';
+    sourceLine=view.sourceLine??[];
     activeWorkspace=view.active?{...workspace,...view.active}:null;
     boardRevision++;
    }catch{notice='This history entry could not be restored. Check Analysis recovery for a saved draft.';}
   }
  });
- function beforeReplacement(){returnGame='';tapping=false;firstSquare="";checkpoint();loadGeneration++;newDraftSession();}
+ function beforeReplacement(){returnGame='';sourceGame='';sourceLine=[];tapping=false;firstSquare="";checkpoint();loadGeneration++;newDraftSession();}
  function recoverDraft(w:Workspace){if(workspaceBusy||draftBusy)return;try{validateWorkspace(w);if(meaningful()&&!confirm('Replace current board with a copy of this recovery draft?'))return;beforeReplacement();tree=structuredClone(w.tree);comments=structuredClone(w.comments??{});annotations=structuredClone(w.annotations??{});orientation=w.orientation;workspaceName=w.name;workspaceNotes=w.notes;activeWorkspace=null;promotion=null;boardRevision++;draftMessage='Recovered draft as a new editing session; original draft retained.';}catch(e){draftMessage=String(e);}}
  async function removeDraft(w:Workspace){if(draftBusy||w.id===draftId||!confirm('Delete this recovery draft? Named workspaces are unchanged.'))return;draftBusy=true;try{await deleteDraft(w.id,w.updatedAt);await refreshDrafts();draftMessage='Recovery draft deleted.';}catch(e){draftMessage=String(e);}finally{draftBusy=false;}}
  $effect(()=>{if(!draftReady||!draftEnabled||!meaningful())return;const id=draftId,data=draftData();const timer=setTimeout(()=>queueDraft(data,id),400);return()=>clearTimeout(timer);});
@@ -164,6 +169,8 @@
  catch{study={tree:fromPgn(g.pgn),comments:{},annotations:{}};notice='Loaded only the main line. The saved PGN uses unsupported annotations.';}
  comments=study.comments;annotations=study.annotations;
  const t=study.tree,main=browseLine(t);
+ sourceGame=id;
+ sourceLine=main.map(node=>node.id);
  const key=params.get('position'),ply=params.get('ply'),expectedFen=params.get('fen');
  const candidate=ply!==null
   ?(/^\d+$/.test(ply)?main[Number(ply)]:undefined)
@@ -232,7 +239,7 @@
   if(remove&&!confirm('Delete '+current.san+' and its continuations from this board?'))return;
   checkpoint();
   const edited=editBranch({tree,comments,annotations},remove);
-  loadGeneration++;tree=edited.tree;comments=edited.comments;annotations=edited.annotations;
+  loadGeneration++;sourceLine=[];tree=edited.tree;comments=edited.comments;annotations=edited.annotations;
   tapping=false;firstSquare='';boardRevision++;
  }
  async function save(){if(!path.length||path.length===1){notice='Play at least one move before saving the current line.';return;}try{const count=await saveGames([await makeGame(pgn(),'pgn')]);notice=count?'Current line saved to My Games.':'This line is already in My Games.';}catch(e){notice=String(e);}}
@@ -279,7 +286,10 @@
   </section>
   <section class="side adaptive-context">
    <header class="context-heading"><h1>Analysis board</h1><details class="context-menu"><summary>Options</summary><div class="panel"><QuickBoardSettings/><a href={base+'/editor#'+new URLSearchParams({fen,side:orientation})} target="_blank" rel="noopener">Edit current position ↗</a>{#if !position.isGameOver()}<a href={base+'/play#'+new URLSearchParams({fen,side:orientation})} target="_blank" rel="noopener">Play from position ↗</a>{/if}<button aria-pressed={distance} onclick={e=>{distance=!distance;e.currentTarget.closest('details')?.removeAttribute('open');}}>{distance?'Exit distance mode':'Distance analysis mode'}</button><div class="controls"><button onclick={reset}>Reset board</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div><details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details></div></details><details class="context-menu"><summary>Share / Export</summary><div class="panel"><button onclick={()=>{cardSource={fen,orientation,root:path[0].fen,moves:path.slice(1).map(n=>n.uci)};}}>Create position card</button><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={()=>annotated(false)}>Copy annotated PGN</button><button onclick={()=>annotated(true)}>Download annotated PGN</button><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={()=>download(pgn(),'analysis-line.pgn')} disabled={path.length<2}>Download line</button></div></details></header>
-   {#if returnGame}<a href={returnGame}>Return to original game</a>{/if}
+    {#if returnGame}<a href={returnGame}>Return to original game</a>{/if}
+   {#if sourceGame}
+    <OrganizationActions ids={[sourceGame]} position={sourcePly>=0?{kind:'chess',ply:sourcePly,fen,side:orientation}:undefined}/>
+   {/if}
    <div class="workspace-switch" role="group" aria-label="Analysis workspace panels">{#each panels as p}<button aria-pressed={panel===p} onclick={()=>switchPanel(p)}>{p}</button>{/each}</div>
    <div class="workspace-content">
    <div class="workspace-section" hidden={!showPanel('Moves')}><div class="panel"><h2>Move notation</h2><LineBrowser {tree} onselect={select}/>

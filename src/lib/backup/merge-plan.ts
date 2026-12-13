@@ -4,6 +4,7 @@ import {tournamentStatus} from '$lib/players/tournament';
 import {missing,matchingReports,type Backup} from './model';
 import {encodeProfiles} from '$lib/players/model';
 import {encodeCardCollection} from '$lib/board/card-collection';
+import {emptyOrganization,mergeOrganization} from '$lib/game-organization/model';
 import {mergeTrainingLog} from './training';
 
 export type MergeCount={incoming:number;add:number;existing:number;ineligible:number};
@@ -62,6 +63,9 @@ export async function planBackupMerge(incoming:Backup,current:Backup,replaceBoar
  const learning=(incoming.learning??[]).filter(id=>!(current.learning??[]).includes(id));
  const games=missing(incoming.games,current.games);
  validateCompetitions(games,current.games);
+ const organization=incoming.organization?mergeOrganization(
+  current.organization??emptyOrganization(),incoming.organization,incoming.games,[...current.games,...games]
+ ):null;
  const reports=await matchingReports(missing(incoming.reports,current.reports),[...current.games,...games]);
  const repertoire=missing(incoming.repertoire,current.repertoire);
  const progress=missing(incoming.progress,current.progress);
@@ -77,6 +81,7 @@ export async function planBackupMerge(incoming:Backup,current:Backup,replaceBoar
  const missingPlayers=new Set([...current.games,...games].flatMap(g=>[g.whitePlayerId,g.blackPlayerId,...(g.tournament?.plan.players??[])]).filter((id):id is string=>!!id&&!profileIds.has(id)));
  const summary={
   players:count(incoming.players??[],current.players??[]),cards:count(incoming.cards??[],current.cards??[]),learning:{incoming:incoming.learning?.length??0,add:learning.length,existing:(incoming.learning?.length??0)-learning.length,ineligible:0},
+  organizationCollections:organization?.collections??0,organizedGames:organization?.organizedGames??0,organizationConflicts:organization?.conflicts??0,organizationSkipped:organization?.skipped??0,
   gameConflicts:conflicts(incoming.games,current.games),
   playerConflicts:conflicts(incoming.players??[],current.players??[]),cardConflicts:conflicts(incoming.cards??[],current.cards??[]),missingPlayers:missingPlayers.size,
   games:count(incoming.games,current.games,games),
@@ -89,6 +94,6 @@ export async function planBackupMerge(incoming:Backup,current:Backup,replaceBoar
   sessions:{incoming:sessions.length,add:training?.added??0,existing:sessions.length-(training?.added??0),ineligible:0},
   sessionConflicts:training?.conflicts??0,goalsRestored,boardRestored,accounts
  };
- return {rows:{games,reports,progress,events,workspaces,players,cards},learning,repertoire,drills,training,summary};
+ return {rows:{games,reports,progress,events,workspaces,players,cards},learning,repertoire,drills,training,organization,summary};
 }
 export type MergePreview=Awaited<ReturnType<typeof planBackupMerge>>['summary'];

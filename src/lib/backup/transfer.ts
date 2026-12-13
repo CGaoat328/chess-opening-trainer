@@ -13,8 +13,9 @@ import {planBackupMerge} from './merge-plan';
 import {listProfiles} from '$lib/players/storage';
 import {listCards} from '$lib/board/card-storage';
 import {decodeLearning,learningKey} from '$lib/lessons/learning';
+import {organizationKey,decodeOrganization} from '$lib/game-organization/model';
 export const exportBackup=coordinated(snapshot);
-async function snapshot():Promise<Backup>{const [games,engine,progress,reviewEvents,workspaces,players,cards]=await Promise.all([readGames(),reports(),readProgress(),readReviewEvents(),listWorkspaces(),listProfiles(),listCards()]);return {format:'personal-chess-backup',version:2,createdAt:new Date().toISOString(),games,repertoire:listLines(),reports:engine,progress,accounts:localStorage.getItem('personal-explorer-accounts')||'',reviewEvents,workspaces,players,cards,learning:decodeLearning(localStorage.getItem(learningKey)),...(localStorage.getItem(boardKey)!==null?{boardPreferences:normalize(JSON.parse(localStorage.getItem(boardKey)!))}:{}),...(localStorage.getItem(storageKey)!==null?{trainingLog:readLog(localStorage)}:{}),...(localStorage.getItem(masteryKey)!==null?{drillEvents:readEvents(localStorage)}:{})};}
+async function snapshot():Promise<Backup>{const [games,engine,progress,reviewEvents,workspaces,players,cards]=await Promise.all([readGames(),reports(),readProgress(),readReviewEvents(),listWorkspaces(),listProfiles(),listCards()]);const metadata=localStorage.getItem(organizationKey);return {...(metadata!==null?{organization:decodeOrganization(metadata)}:{}),format:'personal-chess-backup',version:2,createdAt:new Date().toISOString(),games,repertoire:listLines(),reports:engine,progress,accounts:localStorage.getItem('personal-explorer-accounts')||'',reviewEvents,workspaces,players,cards,learning:decodeLearning(localStorage.getItem(learningKey)),...(localStorage.getItem(boardKey)!==null?{boardPreferences:normalize(JSON.parse(localStorage.getItem(boardKey)!))}:{}),...(localStorage.getItem(storageKey)!==null?{trainingLog:readLog(localStorage)}:{}),...(localStorage.getItem(masteryKey)!==null?{drillEvents:readEvents(localStorage)}:{})};}
 export const previewBackup=coordinated(async (b:Backup,replaceBoard:boolean=false)=>{
  const plan=await planBackupMerge(decode(JSON.stringify(b)),await snapshot(),replaceBoard);
  return plan.summary;
@@ -24,7 +25,7 @@ export async function restoreBackup(b:Backup,onProgress:(message:string)=>void,r
  if(!navigator.locks&&!confirm('This browser cannot lock other tabs. Close every other trainer tab before restoring. Continue?'))throw Error('Restore cancelled.');
  onProgress('Validating restore…');
  b=decode(JSON.stringify(b));
- const before=new Map([linesKey,ACCOUNT_KEY,storageKey,masteryKey,boardKey,learningKey].map(key=>[key,localStorage.getItem(key)] as const));
+ const before=new Map([linesKey,ACCOUNT_KEY,storageKey,masteryKey,boardKey,learningKey,organizationKey].map(key=>[key,localStorage.getItem(key)] as const));
  const current=await snapshot();
  const plan=await planBackupMerge(b,current,replaceBoard),rows=plan.rows;
  const edits:{key:string;before:string|null;after:string}[]=[];
@@ -41,10 +42,12 @@ export async function restoreBackup(b:Backup,onProgress:(message:string)=>void,r
  if(plan.learning.length)edit(learningKey,JSON.stringify([...(current.learning??[]),...plan.learning]));
  const boardRestored=plan.summary.boardRestored;
  if(boardRestored&&b.boardPreferences)edit(boardKey,JSON.stringify(normalize(b.boardPreferences)));
+ if(plan.organization&&(plan.summary.organizationCollections||plan.summary.organizedGames))
+  edit(organizationKey,JSON.stringify(plan.organization.value));
  onProgress('Saving validated backup…');
  await publish({rows,edits});
  if(boardRestored)loadPreferences();
- return {games:rows.games.length,gameConflicts:plan.summary.gameConflicts,repertoire:added.length,reports:rows.reports.length,progress:rows.progress.length,
+ return {organizedGames:plan.summary.organizedGames,organizationCollections:plan.summary.organizationCollections,games:rows.games.length,gameConflicts:plan.summary.gameConflicts,repertoire:added.length,reports:rows.reports.length,progress:rows.progress.length,
   accounts,sessions:merged?.added??0,sessionConflicts:merged?.conflicts??0,goalsRestored,drills:drills.length,
   reviewEvents:rows.events.length,boardRestored,workspaces:rows.workspaces.length,players:rows.players.length,cards:rows.cards.length,learning:plan.learning.length,playerConflicts:plan.summary.playerConflicts,cardConflicts:plan.summary.cardConflicts,missingPlayers:plan.summary.missingPlayers};
  });

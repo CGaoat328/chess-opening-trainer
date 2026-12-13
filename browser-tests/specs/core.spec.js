@@ -321,6 +321,12 @@ test('PDN files validate before saving, replay and round trip without duplicates
  await page.locator('.game').filter({hasText:'Hill'}).click();
  await page.getByRole('button',{name:'3. 9x18'}).click();
  await expect(page.locator('.nav span')).toHaveText('5 / 5');
+ await page.getByText('Organize game',{exact:true}).click();
+ await page.getByRole('button',{name:'Bookmark this position',exact:true}).click();
+ await expect(page.getByRole('link',{name:'Turn 5 · white',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'First move',exact:true}).click();
+ await page.getByRole('link',{name:'Turn 5 · white',exact:true}).click();
+ await expect(page.locator('.nav span')).toHaveText('5 / 5');
  const pending=page.waitForEvent('download');
  await page.getByRole('button',{name:'Export filtered PDNs'}).click();
  const file=await pending;
@@ -1716,4 +1722,94 @@ test('Train resumes a saved interrupted computer turn with exactly one reply',as
  await page.reload();
  await expect(page.getByText('Your move',{exact:true})).toBeVisible();
  await expect.poll(checkpoint).toMatchObject(saved);
+});
+
+test('organizes originals, restores bookmarks and transfers organization without changing statistics',async({page,browser,baseURL})=>{
+ await go(page,'my-games');
+ const pgn='[Event "Organization fixture"]\n[White "Owner"]\n[Black "Guest"]\n[Result "1-0"]\n\n1. e4 e5 1-0';
+ await page.locator('input[type=file]').setInputFiles({name:'fixture.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.locator('.game').filter({hasText:'Owner'}).click();
+ await page.getByRole('button',{name:'1. e4',exact:true}).click();
+ const organize=(name='Organize game')=>page.getByText(name,{exact:true});
+ await organize().click();
+ for(const name of ['Study set','Opening set']){
+  await page.getByLabel('New collection',{exact:true}).fill(name);
+  await page.getByRole('button',{name:'Create collection',exact:true}).click();
+  await expect(page.getByText('Collection created.',{exact:true})).toBeVisible();
+  await page.getByLabel('Collection',{exact:true}).selectOption({label:name});
+  await page.getByRole('button',{name:'Add to collection',exact:true}).click();
+  await expect(page.getByText('Games added to collection.',{exact:true})).toBeVisible();
+ }
+ for(const tag of ['opening','example']){
+  await page.getByLabel('Tag',{exact:true}).fill(tag);
+  await page.getByRole('button',{name:'Add tag',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Remove tag '+tag})).toBeVisible();
+ }
+ await page.getByRole('button',{name:'Bookmark this position',exact:true}).click();
+ await expect(page.getByRole('link',{name:'Ply 1 · white',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Analyze game with Stockfish',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Game review',exact:true})).toBeVisible();
+ await organize().click();
+ await page.getByRole('button',{name:'Add to favourites',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Remove from favourites',exact:true})).toBeVisible();
+ await go(page,'my-games');
+ await page.locator('.game').filter({hasText:'Owner'}).click();
+ await page.getByRole('link',{name:'Explore variations',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Analysis board',exact:true})).toBeVisible();
+ await organize().click();
+ await expect(page.getByRole('button',{name:'Remove from favourites',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Archive game',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Restore game',exact:true})).toBeVisible();
+ await go(page,'my-games');
+ await expect(page.getByText('0 matching games',{exact:true})).toBeVisible();
+ await page.getByText('Game organization filters',{exact:true}).click();
+ await page.getByLabel('Archive visibility',{exact:true}).selectOption('archived');
+ await page.getByLabel('Filter by collection',{exact:true}).selectOption({label:'Opening set'});
+ await page.getByLabel('Filter by tag',{exact:true}).selectOption('example');
+ await page.getByLabel('Search games').fill('opening set example');
+ await page.getByLabel('Favourites only',{exact:true}).check();
+ await page.getByLabel('Bookmarked games only',{exact:true}).check();
+ await expect(page.getByText('1 matching games',{exact:true})).toBeVisible();
+ await page.locator('.game').filter({hasText:'Owner'}).click();
+ await organize().click();
+ await page.getByRole('link',{name:'Ply 1 · white',exact:true}).click();
+ await expect(page).toHaveURL(/&ply=1&fen=/);
+ await expect(page.locator('.notation .active')).toHaveText('1. e4');
+ await page.evaluate(()=>localStorage.setItem('personal-explorer-accounts','pgn:Owner'));
+ await go(page,'statistics');
+ await expect(page.getByText(/1 unique matching standard chess games/)).toBeVisible();
+ await go(page,'backup');
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download JSON backup',exact:true}).click();
+ const file=await (await pending).path();
+ const backup=JSON.parse(await readFile(file,'utf8'));
+ expect(backup.games).toHaveLength(1);
+ expect(backup.games[0].pgn).toBe(pgn);
+ expect(backup.organization.games).toEqual([
+  expect.objectContaining({archived:true,favourite:true,tags:['opening','example'],collections:expect.any(Array),
+   bookmarks:[expect.objectContaining({ply:1,side:'white'})]})
+ ]);
+ expect(backup.organization.games[0].collections).toHaveLength(2);
+ const other=await browser.newContext({baseURL});
+ try{
+  const restored=await other.newPage();
+  for(const count of [1,0]){
+   await go(restored,'backup');
+   await restored.locator('input[type=file]').setInputFiles(file);
+   await restored.getByRole('button',{name:'Preview merge',exact:true}).click();
+   await restored.getByRole('button',{name:'Merge into this device',exact:true}).click();
+   await expect(restored.getByText(new RegExp('Restored '+count+' games'))).toBeVisible();
+  }
+  await go(restored,'my-games');
+  await restored.getByText('Game organization filters',{exact:true}).click();
+  await restored.getByLabel('Archive visibility',{exact:true}).selectOption('archived');
+  await restored.getByLabel('Select games for bulk organization',{exact:true}).check();
+  await restored.getByRole('button',{name:'Select visible games',exact:true}).click();
+  await restored.getByText('Organize selected games',{exact:true}).click();
+  await restored.getByRole('button',{name:'Restore selected games',exact:true}).click();
+  await expect(restored.getByText('0 matching games',{exact:true})).toBeVisible();
+  await restored.getByLabel('Archive visibility',{exact:true}).selectOption('active');
+  await expect(restored.locator('.game').filter({hasText:'Owner'})).toHaveCount(1);
+ }finally{await other.close();}
 });
