@@ -39,7 +39,6 @@
  let requestedKind=$state<'chess'|'checkers'|null>(null);
  let profiles=$state.raw<PlayerProfile[]>([]),setupWhite=$state(''),setupBlack=$state(''),whitePlayerId=$state<string|undefined>(undefined),blackPlayerId=$state<string|undefined>(undefined),profileError=$state('');
  const availableProfiles=$derived(profiles.filter(p=>!p.archived));
- const samePlayer=$derived(setupMode!=='computer'&&!!setupWhite&&setupWhite===setupBlack);
  async function refreshProfiles(){try{profiles=await listProfiles();if(!profiles.some(p=>p.id===setupWhite&&!p.archived))setupWhite='';if(!profiles.some(p=>p.id===setupBlack&&!p.archived))setupBlack='';profileError='';}catch(e){profileError='Unable to read saved players: '+String(e);}}
  function setupPlayers(){if(setupMode==='computer')return undefined;const w=availableProfiles.find(p=>p.id===setupWhite),b=availableProfiles.find(p=>p.id===setupBlack);return {white:w?.name??'White',black:b?.name??'Black',whitePlayerId:w?.id,blackPlayerId:b?.id};}
  function renamePlayer(side:'white'|'black'){if(side==='white')whitePlayerId=undefined;else blackPlayerId=undefined;persist();}
@@ -48,15 +47,16 @@
  type Color='white'|'black';
  let mode=$state<Mode>('local'),humanColor=$state<Color>('white'),difficulty=$state<Difficulty>('medium');
  let setupMode=$state<Mode>('local'),setupColor=$state<Color>('white'),setupDifficulty=$state<Difficulty>('medium');
+ const samePlayer=$derived(setupMode!=='computer'&&!!setupWhite&&setupWhite===setupBlack);
  let botThinking=$state(false),botError=$state(''),botToken=0,botTimer:ReturnType<typeof setTimeout>|undefined;
  let chess=new Chess();
  let resigned=$state(false),catalogue=$state.raw<Catalogue|null>(null),openingPath=$state<string[]>([chess.fen()]);
  let namedOpening=$derived(catalogue?identify(catalogue,openingPath)[0]:undefined);
- let liveChess=$derived(variant==='chess'&&!status.startsWith('Game ended:')&&!promotion);
- let finished=$derived(variant==='chess'?status.startsWith('Game ended:'):checkers.result!=='*');
  let boardFen=$state(chess.fen()),boardTurn=$state<Color>('white'),boardOrientation=$state<Color>('white'),boardDests=$state.raw(new Map<Key,Key[]>()),boardMovable=$state<Color|undefined>(undefined),boardCheck=$state(false),boardLast=$state<[Key,Key]|undefined>(undefined),boardRevision=$state(0);
  let chessMoves=$state<string[]>([]),scoreMoves=$state<{san:string;before:string}[]>([]),promotion=$state<{from:Square;to:Square}|null>(null);
  let checkers=$state<Position>(initial()),paths=$state<number[][]>([]),prefix=$state<number[]>([]);
+ let liveChess=$derived(variant==='chess'&&!status.startsWith('Game ended:')&&!promotion);
+ let finished=$derived(variant==='chess'?status.startsWith('Game ended:'):checkers.result!=='*');
  let drawOffer=$state<Game['drawOffer']>(),drawReason=$state('');
  const claims=$derived(variant==='checkers'&&checkers.result==='*'&&!prefix.length?drawClaims(replay(paths)):{quiet:false,repeat:[]});
  function finishDraw(reason:string){
