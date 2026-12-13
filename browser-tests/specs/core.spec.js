@@ -1160,3 +1160,31 @@ test('multi-move card plays the saved replies and persists a due review',async({
  await expect(page.getByText(/Reviewed 1 times/)).toBeVisible();
  await expect(page.getByText('Answer: e4 e5 Nf3',{exact:true})).toBeHidden();
 });
+
+
+test('guided learning demonstrates development and saves notation completion',async({page})=>{
+ await go(page,'guided-learning');
+ await expect(page.getByRole('heading',{name:'Develop pieces and castle',exact:true})).toBeVisible();
+ await move(page,'e2','e4');await move(page,'g1','f3');await move(page,'f1','c4');await move(page,'e1','g1');
+ await expect(page.getByRole('link',{name:'Play a new game from here',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Develop pieces and castle — completed',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'1. Which square is e4?',exact:true}).click();
+ await page.getByRole('button',{name:'Choose square d4',exact:true}).click();
+ await expect(page.getByText('Not quite. Try again.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Choose square e4',exact:true}).click();
+ await expect(page.getByRole('button',{name:'1. Which square is e4? — completed',exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'1. Which square is e4? — completed',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Develop pieces and castle — completed',exact:true})).toBeVisible();
+});
+
+test('optional opening curriculum adds one chosen line and links to existing repertoire',async({page})=>{
+ await go(page,'curriculum');
+ const row=page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Optional starter repertoire',exact:true})}).locator('.item').filter({has:page.getByText('Scotch Game — first decisions',{exact:true})});
+ await row.getByRole('button',{name:'Add to repertoire',exact:true}).click();
+ await expect(row.getByRole('link',{name:'Open saved line',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:"Today's prepared lines · 1 due",exact:true})).toBeVisible();
+ await row.getByRole('link',{name:'Open saved line',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Scotch Game — first decisions',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Practise this line',exact:true})).toBeVisible();
+});
