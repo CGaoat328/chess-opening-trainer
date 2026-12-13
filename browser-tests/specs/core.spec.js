@@ -996,3 +996,28 @@ test('fixed match series alternates colours and restores the latest round from m
  await expect(page.locator('.series-score')).toContainText('Round 2');
  await expect(page.locator('.series-score')).toContainText('Series A 0 – 1 Series B');
 });
+
+
+test('casual chess clock starts paused, survives reload and records an agreed draw',async({page})=>{
+ await go(page,'play');
+ await page.getByRole('button',{name:'New game',exact:true}).click();
+ await page.getByText('Chess clock (optional)',{exact:true}).click();
+ await page.getByLabel('Time control',{exact:true}).selectOption('60');
+ await page.getByLabel('Increment',{exact:true}).selectOption('2');
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.locator('.clock-panel')).toContainText('1:00');
+ await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Start / resume clock',exact:true}).click();
+ await move(page,'e2','e4');
+ await page.getByRole('button',{name:'Pause clock',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeVisible();
+ await expect(page.locator('.clock-values')).toContainText('White');
+ await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();
+ await page.getByText('Finish game',{exact:true}).click();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Agree draw',exact:true}).click();
+ await expect(page.getByText('Game ended: 1/2-1/2 · Draw agreed',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Rematch',exact:true})).toBeEnabled();
+});
