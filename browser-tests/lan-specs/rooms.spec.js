@@ -300,6 +300,11 @@ test('timed chess starts and pauses on host command, then saves an agreed draw',
   await expect(w.getByLabel('Enter or dictate move')).toBeEnabled();await command(w,'e4');
   await expect(page.getByText(/Running: black/)).toBeVisible();
   await page.getByRole('button',{name:'Pause clock',exact:true}).click();
+  // The initial clock is also paused. Both independently polling clients
+  // must see the host's pause after start and e4 before White offers a draw.
+  await expect(w.locator('.room-status')).toContainText('Revision 3 · white');
+  await expect(b.locator('.room-status')).toContainText('Revision 3 · black');
+  await expect(w.getByText(/Clock paused · \+2s/)).toBeVisible();
   await expect(b.getByText(/Clock paused · \+2s/)).toBeVisible();
   await w.getByRole('button',{name:'Offer chess draw'}).click();
   await expect(b.getByText('Draw offered by white.')).toBeVisible();
