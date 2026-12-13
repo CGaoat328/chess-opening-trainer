@@ -33,6 +33,7 @@ async function ready(page,version){
 }
 async function restore(page,data,added){
  await page.locator('input[type=file]').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+ await expect(page.getByRole('button',{name:'Merge into this device',exact:true})).toBeVisible();
  const preview=page.getByRole('button',{name:'Preview merge',exact:true});if(await preview.count())await preview.click();
  await page.getByRole('button',{name:'Merge into this device',exact:true}).click();
  await expect(page.getByText(new RegExp('Restored '+added+' games'))).toBeVisible();
