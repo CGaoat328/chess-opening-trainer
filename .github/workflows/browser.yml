@@ -1,7 +1,7 @@
 name: Browser acceptance
 on:
   pull_request:
-    branches: [main, feature/board-settings-tactics, feature/english-checkers-pdn]
+    branches: [main, feature/board-settings-tactics, feature/english-checkers-pdn, prototype/board-workspace]
   workflow_dispatch:
 permissions:
   contents: read
