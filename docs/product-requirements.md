@@ -70,6 +70,7 @@ The proposed release priorities below are review aids, not owner approvals. **E*
 | T07 | Endgame, notation, coordinates, fundamentals and visualization practice appropriate to player level | U/P | I | Partial |
 | T08 | Spaced repetition, daily practice, progress and learning metrics; keep optional as user becomes recreational | P, supports U | I | C |
 | T09 | Retain exploratory study and training as different states; never count revealed answers as independent success | S | E | C |
+| T10 | Beginner-first guided course accessible from Home/Train: no assumed chess knowledge or notation, plain age-neutral instructions, setup/goal/turns/piece moves/check/checkmate/draws, legal interactive practice and optional deeper rules, first-game handoff in a few minutes at learner's pace | U | E | Partial; prototype expanded |
 
 ## 5. Chess position cards
 
