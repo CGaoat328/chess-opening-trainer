@@ -1,7 +1,7 @@
 name: Prototype scale acceptance
 on:
   pull_request:
-    branches: [stabilization/browser-regressions]
+    branches: [main, stabilization/browser-regressions]
     paths:
       - '.github/workflows/prototype-scale.yml'
       - 'src/lib/personal-history/library-benchmark.test.ts'
