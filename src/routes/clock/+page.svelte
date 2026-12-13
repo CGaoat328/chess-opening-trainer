@@ -5,7 +5,7 @@
  const key='oct-physical-clock-v1';
  let clock=$state(makeClock(300,0)),side=$state<ClockSide>('white'),seconds=$state(300),increment=$state(0),started=$state<number|null>(null),tick=$state(0),message=$state(''),settingsOpen=$state(false),rotateTop=$state(true);
  let shown=$derived.by(()=>{tick;return snapshot();});
- let flagged=$derived(remaining(shown,side)===0);
+ let flagged=$derived(shown.whiteMs===0||shown.blackMs===0);
  let wake:WakeLockSentinel|null=null,wakeRequested=false;
  function snapshot(){return started===null?{...clock}:charge(clock,side,performance.now()-started);}
  function store(){
@@ -20,7 +20,7 @@
  function releaseWake(){const lock=wake;wake=null;if(lock)void lock.release().catch(()=>{});}
  function pause(){clock=snapshot();started=null;tick++;store();releaseWake();}
  function start(){
-  if(started!==null||remaining(clock,side)===0||settingsOpen)return;
+  if(started!==null||flagged||settingsOpen)return;
   started=performance.now();message='';tick++;void requestWake();
  }
  function tap(color:ClockSide){
@@ -35,7 +35,7 @@
   clock=makeClock(seconds,increment);side='white';settingsOpen=false;message='New clock ready. White moves first.';tick++;store();
  }
  function options(){if(started!==null)pause();settingsOpen=!settingsOpen;}
- function changeFirst(e:Event){if(started!==null)return;side=(e.currentTarget as HTMLSelectElement).value==='black'?'black':'white';store();}
+ function changeFirst(e:Event){if(started!==null||flagged)return;side=(e.currentTarget as HTMLSelectElement).value==='black'?'black':'white';store();}
  beforeNavigate(()=>{if(started!==null)pause();});
  onMount(()=>{
   try{
@@ -52,7 +52,7 @@
 <svelte:head><title>Physical chess clock | OpenChessTrainer</title></svelte:head>
 <section class="clock">
  <header><div><h1>Chess clock</h1><p>Place your phone beside a physical board. Tap your own clock after completing a move.</p></div><button onclick={options} aria-expanded={settingsOpen}>Clock settings</button></header>
- {#if settingsOpen}<section class="settings"><label>Minutes per player <select bind:value={seconds}>{#each [60,180,300,600,900,1800,3600] as sec}<option value={sec}>{sec/60}</option>{/each}</select></label><label>Increment (seconds) <select bind:value={increment}>{#each [0,1,2,3,5,10,30] as sec}<option value={sec}>{sec}</option>{/each}</select></label><button onclick={reset}>Apply and reset</button><label>Side to move <select value={side} onchange={changeFirst}><option value="white">White</option><option value="black">Black</option></select></label><label><input type="checkbox" bind:checked={rotateTop} onchange={store}/> Rotate Black display for opposite seating</label><button onclick={()=>settingsOpen=false}>Close settings</button></section>{/if}
+ {#if settingsOpen}<section class="settings"><label>Minutes per player <select bind:value={seconds}>{#each [60,180,300,600,900,1800,3600] as sec}<option value={sec}>{sec/60}</option>{/each}</select></label><label>Increment (seconds) <select bind:value={increment}>{#each [0,1,2,3,5,10,30] as sec}<option value={sec}>{sec}</option>{/each}</select></label><button onclick={reset}>Apply and reset</button><label>Side to move <select value={side} onchange={changeFirst} disabled={flagged}><option value="white">White</option><option value="black">Black</option></select></label><label><input type="checkbox" bind:checked={rotateTop} onchange={store}/> Rotate Black display for opposite seating</label><button onclick={()=>settingsOpen=false}>Close settings</button></section>{/if}
  <div class="pads">
   {#each ['black','white'] as color}
    <button class="pad" class:dark={color==='black'} class:active={side===color&&started!==null} class:flag={side===color&&flagged} disabled={started===null||side!==color||flagged} aria-label={(color==='white'?'White':'Black')+' clock: '+displayTime(remaining(shown,color as ClockSide))} onclick={()=>tap(color as ClockSide)}>
