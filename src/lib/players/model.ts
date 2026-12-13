@@ -32,3 +32,19 @@ export function headToHead(games:Game[],first:string,second:string,kind:'chess'|
  rows.sort((a,b)=>b.game.date.localeCompare(a.game.date)||b.game.importedAt-a.game.importedAt);
  return {totals,rows};
 }
+
+/** Only completed recreational local games may be relinked. Series identities
+ * are part of the match contract and cannot be changed by this workflow. */
+export function canLinkHistorical(g:Game){
+ return g.source==='local'&&g.mode!=='computer'&&!g.series&&['1-0','0-1','1/2-1/2'].includes(g.result);
+}
+export function linkHistorical(current:Game,expected:Game,refs:PlayerRefs):Game{
+ if(!canLinkHistorical(current)||current.id!==expected.id)throw Error('Only completed, non-series recreational games can be linked.');
+ if(current.importedAt!==expected.importedAt||current.result!==expected.result||current.pgn!==expected.pgn||current.pdn!==expected.pdn||current.white!==expected.white||current.black!==expected.black||current.whitePlayerId!==expected.whitePlayerId||current.blackPlayerId!==expected.blackPlayerId)throw Error('Game changed in another tab. Reopen the record before linking.');
+ if(!validPlayerRefs(refs))throw Error('Choose distinct player profiles.');
+ const next={...current};
+ delete next.whitePlayerId;delete next.blackPlayerId;
+ if(refs.whitePlayerId)next.whitePlayerId=refs.whitePlayerId;
+ if(refs.blackPlayerId)next.blackPlayerId=refs.blackPlayerId;
+ return next;
+}
