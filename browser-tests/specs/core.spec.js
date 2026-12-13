@@ -26,7 +26,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards','players']){
+ for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards','players','clock']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
@@ -1020,4 +1020,48 @@ test('casual chess clock starts paused, survives reload and records an agreed dr
  await page.getByRole('button',{name:'Agree draw',exact:true}).click();
  await expect(page.getByText('Game ended: 1/2-1/2 · Draw agreed',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Rematch',exact:true})).toBeEnabled();
+});
+
+
+test('physical chess clock switches active player and reloads paused',async({page})=>{
+ await go(page,'clock');
+ await expect(page.getByRole('button',{name:/White clock:/})).toBeDisabled();
+ await page.getByRole('button',{name:'Start / resume',exact:true}).click();
+ await expect(page.getByRole('button',{name:/White clock:/})).toBeEnabled();
+ await page.getByRole('button',{name:/White clock:/}).click();
+ await expect(page.getByRole('button',{name:/Black clock:/})).toBeEnabled();
+ await page.getByRole('button',{name:'Pause',exact:true}).click();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Start / resume',exact:true})).toBeEnabled();
+ await expect(page.getByRole('button',{name:/Black clock:/})).toBeDisabled();
+ await page.getByRole('button',{name:'Start / resume',exact:true}).click();
+ await expect(page.getByRole('button',{name:/Black clock:/})).toBeEnabled();
+ await page.getByRole('button',{name:'Pause',exact:true}).click();
+});
+test('completed guest game can be explicitly linked to existing players',async({page})=>{
+ await go(page,'players');
+ for(const name of ['Historical A','Historical B']){
+  await page.getByLabel('Player name',{exact:true}).fill(name);
+  await page.getByRole('button',{name:'Add player',exact:true}).click();
+  await expect(page.locator('.players')).toContainText(name);
+ }
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByText('Finish game',{exact:true}).click();
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'White resigns',exact:true}).click();
+ await expect(page.getByText('Game ended: 0-1 · Resignation',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await go(page,'my-games');
+ await page.locator('.game').filter({hasText:'0-1'}).first().click();
+ await page.getByText('Link saved players to this game',{exact:true}).click();
+ const w=page.getByLabel('Historical White player',{exact:true}),b=page.getByLabel('Historical Black player',{exact:true});
+ await w.selectOption({label:await w.locator('option').filter({hasText:'Historical A'}).textContent()});
+ await b.selectOption({label:await b.locator('option').filter({hasText:'Historical B'}).textContent()});
+ await page.getByRole('button',{name:'Save player links',exact:true}).click();
+ await expect(page.getByText('Player links saved. Original game unchanged.',{exact:true})).toBeVisible();
+ await go(page,'players');
+ await expect(page.locator('.history .match')).toHaveCount(1);
+ await expect(page.locator('.metrics > div').filter({hasText:'Losses'})).toContainText('1');
+ await expect(page.locator('.history')).toContainText('White vs Black');
 });
