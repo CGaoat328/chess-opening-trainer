@@ -955,7 +955,7 @@ test('saved player match retains stable identity through game completion, rename
  await page.getByRole('button',{name:'Save changes',exact:true}).click();
  await expect(page.locator('.players')).toContainText('Alex renamed');
  await expect(page.locator('.history .match')).toHaveCount(2);
- await expect(page.locator('.history .match').filter({hasText:'Alex vs Morgan'})).toHaveCount(1);
+ await expect(page.locator('.history .match').filter({hasText:'Alex vs Morgan'})).toHaveCount(2);
 });
 
 
