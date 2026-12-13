@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 
 test('local checkers exports dated PDN for another library and scoped result filters',async({page, browser})=>{
  await page.goto('./play');
+ await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByRole('button',{name:'New checkers game'}).click();
  await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
  await page.getByRole('button',{name:'Square 13',exact:true}).click();
@@ -52,6 +53,7 @@ test('local checkers exports dated PDN for another library and scoped result fil
 
 test('a pending offer survives reload and an agreed draw can be undone',async({page})=>{
  await page.goto('./play');
+ await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByRole('button',{name:'New checkers game'}).click();
  await page.getByLabel('Square 9, Black man',{exact:true}).click();
  await page.getByLabel('Square 13',{exact:true}).click();
