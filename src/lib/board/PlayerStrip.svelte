@@ -9,7 +9,7 @@
  {#if active}<span class="turn-label">To move</span>{/if}
 </div>
 <style>
- .workspace-player{width:100%;min-width:0;height:30px;display:flex;gap:7px;align-items:center;padding:2px 0;font-size:13px;overflow:hidden}
+ .workspace-player{width:100%;min-width:0;height:30px;display:flex;gap:7px;align-items:center;box-sizing:border-box;padding:4px 5px;font-size:13px;overflow:hidden}
  .side-dot{width:14px;height:14px;border-radius:50%;background:#262421;border:1px solid #aaa;flex:0 0 auto}
  .side-dot.white{background:#ebecd2;border-color:#bbb}
  strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
