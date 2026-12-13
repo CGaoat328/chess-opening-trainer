@@ -1,154 +1,42 @@
 <script lang="ts">
-	import { base } from '$lib/base';
-	import { AUTHOR, AUTHOR_URL, BMC_URL, LICENSE_URL, REPO_URL, VERSION } from '$lib/About.svelte';
-	import {navigation} from '$lib/navigation';
-	import knight from '$lib/assets/favicon.svg';
+ import {base} from '$lib/base';
+ import {navigation} from '$lib/navigation';
+ const tasks=[
+  {path:'/dashboard',name:'Train today',description:'Your daily plan, due exercises and opening recall.',symbol:'◎'},
+  {path:'/play',name:'Play a game',description:'Chess or checkers, against a computer or another player.',symbol:'♟'},
+  {path:'/analysis',name:'Analyze a position',description:'Explore moves, opening theory and Stockfish lines.',symbol:'♞'},
+  {path:'/rooms',name:'Connect a TV or phone',description:'Play or study together with separate controllers.',symbol:'▣'}
+ ];
+ const library=[
+  {path:'/my-games',name:'My games',description:'Import, find and review games'},
+  {path:'/repertoire',name:'My repertoire',description:'Study and practise your saved openings'},
+  {path:'/bulk-analysis',name:'My insights',description:'Find recurring mistakes and preparation gaps'}
+ ];
 </script>
 
-<div class="splash">
-	<div class="card">
-		<img class="logo" src={knight} alt="" />
-
-		<h1 class="name">OpenChessTrainer</h1>
-		<p class="tag">Learn, play, review and improve.</p>
-
-		<p class="desc">
-			Pick an opening and learn to play it — or let the bot play its traps so you learn to punish
-			them — with instant feedback on every move. Record local chess and checkers games, import your full available Chess.com or Lichess history, and review chess games with local Stockfish. Free and open-source; game records are stored on this device.
-		</p>
-
-		<p><a class="start" href={base+'/dashboard'}>Open training dashboard</a></p>
-		<div class="groups">{#each navigation as group}<section class="group"><h2>{group.name}</h2>{#each group.links as link}<a class="dashboard-link" href={base+link.path}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
-
-		<div class="bmc-row">
-			<a class="bmc" href={BMC_URL} target="_blank" rel="noopener noreferrer">
-				<span class="cup" aria-hidden="true">☕</span>
-				<span>Buy me a coffee</span>
-			</a>
-		</div>
-
-		<footer class="meta">
-			<span>v{VERSION}</span>
-			<span class="sep">·</span>
-			<a href={LICENSE_URL} target="_blank" rel="noopener noreferrer">GPL-3.0</a>
-			<span class="sep">·</span>
-			<span>by <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">{AUTHOR}</a></span>
-			<span class="sep">·</span>
-			<a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-		</footer>
-	</div>
-</div>
+<section class="home">
+ <header class="intro"><div><h1>OpenChessTrainer</h1><p>What would you like to do?</p></div><a class="settings" href={base+'/settings'}>Settings</a></header>
+ <div class="tasks" aria-label="Main activities">
+  {#each tasks as task,i}
+   <a href={base+task.path} class="task" class:primary={i===0}>
+    <span class="symbol" aria-hidden="true">{task.symbol}</span>
+    <span class="task-copy"><strong>{task.name}</strong><span>{task.description}</span></span>
+    <span class="chevron" aria-hidden="true">›</span>
+   </a>
+  {/each}
+ </div>
+ <section class="library" aria-label="Your chess library">
+  <h2>Your library</h2>
+  <div class="library-links">{#each library as item}<a href={base+item.path}><strong>{item.name}</strong><span>{item.description}</span></a>{/each}</div>
+ </section>
+ <details class="directory">
+  <summary>Browse all tools</summary>
+  <div class="groups">{#each navigation as group}<section><h2>{group.name}</h2>{#each group.links as link}<a href={base+link.path}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
+ </details>
+ <p class="local-note">Your library is stored on this device. <a href={base+'/backup'}>Backup &amp; transfer</a></p>
+</section>
 
 <style>
-	.splash {
-		display: grid;
-		place-items: center;
-		min-height: calc(100vh - 10rem);
-		background: radial-gradient(120% 120% at 50% 0%, #33302c 0%, var(--chrome) 60%);
-		border-radius: 12px;
-	}
-
-	.card {
-		text-align: center;
-		width:100%;max-width:1120px;
-		padding: 2rem;
-	}
-
-	.logo {
-		width: 76px;
-		height: 76px;
-		margin-bottom: 1.1rem;
-	}
-
-	.name {
-		margin: 0;
-		font-size: 2.6rem;
-		font-weight: 800;
-		letter-spacing: -0.02em;
-		background: linear-gradient(180deg, #fff, #b9c4a8);
-		-webkit-background-clip: text;
-		background-clip: text;
-		color: transparent;
-	}
-
-	.tag {
-		margin: 0.4rem 0 0;
-		font-weight: 600;
-	}
-
-	.desc {
-		margin: 1.1rem auto 1.6rem;
-		color: var(--text-dim);
-		font-size: 0.92rem;
-		line-height: 1.6;
-		max-width: 470px;
-	}
-
-	.start {
-		display: inline-block;
-		background: var(--accent);
-		color: #fff;
-		text-decoration: none;
-		border-radius: 10px;
-		padding: 0.7rem 1.6rem;
-		font-size: 1rem;
-		font-weight: 700;
-		transition: filter 0.1s ease;
-	}
-
-	.start:hover {
-		filter: brightness(1.08);
-	}
-
-	.bmc-row {
-		margin-top: 1.4rem;
-	}
-
-	.bmc {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.5rem;
-		background: #ffdd00;
-		color: #0d0c22;
-		text-decoration: none;
-		font-weight: 700;
-		font-size: 0.9rem;
-		padding: 0.5rem 1rem;
-		border-radius: 10px;
-		border: 1px solid rgba(0, 0, 0, 0.15);
-		transition: transform 0.1s ease;
-	}
-
-	.bmc:hover {
-		transform: translateY(-1px);
-	}
-
-	.cup {
-		font-size: 1.1rem;
-	}
-
-	.meta {
-		margin-top: 1.8rem;
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		align-items: center;
-		gap: 0.45rem;
-		font-size: 0.78rem;
-		color: var(--text-dim);
-	}
-
-	.meta a {
-		color: var(--accent);
-		text-decoration: none;
-	}
-
-	.meta a:hover {
-		text-decoration: underline;
-	}
-
-	.meta .sep {
-		opacity: 0.5;
-	}
-.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;text-align:left;align-items:start}.group{padding:12px;background:var(--panel);border:1px solid var(--border);border-radius:10px}.group h2{font-size:17px;margin:0 0 10px}.dashboard-link{display:grid;gap:3px;padding:9px 8px;text-decoration:none;color:var(--text);border-radius:6px}.dashboard-link:hover{background:var(--panel-raised)}.dashboard-link span{font-size:12px;color:var(--text-dim)}@media(max-width:600px){.card{padding:12px}.groups{grid-template-columns:1fr}.name{font-size:2rem}}
+ .home{max-width:1040px;margin:clamp(8px,3vh,36px) auto;padding:0 4px}.intro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.intro h1{font-size:clamp(24px,4vw,36px);margin:0;letter-spacing:-.025em}.intro p{margin:4px 0;color:var(--text-dim)}.settings{color:var(--text);text-decoration:none;padding:10px;border:1px solid var(--border);border-radius:8px;min-height:44px;display:flex;align-items:center}.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.task{display:flex;align-items:center;gap:14px;min-height:110px;padding:20px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;color:var(--text);text-decoration:none;min-width:0}.task.primary{border-color:var(--accent)}.symbol{font-size:32px;line-height:1;flex:none;color:var(--accent);width:38px;text-align:center}.task-copy{display:grid;gap:5px;flex:1;min-width:0}.task-copy strong{font-size:18px}.task-copy span,.library-links span,.groups a span{font-size:13px;color:var(--text-dim)}.chevron{font-size:22px;color:var(--text-dim)}.task:hover,.settings:hover,.library-links a:hover,.groups a:hover{background:var(--panel-raised)}.library{margin:24px 0}.library h2,.groups h2{font-size:16px;margin:0 0 10px}.library-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.library-links a,.groups a{display:grid;gap:3px;border-radius:8px;text-decoration:none;color:var(--text);padding:12px;background:var(--panel)}.library-links a{border:1px solid var(--border)}.directory{border:1px solid var(--border);border-radius:10px;padding:4px 12px;background:var(--panel)}.directory summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:10px 0}.groups section{border:1px solid var(--border);border-radius:8px;padding:10px;min-width:0}.groups a{padding:8px}.local-note{font-size:13px;color:var(--text-dim);margin:14px 0}.local-note a{color:var(--accent)}
+ @media(max-width:640px){.home{padding:0}.intro{margin-bottom:14px}.tasks,.library-links{grid-template-columns:1fr;gap:8px}.task{padding:12px;min-height:80px}.task-copy strong{font-size:16px}.symbol{font-size:27px;width:32px}.library{margin:18px 0}.groups{grid-template-columns:1fr}.intro h1{font-size:24px}}
 </style>
