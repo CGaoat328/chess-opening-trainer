@@ -40,7 +40,16 @@ export function validateEditorPosition(p:EditorPosition):{valid:boolean;message:
  for(const color of ['w','b'] as const){
   const own=Object.entries(p.pieces).filter(([,v])=>color==='w'?v===v.toUpperCase():v===v.toLowerCase());
   if(own.length>16)return fail('Each side can have at most 16 pieces.');
-  if(own.filter(([,v])=>v.toLowerCase()==='p').length>8)return fail('Each side can have at most eight pawns.');
+  const pawnCount=own.filter(([,v])=>v.toLowerCase()==='p').length;
+  if(pawnCount>8)return fail('Each side can have at most eight pawns.');
+  // Every extra original-type piece needs a distinct promoted pawn. Bishops
+  // must be counted by square colour, because an original bishop cannot switch.
+  const tally=(role:string)=>own.filter(([,v])=>v.toLowerCase()===role).length;
+  const bishops=own.filter(([,v])=>v.toLowerCase()==='b');
+  const light=bishops.filter(([sq])=>(files.indexOf(sq[0])+Number(sq[1]))%2===0).length;
+  const dark=bishops.length-light;
+  const promotions=Math.max(0,tally('q')-1)+Math.max(0,tally('r')-2)+Math.max(0,tally('n')-2)+Math.max(0,light-1)+Math.max(0,dark-1);
+  if(promotions>8-pawnCount)return fail('The extra pieces require more promoted pawns than are missing.');
   const king=own.filter(([,v])=>v.toLowerCase()==='k');if(king.length!==1)return fail('Each side needs exactly one king.');
   if(own.some(([s,v])=>v.toLowerCase()==='p'&&/[18]$/.test(s)))return fail('Pawns cannot be on the first or eighth rank.');
  }
