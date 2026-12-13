@@ -11,7 +11,7 @@ export function validSeriesRound(raw:unknown):raw is SeriesRound{
 export function roundPlayers(s:SeriesRound){return s.round%2?{whitePlayerId:s.first,blackPlayerId:s.second}:{whitePlayerId:s.second,blackPlayerId:s.first};}
 export function validSeriesGame(g:Game){
  if(g.series===undefined)return true;
- if(!validSeriesRound(g.series)||g.source!=='local'||g.mode==='computer')return false;
+ if(!validSeriesRound(g.series)||g.source!=='local'||g.mode==='computer'||g.startFen!==undefined)return false;
  const p=roundPlayers(g.series);
  return g.whitePlayerId===p.whitePlayerId&&g.blackPlayerId===p.blackPlayerId;
 }
