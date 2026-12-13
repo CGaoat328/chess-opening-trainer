@@ -69,3 +69,14 @@ it('reads long English GameType, alternate numbering and two-point scoring',asyn
  expect(game.paths).toHaveLength(3);
  expect(()=>parsePdn(record.replace('N1','N2'))).toThrow();
 });
+
+it('round-trips a local custom checkers record through backup without losing its starting position',()=>{
+ const startFen='W:BK1:WK32',pdn='[GameType "21"]\n[SetUp "1"]\n[FEN "'+startFen+'"]\n[Result "*"]\n\n1... 32-28 2. 1-5 *';
+ const parsed=parsePdn(pdn);
+ const game={id:'local:custom-checkers',source:'local',variant:'checkers',mode:'local',pgn:'',pdn,startFen,paths:parsed.paths,white:'White',black:'Black',result:'*',date:'2026-12-13',opening:'',eco:'',url:'',importedAt:1};
+ const backup={format:'personal-chess-backup',version:1,createdAt:'2026-12-13',games:[game],repertoire:[],reports:[],progress:[],accounts:''};
+ expect(decode(JSON.stringify(backup)).games).toEqual([game]);
+ expect(replay(parsed.paths,startFen)[0].turn).toBe(-1);
+ expect(()=>decode(JSON.stringify({...backup,games:[{...game,startFen:'B:BK1:WK32'}]}))).toThrow();
+ expect(()=>decode(JSON.stringify({...backup,games:[{...game,pdn:pdn.replace('1-5','1-6')}]}))).toThrow();
+});
