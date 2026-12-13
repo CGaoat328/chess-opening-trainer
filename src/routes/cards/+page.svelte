@@ -2,6 +2,9 @@
  import {onMount} from 'svelte';
  import {base} from '$lib/base';
  import Board from '$lib/board/Board.svelte';
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ import type {ControlAction} from '$lib/board/control-actions';
+ let distance=$state(false),autoNext=$state(false);
  import PositionCard from '$lib/board/PositionCard.svelte';
  import {listCards,removeCard,mergeCards,reviewCard} from '$lib/board/card-storage';
  import {decodeCardCollection,encodeCardCollection,resolveCardAnswer,resolveCardLine,answerMoves,cardAt,type SavedCard} from '$lib/board/card-collection';
@@ -22,6 +25,16 @@
  let info=$derived(currentSource?cardPosition(currentSource):null);
  let fen=$derived(currentSource?.fen??'');
  let answer=$derived(revealed&&line.length?line.map(m=>m.san).join(' '):'');
+ let canPractice=$derived(!!selected?.answer&&!revealed&&!promotion&&!graded&&!busy&&step<line.length);
+ let remoteActions=$derived<ControlAction[]>([
+ {id:'hint',label:'Card hint',enabled:canPractice,run:hint},
+ {id:'start',label:'Restart card',enabled:!!selected?.answer&&!graded&&!busy,run:()=>reset()},
+ {id:'next',label:'Next card',enabled:!busy&&!!filtered.length&&filtered.at(-1)?.id!==selectedId,run:nextCard},
+ {id:'grade-again',label:'Review again',enabled:!!selected?.answer&&revealed&&!graded&&!busy,run:()=>grade('again')},
+ {id:'grade-hard',label:'Grade hard',enabled:!!selected?.answer&&revealed&&solved&&!graded&&!busy,run:()=>grade('hard')},
+ {id:'grade-good',label:'Grade good',enabled:!!selected?.answer&&revealed&&solved&&!graded&&!busy&&!wrong&&!hints,run:()=>grade('good')},
+ {id:'grade-easy',label:'Grade easy',enabled:!!selected?.answer&&revealed&&solved&&!graded&&!busy&&!wrong&&!hints,run:()=>grade('easy')}
+ ]);
  function reset(clear=false){revealed=false;step=0;feedback='';promotion=null;solved=false;revision++;if(clear){wrong=0;hints=0;graded=false;}}
  function choose(id:string){selectedId=id;reset(true);}
  function nextCard(){const i=filtered.findIndex(c=>c.id===selectedId);const next=filtered[i+1]??(i<0?filtered[0]:undefined);if(next)choose(next.id);}
@@ -39,8 +52,8 @@
  function reveal(){if(!revealed){hints++;revealed=true;solved=false;feedback='Answer revealed. Review it, then record Again.';}else reset();promotion=null;revision++;}
  function hint(){if(revealed||graded||!line[step])return;hints++;feedback='Hint: move the piece on '+line[step].uci.slice(0,2)+'.';}
  async function grade(value:Grade){
-  if(!selected?.answer||!revealed||graded||busy)return;
-  const card=selected;busy=true;try{const updated=await reviewCard(card.id,card.updatedAt,value,{solved,wrong,hints});cards=cards.map(c=>c.id===updated.id?updated:c);graded=true;now=Date.now();message='Review saved. Next due: '+new Date(updated.progress!.due).toLocaleString();}catch(e){message=String(e);}finally{busy=false;}
+  if(!selected?.answer||!revealed||graded||busy||value!=='again'&&!solved||['good','easy'].includes(value)&&(wrong>0||hints>0))return;
+  const card=selected;busy=true;try{const updated=await reviewCard(card.id,card.updatedAt,value,{solved,wrong,hints});cards=cards.map(c=>c.id===updated.id?updated:c);graded=true;now=Date.now();message='Review saved. Next due: '+new Date(updated.progress!.due).toLocaleString();if(distance&&autoNext){const next=filtered.find(c=>c.id!==card.id);if(next)choose(next.id);}}catch(e){message=String(e);}finally{busy=false;}
  }
  async function erase(){if(!selected||busy||!confirm('Delete this card from this device?'))return;busy=true;try{await removeCard(selected.id,selected.updatedAt);message='Card deleted.';await refresh();}catch(e){message=String(e);}finally{busy=false;}}
  async function download(){try{const raw=encodeCardCollection(await listCards());const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='chess-cards-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message='Card collection exported. Keep it private; it contains answers.';}catch(e){message=String(e);}}
@@ -49,7 +62,7 @@
 </script>
 <svelte:head><title>My cards | OpenChessTrainer</title></svelte:head>
 <section class="wrap adaptive-board-workspace">
- <header><h1>My cards</h1><a href={base+'/editor'}>Create from Board Editor</a></header>
+ <header><h1>My cards</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance card practice'}</button>{#if distance}<label><span><input type="checkbox" bind:checked={autoNext}/> Next card after review</span></label>{/if}<a href={base+'/editor'}>Create from Board Editor</a></header>
  <p class="muted">Save positions from your games, teach a concept, or practise your own chosen answers. Answers are not engine rankings.</p>
  <div class="adaptive-columns">
   <section class="adaptive-board-column">
@@ -58,6 +71,7 @@
      <h2>{selected.title}</h2><p class="question">{selected.options.question||(selected.options.mode==='challenge'?'What would you play?':'Position diagram')}</p>
      {#if answer}<p class="answer">Answer: {answer}</p>{:else}<p class="muted">{info.status} · Move {info.parsed.fullmove}</p>{/if}
      {#key selected.id+':'+revision}<Board {fen} orientation={selected.options.orientation} turnColor={info.parsed.turn==='w'?'white':'black'} dests={legalDestinations(info.replay)} movableColor={!revealed&&!promotion&&!graded&&!busy&&selected.answer?(info.parsed.turn==='w'?'white':'black'):undefined} onUserMove={move}/>{/key}
+     {#if distance}<DistanceControls {fen} orientation={selected.options.orientation} contextKey={selected.id+':'+revision+':'+revealed+':'+graded} enabled={canPractice} message={feedback||message||selected.options.question||'Find the saved move.'} onMove={submit} actions={remoteActions}/>{/if}
      {#if promotion}<div class="actions">Promote to {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}
      {#if selected.answer}<p class="muted">{line.length} half-move{line.length===1?'':'s'} · {selected.progress?'Reviewed '+selected.progress.reviews+' times · Due '+new Date(selected.progress.due).toLocaleString():'New card'}</p><div class="actions"><button onclick={hint} disabled={revealed||graded||busy}>Hint</button><button onclick={reveal} disabled={graded||busy}>{revealed?'Hide answer':'Reveal answer'}</button><button onclick={()=>reset()} disabled={graded||busy}>Try again</button></div><p aria-live="polite">{feedback}</p>{#if revealed}<p class="answer">{selected.answer.explanation}</p>{#if !graded}<p>Record this review</p><div class="actions"><button onclick={()=>grade('again')} disabled={busy}>Again</button>{#if solved}<button onclick={()=>grade('hard')} disabled={busy}>Hard</button><button onclick={()=>grade('good')} disabled={busy||wrong>0||hints>0}>Good</button><button onclick={()=>grade('easy')} disabled={busy||wrong>0||hints>0}>Easy</button>{/if}</div>{:else}<p>Review recorded. Select another card to continue.</p>{/if}{/if}{:else}<p class="muted">No answer saved. Edit this card to add one.</p>{/if}
      <div class="actions"><button onclick={nextCard} disabled={busy||!filtered.length||filtered.at(-1)?.id===selectedId}>Next card</button><button disabled={busy} onclick={()=>editing=selected??null}>Edit / export card</button><button disabled={busy} onclick={erase}>Delete card</button></div>
