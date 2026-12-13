@@ -540,7 +540,7 @@ test('opening explorer identifies free moves, named continuations and branches',
 
 test('bot resignation records final result and cannot resume or undo as unfinished',async({page})=>{
  await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Game setup',exact:true}).click();
+ await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByLabel('Mode',{exact:true}).selectOption('computer');
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
  await expect(page.getByText('Computer · medium · You play white',{exact:true})).toBeVisible();
@@ -649,6 +649,7 @@ test('play layout experiment preserves game, orientation and setup disclosure',a
  const score=page.getByRole('table',{name:'Game scoresheet'});
  await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByText('Options',{exact:true}).click();
  await page.getByRole('button',{name:'Compare layouts',exact:true}).click();
  const workspace=page.getByRole('button',{name:'A · Workspace',exact:true});
  const focus=page.getByRole('button',{name:'B · Board first',exact:true});
@@ -677,12 +678,12 @@ test('play layout experiment preserves game, orientation and setup disclosure',a
   await page.setViewportSize({width:1366,height:768});
   await expect.poll(async()=>board.evaluate(el=>el.getBoundingClientRect().bottom-innerHeight)).toBeLessThanOrEqual(0);
   const before=await board.boundingBox();
-  await page.getByRole('button',{name:'Game setup',exact:true}).click();
+  await page.getByRole('button',{name:'New game',exact:true}).click();
   await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
   const after=await board.boundingBox();
   expect(after?.y).toBe(before?.y);
   expect(after?.width).toBe(before?.width);
-  await page.getByRole('button',{name:'Game setup',exact:true}).click();
+  await page.getByRole('button',{name:'New game',exact:true}).click();
  }
  await page.getByRole('button',{name:'Current',exact:true}).click();
  await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
@@ -724,4 +725,25 @@ test('analysis fits desktop split windows with an optional evaluation rail',asyn
  await expect(page.getByLabel('Live evaluation',{exact:true})).toBeChecked();
  await expect(board).toBeVisible();
  await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+});
+
+
+test('quick board settings are shared without resetting the game',async({page})=>{
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'e2','e4');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByText('Options',{exact:true}).click();
+ await page.getByText('Board settings',{exact:true}).click();
+ await page.getByLabel('Coordinates',{exact:true}).selectOption('outside');
+ await expect(page.locator('.board-frame.outside')).toBeVisible();
+ await page.getByLabel('Notation size',{exact:true}).selectOption('extra-large');
+ await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'e4',exact:true})).toHaveCSS('font-size','22px');
+ await go(page,'analysis');
+ await expect(page.locator('.board-frame.outside')).toBeVisible();
+ await page.getByText('Options',{exact:true}).click();
+ await page.getByText('Board settings',{exact:true}).click();
+ await expect(page.getByLabel('Notation size',{exact:true})).toHaveValue('extra-large');
+ await go(page,'play');
+ await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'e4',exact:true})).toBeVisible();
 });
