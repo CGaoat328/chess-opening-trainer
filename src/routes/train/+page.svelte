@@ -1,4 +1,8 @@
 <script lang="ts">
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ let distance=$state(false);
+ import Explore from '$lib/board/Explore.svelte';
+ import {blocksNavigation} from '$lib/browse';
 	import Board from '$lib/board/Board.svelte';
 	import EvalBar from '$lib/board/EvalBar.svelte';
 	import GameOverOverlay from '$lib/board/GameOverOverlay.svelte';
@@ -16,7 +20,7 @@
 	import type { OpeningIndexEntry, OpeningVariation } from '$lib/openings/types';
 	import type { DrawShape } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
-	import { positionAt, isTypingTarget, type BrowsePosition } from '$lib/browse';
+	import { positionAt, type BrowsePosition } from '$lib/browse';
 	import { pgnDate, fileStamp } from '$lib/date';
 	import { VERDICT_GLYPH } from '$lib/verdict';
 	import { getPractice, clearPractice } from '$lib/practice';
@@ -24,8 +28,8 @@
 	import { setReviewRequest } from '$lib/review/handoff';
 	import { decodeShare, encodeShare } from '$lib/share';
 	import ShareDialog from '$lib/ShareDialog.svelte';
-	import { browser } from '$app/environment';
-	import { base } from '$app/paths';
+	import { browser } from '$app/env';
+	import { base } from '$lib/base';
 	import { goto, replaceState } from '$app/navigation';
 	import { Chess } from 'chess.js';
 	import type { PlayedMove } from '$lib/game.svelte';
@@ -221,7 +225,10 @@
 				? { fen: game.fen, lastMove: game.lastMove, check: game.inCheck, turn: game.turn }
 				: positionAt(game.history, shownPly)
 	);
-	const shownFen = $derived(shown.fen);
+	const exploration = $derived(excursion
+  ? [...game.history.slice(0, excursion.sourcePly + (excursion.line === 'refutation' ? 1 : 0)), ...excursion.steps.slice(0, excursion.step)]
+  : game.history.slice(0, shownPly));
+ const shownFen = $derived(shown.fen);
 	const shownLastMove = $derived(shown.lastMove);
 	const shownCheck = $derived(shown.check);
 	const shownTurn = $derived(shown.turn);
@@ -298,8 +305,10 @@
 		viewPly = clamped >= game.history.length ? null : clamped;
 	}
 
-	function onKeydown(e: KeyboardEvent) {
-		if (isTypingTarget(e)) return;
+	let reversed = $state(false);
+ const boardSide = $derived(reversed ? (trainer.userSide === 'white' ? 'black' : 'white') : trainer.userSide);
+ function onKeydown(e: KeyboardEvent) {
+		if (blocksNavigation(e)) return;
 		// Inside an excursion the arrows walk the engine line, not the game.
 		if (excursion) {
 			if (e.key === 'ArrowLeft') {
@@ -315,7 +324,10 @@
 			}
 			return;
 		}
-		if (e.key === 'ArrowLeft') {
+		if (e.key === 'Home' || e.key === 'End') {
+    navTo(e.key === 'Home' ? 0 : game.history.length);
+    e.preventDefault();
+   } else if (e.key === 'ArrowLeft') {
 			navTo(shownPly - 1);
 			e.preventDefault();
 		} else if (e.key === 'ArrowRight') {
@@ -581,13 +593,13 @@
 			{#if showEval}
 				<!-- Mounts with the toggle, not with the first eval result, so the
 				     board doesn't shift sideways when the engine answers. -->
-				<EvalBar score={liveEval} flipped={trainer.userSide === 'black'} />
+				<EvalBar score={liveEval} flipped={boardSide === 'black'} />
 			{/if}
 			<div class="board-wrap" class:excursion={!!excursion}>
-				<Board
+				<Board allowDrawing
 					fen={shownFen}
 					turnColor={shownTurn}
-					orientation={trainer.userSide}
+					orientation={boardSide}
 					dests={game.dests}
 					movableColor={viewingLive && userTurn ? trainer.userSide : undefined}
 					lastMove={shownLastMove}
@@ -604,7 +616,10 @@
 				{/if}
 			</div>
 		</div>
-		{#if excursion}
+		<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={boardSide}/>
+ <button class="btn btn-secondary" aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance opening trainer mode'}</button>
+ {#if distance}<DistanceControls fen={shownFen} orientation={boardSide} contextKey={shownFen+':'+trainer.phase+':'+shownPly+':'+(excursion?.step??'live')} enabled={viewingLive&&userTurn} message={postGame?(resultText??'Game over'):trainer.phase==='botThinking'?'Computer thinking':viewingLive&&userTurn?'Your move':summary} onMove={uci=>{if(viewingLive&&userTurn)trainer.onUserMove(uci);}} actions={[{id:'hint',label:'Request opening hint',enabled:viewingLive&&userTurn&&!trainer.hintLoading,run:()=>trainer.showHint()},{id:'undo',label:'Take back turn',enabled:viewingLive&&trainer.canTakeBack,run:()=>trainer.takeBack()},{id:'start',label:'Start training',enabled:inSetup||postGame,run:()=>trainer.start()},{id:'previous',label:'Previous position',enabled:!!excursion?excursion.step>0:shownPly>0,run:()=>{if(excursion)excursion.step=Math.max(0,excursion.step-1);else navTo(shownPly-1);}},{id:'next',label:'Next position',enabled:!!excursion?excursion.step<excursion.steps.length:shownPly<game.history.length,run:()=>{if(excursion)excursion.step=Math.min(excursion.steps.length,excursion.step+1);else navTo(shownPly+1);}},{id:'end',label:'Return to live position',enabled:!viewingLive,run:()=>navTo(game.history.length)}]}/>{/if}
+   {#if excursion}
 			<div class="browse-note excursion-note">
 				Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
 				<button class="link" onclick={() => exitExcursion(true)}>Back to game</button>
@@ -868,7 +883,8 @@
 
 		{#snippet navButtons()}
 			<div class="nav" role="group" aria-label="Move navigation">
-				<button title="First move" onclick={() => navTo(0)} disabled={shownPly === 0}>⏮</button>
+				<button title="Flip board" aria-label="Flip board" onclick={() => reversed = !reversed}>⇅</button>
+    <button title="First move" onclick={() => navTo(0)} disabled={shownPly === 0}>⏮</button>
 				<button title="Previous move (←)" onclick={() => navTo(shownPly - 1)} disabled={shownPly === 0}>←</button>
 				<button title="Next move (→)" onclick={() => navTo(shownPly + 1)} disabled={viewingLive}>→</button>
 				<button title="Back to live" onclick={() => navTo(game.history.length)} disabled={viewingLive}>⏭</button>

@@ -1,4 +1,6 @@
+import {parseAccounts} from '$lib/personal-history/accounts';
 import {Chess} from 'chess.js';
+import {parsePdn} from '$lib/personal-history/pdn';
 import {replay} from '$lib/local-play/checkers';
 import {validateLine,type Line} from '$lib/repertoire/model';
 import type {Game} from '$lib/personal-history/history';
@@ -16,17 +18,30 @@ const number=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x
 function require(condition:unknown,message:string):asserts condition{if(!condition)throw Error(message);}
 function unique(rows:{id:string}[],label:string){require(new Set(rows.map(r=>r.id)).size===rows.length,'Duplicate '+label+' IDs');}
 export function decode(raw:string):Backup{
- const b:unknown=JSON.parse(raw);
- require(object(b)&&b.format==='personal-chess-backup'&&b.version===1,'Unsupported backup format or version');
+ let b:unknown;
+ try{b=JSON.parse(raw.replace(/^\uFEFF/,''));}
+ catch{throw Error('Damaged JSON. Select an intact backup or export a fresh copy.');}
+ require(object(b)&&b.format==='personal-chess-backup', 'Unrecognized backup. Choose a trainer backup file.');
+ require(b.version===1,'Unsupported backup version. Open it with a compatible trainer or update the app.');
  require(text(b.createdAt)&&text(b.accounts)&&Array.isArray(b.games)&&Array.isArray(b.repertoire)&&Array.isArray(b.reports)&&Array.isArray(b.progress),'Incomplete backup');
- for(const g of b.games){require(object(g)&&['id','source','pgn','white','black','result','date','opening','eco','url'].every(k=>text(g[k]))&&number(g.importedAt)&&['chess.com','lichess','pgn','local'].includes(String(g.source)),'Invalid game record');
+ require(Number.isFinite(Date.parse(b.createdAt)),'Invalid backup date');
+ parseAccounts(b.accounts);
+ for(const g of b.games){require(object(g)&&['id','source','pgn','white','black','result','date','opening','eco','url'].every(k=>text(g[k]))&&number(g.importedAt)&&(['chess.com','lichess','pgn','local'].includes(String(g.source))||(g.source==='pdn'&&g.variant==='checkers')),'Invalid game record');
  require(!!g.id&&['1-0','0-1','1/2-1/2','*'].includes(String(g.result)),'Invalid game ID or result');
  require(g.variant===undefined||g.variant==='chess'||g.variant==='checkers','Unsupported game type');
  require(g.mode===undefined||['local','computer','record'].includes(String(g.mode)),'Invalid mode');
  require(g.humanColor===undefined||['white','black'].includes(String(g.humanColor)),'Invalid color');
  require(g.difficulty===undefined||['easy','medium','hard'].includes(String(g.difficulty)),'Invalid difficulty');
  if(g.url){const u=new URL(String(g.url));require(u.protocol==='https:'&&['www.chess.com','chess.com','lichess.org'].includes(u.hostname),'Invalid game URL');}
- if(g.variant==='checkers'){require(Array.isArray(g.paths)&&g.paths.every(p=>Array.isArray(p)&&p.length>=2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<64))&&text(g.pdn),'Invalid checkers moves');replay(g.paths as number[][]);}
+ if(g.variant==='checkers'){require(Array.isArray(g.paths)&&g.paths.every(p=>Array.isArray(p)&&p.length>=2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<64))&&text(g.pdn),'Invalid checkers moves');require(g.startFen===undefined||(g.source==='pdn'&&text(g.startFen)),'Invalid checkers start');
+ require(g.drawOffer===undefined||(g.result==='*'&&['pending','declined'].includes(String(g.drawOffer))),'Invalid draw offer');
+ require(g.drawReason===undefined||(g.result==='1/2-1/2'&&text(g.drawReason)),'Invalid draw reason');
+ replay(g.paths as number[][],g.startFen);
+ if(g.source==='pdn'){
+  const pdn=parsePdn(g.pdn);
+  require(pdn.startFen===g.startFen&&pdn.result===g.result&&JSON.stringify(pdn.paths)===JSON.stringify(g.paths),'Checkers history differs from PDN');
+ }
+ }
  // Preserve original imported PGNs, including unsupported variants; parsing is left to analysis.
  }
  for(const l of b.repertoire){require(object(l)&&['id','name','color','pgn','notes'].every(k=>text(l[k]))&&number(l.createdAt)&&number(l.updatedAt),'Invalid repertoire record');validateLine(l as unknown as Line);}

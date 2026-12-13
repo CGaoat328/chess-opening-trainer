@@ -12,9 +12,9 @@ const filters:Filters={accounts:[{source:'any',username:'BenchmarkUser'}],color:
 function fixture(i:number):string{return '[Event "Synthetic '+i+'"]\n[White "BenchmarkUser"]\n[Black "Opponent'+i+'"]\n[Result "*"]\n[Date "2026.12.01"]\n[WhiteElo "'+(700+i%301)+'"]\n[TimeControl "600+0"]\n\n'+sequences[i%sequences.length]+' *';}
 async function measure<T>(fn:()=>T|Promise<T>){const start=performance.now();const value=await fn();return {value,ms:Math.round((performance.now()-start)*10)/10};}
 describe.skipIf(!enabled)('synthetic large library benchmark',()=>{
- it('measures 1000, 5000 and 10000 games with correctness checks',async()=>{
+ it('measures 1000, 5000, 10000 and 25000 games with correctness checks',async()=>{
   const rows:Record<string,number>[]=[];
-  for(const n of [1000,5000,10000]){
+  for(const n of [1000,5000,10000,25000]){
    const source=Array.from({length:n},(_,i)=>fixture(i)).join('\n\n');
    const split=await measure(()=>splitPgn(source));expect(split.value.length).toBe(n);
    const imported=await measure(async()=>{const games:Game[]=[];for(let i=0;i<n;i+=64)games.push(...await Promise.all(split.value.slice(i,i+64).map(pgn=>makeGame(pgn,'pgn'))));return games;});

@@ -3,7 +3,7 @@ export type Session={userId:string;accessToken:string;expiresAt:number};
 export class AuthSession{
  private session:Session|null=null;
  private generation=0;
- constructor(private config:CloudConfig,private request:typeof fetch=fetch,private now=Date.now){origin(config);}
+ constructor(private config:CloudConfig,private request:typeof fetch=fetch.bind(globalThis),private now=Date.now){origin(config);}
  private async post(path:string,body:unknown,token?:string){
   const response=await this.request(origin(this.config)+path,{method:'POST',headers:{apikey:this.config.publishableKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store',redirect:'error'});
   if(!response.ok)throw Error('Authentication request failed ('+response.status+')');

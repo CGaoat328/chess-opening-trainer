@@ -1,4 +1,8 @@
 <script lang="ts">
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ let distance=$state(false);
+ import Explore from '$lib/board/Explore.svelte';
+ import {blocksNavigation} from '$lib/browse';
 	import Board from '$lib/board/Board.svelte';
 	import GameOverOverlay from '$lib/board/GameOverOverlay.svelte';
 	import MoveList from '$lib/trainer/MoveList.svelte';
@@ -27,18 +31,18 @@
 		turnOfFen,
 		type PlayedMove
 	} from '$lib/game.svelte';
-	import { positionAt, isTypingTarget } from '$lib/browse';
+	import { positionAt } from '$lib/browse';
 	import type { DrawShape } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
 	import { Chess, DEFAULT_POSITION } from 'chess.js';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { VERDICT_GLYPH } from '$lib/verdict';
 	import { formatEval } from '$lib/trainer/classify';
 	import { setPractice } from '$lib/practice';
 	import { decodeShare, encodeShare } from '$lib/share';
 	import ShareDialog from '$lib/ShareDialog.svelte';
 	import { fileStamp } from '$lib/date';
-	import { base } from '$app/paths';
+	import { base } from '$lib/base';
 	import { goto, replaceState } from '$app/navigation';
 
 	// --- Fetch state ---
@@ -142,7 +146,10 @@
 	// Board state for the browsed position. FEN-derived (not ply parity) so
 	// imported/training games that start mid-game render correctly.
 	const shown = $derived(excursion ? positionAt(excursion.steps, excursion.step) : positionAt(moves, viewPly));
-	const shownFen = $derived(shown.fen);
+	const exploration = $derived(excursion
+  ? [...moves.slice(0, excursion.sourcePly + (excursion.line === 'refutation' ? 1 : 0)), ...excursion.steps.slice(0, excursion.step)]
+  : moves.slice(0, viewPly));
+ const shownFen = $derived(shown.fen);
 	const shownLastMove = $derived(shown.lastMove);
 	const shownCheck = $derived(shown.check);
 	const shownTurn = $derived(shown.turn);
@@ -527,7 +534,7 @@
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		if (!current || isTypingTarget(e)) return;
+		if (!current || blocksNavigation(e)) return;
 		if (excursion) {
 			if (e.key === 'ArrowLeft') {
 				if (excursion.step > 0) excursion.step--;
@@ -542,7 +549,10 @@
 			}
 			return;
 		}
-		if (e.key === 'ArrowLeft') {
+		if (e.key === 'Home' || e.key === 'End') {
+    navTo(e.key === 'Home' ? 0 : moves.length);
+    e.preventDefault();
+   } else if (e.key === 'ArrowLeft') {
 			navTo(viewPly - 1);
 			e.preventDefault();
 		} else if (e.key === 'ArrowRight') {
@@ -673,7 +683,7 @@
 					<EvalBar score={barEval} {flipped} />
 				{/if}
 				<div class="board-wrap">
-					<Board
+					<Board allowDrawing
 						fen={shownFen}
 						turnColor={shownTurn}
 						orientation={flipped ? 'black' : 'white'}
@@ -686,7 +696,9 @@
 					{/if}
 				</div>
 			</div>
-			{#if excursion}
+			<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={flipped?'black':'white'}/>
+ <button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance game review mode'}</button>{#if distance}<DistanceControls fen={shownFen} orientation={flipped?'black':'white'} contextKey={shownFen+':'+viewPly+':'+(excursion?.step??'game')} enabled={false} message={'Review position '+viewPly+' of '+moves.length} onMove={()=>{}} actions={[{id:'previous',label:'Previous recorded position',enabled:viewPly>0||!!excursion,run:()=>navTo(Math.max(0,viewPly-1))},{id:'next',label:'Next recorded position',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(Math.min(moves.length,viewPly+1))},{id:'start',label:'Start of game',enabled:viewPly>0||!!excursion,run:()=>navTo(0)},{id:'end',label:'End of game',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(moves.length)},{id:'flip',label:'Flip board',enabled:true,run:()=>{flipped=!flipped;}},{id:'engine-on',label:'Analyze game',enabled:!!current&&!analysing,run:analyse}]}/>{/if}
+   {#if excursion}
 				<div class="browse-note excursion-note">
 					Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
 					<button class="link" onclick={exitExcursion}>Back to game</button>

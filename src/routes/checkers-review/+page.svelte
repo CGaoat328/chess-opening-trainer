@@ -1,6 +1,6 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import CheckersBoard from '$lib/local-play/CheckersBoard.svelte';
  import {initial,replay,play,type Position} from '$lib/local-play/checkers';
  import {reviewCheckers,staticEvaluation,evaluationText,type TurnReview} from '$lib/local-play/checkers-review';
@@ -12,9 +12,9 @@
  let row=$derived(report[ply]),position=$derived(preview&&row?play(states[ply],row.bestPath):states[ply]);
  onMount(()=>{readGames().then(g=>{if(!alive)return;games=g.filter(x=>x.variant==='checkers');const id=new URLSearchParams(location.search).get('game');const game=games.find(x=>x.id===id);if(game)choose(game);}).catch(e=>message=String(e));});
  onDestroy(()=>{alive=false;if(signal)signal.cancelled=true;});
- function choose(g:Game){if(busy)return;try{states=replay(g.paths||[]);selected=g;report=[];ply=0;preview=false;message='';}catch(e){message=String(e);}}
+ function choose(g:Game){if(busy)return;try{states=replay(g.paths||[],g.startFen);selected=g;report=[];ply=0;preview=false;message='';}catch(e){message=String(e);}}
  function seek(n:number){ply=Math.max(0,Math.min(n,states.length-1));preview=false;}
- async function run(){if(!selected||busy)return;busy=true;report=[];preview=false;done=0;total=selected.paths?.length||0;const token={cancelled:false};signal=token;message='Analyzing recorded turns…';try{const r=await reviewCheckers(selected.paths||[],difficulty,token,(n,t)=>{if(alive){done=n;total=t;}});if(!alive)return;if(r){report=r;message='Review complete. Scores are heuristic, not win probabilities.';}else message='Review cancelled.';}catch(e){if(alive)message=String(e);}finally{if(alive)busy=false;signal=null;}}
+ async function run(){if(!selected||busy)return;busy=true;report=[];preview=false;done=0;total=selected.paths?.length||0;const token={cancelled:false};signal=token;message='Analyzing recorded turns…';try{const r=await reviewCheckers(selected.paths||[],difficulty,token,(n,t)=>{if(alive){done=n;total=t;}},selected.startFen);if(!alive)return;if(r){report=r;message='Review complete. Scores are heuristic, not win probabilities.';}else message='Review cancelled.';}catch(e){if(alive)message=String(e);}finally{if(alive)busy=false;signal=null;}}
  function keys(e:KeyboardEvent){if(e.target instanceof HTMLElement&&(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName)||e.target.isContentEditable))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(ply+(e.key==='ArrowLeft'?-1:1));}}
 </script>
 <svelte:window onkeydown={keys}/>

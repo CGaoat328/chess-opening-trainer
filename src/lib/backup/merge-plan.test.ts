@@ -1,0 +1,34 @@
+import {describe,it,expect} from 'vitest';
+import {planBackupMerge} from './merge-plan';
+import type {Backup} from './model';
+import type {Game} from '../personal-history/history';
+import type {Line} from '../repertoire/model';
+const empty=():Backup=>({format:'personal-chess-backup',version:1,createdAt:'2026-01-01',games:[],repertoire:[],reports:[],progress:[],accounts:''});
+const game:Game={id:'a',source:'pgn',pgn:'1. e4 *',white:'White',black:'Black',result:'*',date:'',opening:'',eco:'',url:'',importedAt:1};
+const line:Line={id:'a',name:'Scotch',color:'white',pgn:'1. e4 e5 2. Nf3 *',notes:'local',createdAt:1,updatedAt:1};
+describe('backup merge preview',()=>{
+ it('counts additions, retained IDs and orphan analysis reports without mutating either snapshot',async()=>{
+  const local={...empty(),games:[game],repertoire:[line]};
+  const incoming={...empty(),games:[{...game,pgn:'1. d4 *'},{...game,id:'b'}],repertoire:[{...line,notes:'different'}],reports:[{id:'orphan',gameId:'missing'} as Backup['reports'][number]]};
+  const before=JSON.stringify([local,incoming]),p=await planBackupMerge(incoming,local);
+  expect(p.summary.games).toEqual({incoming:2,add:1,existing:1,ineligible:0});
+  expect(p.summary.repertoire).toEqual({incoming:1,add:0,existing:1,ineligible:0});
+  expect(p.summary.reports).toEqual({incoming:1,add:0,existing:0,ineligible:1});
+  expect(p.rows.games.map(g=>g.id)).toEqual(['b']);
+  expect(JSON.stringify([local,incoming])).toBe(before);
+ });
+ it('reports conflicting study sessions and respects the local settings policy',async()=>{
+  const session={id:'a',day:'2026-01-01',activity:'Tactics' as const,minutes:20};
+  const log={version:1 as const,goals:{minutes:20,due:10,fresh:5},sessions:[session]};
+  const prefs:NonNullable<Backup['boardPreferences']>={theme:'blue',input:'both',coordinates:true,legalMoves:false,animation:true,duration:150,drawing:true};
+  const local={...empty(),trainingLog:log,boardPreferences:prefs,accounts:'Alice'};
+  const incoming={...empty(),trainingLog:{...log,sessions:[{...session,minutes:30},{...session,id:'b'}]},boardPreferences:prefs,accounts:'Bob'};
+  const p=await planBackupMerge(incoming,local);
+  expect(p.summary.sessions).toMatchObject({incoming:2,add:1,existing:1});
+  expect(p.summary.sessionConflicts).toBe(1);
+  expect(p.training?.log.sessions).toEqual([session,{...session,id:'b'}]);
+  expect(p.summary).toMatchObject({goalsRestored:false,boardRestored:false,accounts:false});
+  expect((await planBackupMerge(incoming,local,true)).summary.boardRestored).toBe(true);
+  expect((await planBackupMerge(incoming,empty())).summary).toMatchObject({goalsRestored:true,boardRestored:true,accounts:true});
+ });
+});

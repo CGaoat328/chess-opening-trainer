@@ -28,7 +28,7 @@
 		{ name: 'Hints & take back', what: 'book/engine arrows, retry your mistakes' },
 		{ name: 'Game review', what: 'Chess.com & Lichess import, local analysis' },
 		{ name: 'Personal library', what: 'local chess and checkers, saved games and full-history imports' },
-		{ name: 'Fully in-browser', what: 'no backend, your games never leave your machine' }
+		{ name: 'Local-first', what: 'analysis and library stay on this device by default; shared rooms exchange positions and moves with invited participants' }
 	];
 
 	const LIBS = [
@@ -56,7 +56,7 @@
 				<button class="x" aria-label="Close" onclick={onclose}>✕</button>
 			</header>
 
-			<p class="tagline">Free, open-source chess trainer that runs 100% in your browser.</p>
+			<p class="tagline">Free, open-source, local-first chess trainer.</p>
 			<p class="purpose">
 				Practice openings against a bot that plays the book — or plays the traps so you can learn
 				to punish them — with instant feedback on every move. Fetch your own games from Chess.com

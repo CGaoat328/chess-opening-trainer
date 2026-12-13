@@ -1,10 +1,11 @@
 /// <reference lib="webworker" />
-import { build, files, prerendered, version } from '$service-worker';
+import { immutable, assets as files, prerendered } from "$app/manifest";
+import { version } from "$app/env";
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 const prefix = 'personal-chess-trainer:';
 const name = prefix + version;
-const assets = [...new Set([...build, ...files, ...prerendered])];
+const assets = [...new Set([...immutable, ...files, ...prerendered].map(({path}) => new URL(path, sw.registration.scope).pathname))];
 const known = new Set(assets.map(path => new URL(path, sw.location.origin).pathname));
 
 sw.addEventListener('install', event => {

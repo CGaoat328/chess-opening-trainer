@@ -1,6 +1,10 @@
 import {test,expect} from '@playwright/test';
 const fixture='[Event "Browser smoke test"]\n[White "TestWhite"]\n[Black "TestBlack"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 *';
 async function go(page,path=''){await page.goto(path?'/chess-opening-trainer/'+path:'/chess-opening-trainer/');}
+async function saveLine(page){
+ await page.getByRole('button',{name:'Save line',exact:true}).click();
+ await expect(page.getByText('Repertoire line saved.',{exact:true})).toBeVisible();
+}
 async function move(page,from,to){
  const board=page.locator('cg-board').first();await expect(board).toBeVisible();
  for(const sq of [from,to]){
@@ -22,7 +26,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn']){
+ for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
@@ -38,14 +42,14 @@ test('PGN import, duplicate protection and backup restore',async({page,context})
 });
 test('settings persist and repertoire drills can be created',async({page})=>{
  await go(page,'settings');await page.getByLabel('Board palette').selectOption('blue');await page.getByRole('button',{name:'Save settings'}).click();await page.reload();await expect(page.getByLabel('Board palette')).toHaveValue('blue');await expect(page.locator('[data-board-theme]')).toHaveAttribute('data-board-theme','blue');
- await go(page,'repertoire');await page.getByLabel('Name',{exact:true}).fill('Test line');await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await page.getByRole('button',{name:'Save line',exact:true}).click();await page.getByRole('button',{name:'Practise this line'}).click();await move(page,'e2','e4');await expect(page.getByText(/Correct. Opponent reply played/)).toBeVisible();await move(page,'g1','f3');await expect(page.getByText(/Line completed/)).toBeVisible();
+ await go(page,'repertoire');await page.getByLabel('Name',{exact:true}).fill('Test line');await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await saveLine(page);await page.getByRole('button',{name:'Practise this line'}).click();await move(page,'e2','e4');await expect(page.getByText(/Correct. Opponent reply played/)).toBeVisible();await move(page,'g1','f3');await expect(page.getByText(/Line completed/)).toBeVisible();
 });
 test('local chess is saved and resumes after reload',async({page})=>{
- await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
+ await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();
 });
 test('offline app reload after service worker activation',async({page,context},info)=>{
  test.skip(info.project.name==='mobile-webkit','WebKit offline emulation rejects service worker navigations: microsoft/playwright#42775. Origin loss tested separately.');
- await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);try{await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();}finally{await context.setOffline(false);}
+ await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);try{await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();}finally{await context.setOffline(false);}
 });
 test('shared accounts persist across personal analysis pages',async({page})=>{
  await go(page,'accounts');await page.getByLabel('Username or player name').fill('TestWhite');await page.getByRole('button',{name:'Add account'}).click();await expect(page.getByText('Account list saved on this device.')).toBeVisible();
@@ -124,7 +128,7 @@ test('repertoire recall persists and counts hinted drills separately',async({pag
  await go(page,'repertoire');
  await page.getByLabel('Name',{exact:true}).fill('Recall test');
  await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');
- await page.getByRole('button',{name:'Save line',exact:true}).click();
+ await saveLine(page);
  await page.getByRole('button',{name:'Practise this line'}).click();
  await move(page,'e2','e4');await expect(page.getByText(/Correct. Opponent reply played/)).toBeVisible();
  await move(page,'g1','f3');await expect(page.getByText(/Line completed/)).toBeVisible();
@@ -151,10 +155,10 @@ test('dashboard opens a due repertoire line and backup transfers recall',async({
  await go(page,'repertoire');
  await page.getByLabel('Name',{exact:true}).fill('Curriculum line');
  await page.getByLabel('PGN',{exact:true}).fill('1. e4 *');
- await page.getByRole('button',{name:'Save line',exact:true}).click();
+ await saveLine(page);
  await go(page,'dashboard');
  await expect(page.getByText('1 of 1 lines due or unpractised')).toBeVisible();
- await page.getByRole('link',{name:/Curriculum line/}).click();
+ await page.getByRole('region',{name:'Personalized curriculum'}).getByRole('link',{name:/Curriculum line/}).click();
  await expect(page.getByRole('heading',{name:'Curriculum line',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Practise this line'}).click();
  await move(page,'e2','e4');
@@ -188,10 +192,10 @@ test('cached app survives disconnected origin and retains offline moves',async({
   const response=await page.reload({waitUntil:'domcontentloaded'});
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();
-  await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
+  await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await page.reload({waitUntil:'domcontentloaded'});
-  await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();
  }finally{await request.post(control,{headers:{'x-test-offline':'false'}});}
 });
 
@@ -212,11 +216,11 @@ test('portable board preferences preserve local settings unless explicitly repla
 test('saved analysis workspace retains branches and transfers through backup',async({page,context})=>{
  await go(page,'analysis');await move(page,'e2','e4');await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Previous move',exact:true}).click();await move(page,'c7','c5');await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
- await page.getByLabel('Workspace name',{exact:true}).fill('Opening branches');await page.getByLabel('Workspace notes',{exact:true}).fill('Compare replies');await page.getByRole('button',{name:'Flip',exact:true}).click();
+ await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByLabel('Workspace name',{exact:true}).fill('Opening branches');await page.getByLabel('Workspace notes',{exact:true}).fill('Compare replies');await page.getByRole('button',{name:'Flip',exact:true}).click();
  await page.getByRole('button',{name:'Save new workspace'}).click();await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
- await page.reload();await page.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByLabel('Workspace notes',{exact:true})).toHaveValue('Compare replies');await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);
+ await page.reload();await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByLabel('Workspace notes',{exact:true})).toHaveValue('Compare replies');await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);
  await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const file=await (await pending).path();
- const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');for(const n of [1,0]){await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(new RegExp('Added '+n+' analysis workspaces'))).toBeVisible();}await go(p,'analysis');await p.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await expect(p.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(p.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();}finally{await other.close();}
+ const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');for(const n of [1,0]){await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(new RegExp('Added '+n+' analysis workspaces'))).toBeVisible();}await go(p,'analysis');await p.getByRole('button',{name:'All tools',exact:true}).click();await p.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await expect(p.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(p.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();}finally{await other.close();}
 });
 test('device name persists without cloud configuration',async({page})=>{
  await go(page,'settings');await expect(page.getByText('Cloud sign-in is not configured.',{exact:false})).toBeVisible();await page.getByLabel('Device name',{exact:true}).fill('My laptop');await page.getByRole('button',{name:'Save device name'}).click();await expect(page.getByText('Device name saved locally.')).toBeVisible();await page.reload();await expect(page.getByLabel('Device name',{exact:true})).toHaveValue('My laptop');
@@ -230,12 +234,12 @@ test('stored multi-move puzzle requires every decision and records a single revi
  await go(page,'backup');await page.locator('input[type=file]').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(record))});await page.getByRole('button',{name:'Merge into this device'}).click();await expect(page.getByText(/Restored 1 games/)).toBeVisible();
  await go(page,'personal-puzzles');await expect(page.getByText(/1 unique exercises/)).toBeVisible();await page.getByLabel('Exercise length').selectOption('continuation');await page.getByRole('button',{name:/white · 1 occurrence/}).click();
  await expect(page.getByText('Decisions completed: 0 / 2')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Decisions completed: 1 / 2')).toBeVisible();await expect(page.getByText(/Opponent replied e5/)).toBeVisible();await expect(page.getByRole('button',{name:'good',exact:true})).toHaveCount(0);
- await move(page,'g1','f3');await expect(page.getByText('Decisions completed: 2 / 2')).toBeVisible();await expect(page.getByRole('heading',{name:'Why this position matters'})).toBeVisible();await page.getByRole('button',{name:'Original move and response'}).click();await page.getByRole('button',{name:'Next lesson move'}).click();await expect(page.getByText('White moves the pawn from d2 to d4.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Recommended line'}).click();await page.getByRole('button',{name:'Next lesson move'}).click();await expect(page.getByText('White moves the pawn from e2 to e4.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'good',exact:true}).click();await expect(page.getByText(/Review saved/)).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:'Resume paused puzzle'}).click();await expect(page.getByText('Decisions completed: 1 / 2')).toBeVisible();await page.getByRole('button',{name:'Distance practice mode'}).click();await page.getByLabel('Enter or dictate move').fill('g1 g8');await expect(page.getByRole('button',{name:'Confirm move'})).toBeDisabled();await page.getByLabel('Enter or dictate move').fill('knight f three');await expect(page.getByText('Ready: Nf3',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Confirm move'}).click();await page.getByRole('button',{name:'Exit distance mode'}).click();await expect(page.getByText('Decisions completed: 2 / 2')).toBeVisible();await expect(page.getByRole('heading',{name:'Why this position matters'})).toBeVisible();await page.getByRole('button',{name:'Original move and response'}).click();await page.getByRole('button',{name:'Next lesson move'}).click();await expect(page.getByText('White moves the pawn from d2 to d4.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Recommended line'}).click();await page.getByRole('button',{name:'Next lesson move'}).click();await expect(page.getByText('White moves the pawn from e2 to e4.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'good',exact:true}).click();await expect(page.getByText(/Review saved/)).toBeVisible();
  await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const download=await pending;const fs=await import('node:fs/promises');const result=JSON.parse(await fs.readFile(await download.path(),'utf8'));expect(result.reviewEvents).toHaveLength(1);expect(result.reviewEvents[0]).toMatchObject({mode:'continuation',decisions:2,solved:true,wrong:0,hints:0});
 });
 
 test('opponent reply preparation opens an uncovered response in analysis',async({page})=>{
- await go(page,'repertoire');await page.getByLabel('Name',{exact:true}).fill('Open games');await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await page.getByRole('button',{name:'Save line',exact:true}).click();
+ await go(page,'repertoire');await page.getByLabel('Name',{exact:true}).fill('Open games');await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await saveLine(page);
  await go(page,'my-games');const pgn='[White "PrepWhite"]\n[Black "PrepBlack"]\n[Result "*"]\n\n1. e4 c5 2. c3 *';await page.locator('input[type=file]').setInputFiles({name:'prep.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
  await go(page,'personal-explorer');await page.getByLabel('Accounts (one per line; optional platform prefix)').fill('pgn:PrepWhite');await page.getByRole('button',{name:'Scan saved games'}).click();await expect(page.getByText('1 uncovered / 1 observed reply-position pairs.')).toBeVisible();await page.getByRole('link',{name:'Prepare response',exact:true}).click();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByText(/Observed opponent reply loaded/)).toBeVisible();await move(page,'c2','c3');await expect(page.getByText('3 plies',{exact:true})).toBeVisible();
 });
@@ -260,9 +264,9 @@ test('analysis notation branches and position annotations survive workspace and 
  await move(page,'e2','e4');await expect(page.getByText('Position annotations (0)',{exact:true})).toBeVisible();await page.getByLabel('Annotation from').fill('e4');await page.getByRole('button',{name:'Toggle annotation'}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  await move(page,'e7','e5');await expect(page.getByRole('button',{name:'Go to 1... e5',exact:true})).toHaveAttribute('aria-current','step');await page.getByRole('button',{name:'Go to 1. e4',exact:true}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  await move(page,'c7','c5');await expect(page.getByRole('button',{name:'Go to 1... c5',exact:true})).toHaveAttribute('aria-current','step');await page.getByRole('button',{name:'Select alternative e5'}).click();await expect(page.getByRole('button',{name:'Go to 1... e5',exact:true})).toHaveAttribute('aria-current','step');
- await page.getByLabel('Workspace name',{exact:true}).fill('Annotated branches');await page.getByRole('button',{name:'Save new workspace'}).click();await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();await page.reload();await page.getByRole('button',{name:'Annotated branches · 3 moves',exact:true}).click();
+ await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByLabel('Workspace name',{exact:true}).fill('Annotated branches');await page.getByRole('button',{name:'Save new workspace'}).click();await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();await page.reload();await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByRole('button',{name:'Annotated branches · 3 moves',exact:true}).click();
  await page.getByRole('button',{name:'Start position',exact:true}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();await expect(page.locator('cg-board').first()).toBeVisible();await page.getByRole('button',{name:'Go to 1. e4',exact:true}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
- await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const file=await (await pending).path();const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(/Added 1 analysis workspaces/)).toBeVisible();await go(p,'analysis');await p.getByRole('button',{name:'Annotated branches · 3 moves',exact:true}).click();await p.getByRole('button',{name:'Start position',exact:true}).click();await expect(p.getByText('Position annotations (1)',{exact:true})).toBeVisible();}finally{await other.close();}
+ await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const file=await (await pending).path();const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(/Added 1 analysis workspaces/)).toBeVisible();await go(p,'analysis');await p.getByRole('button',{name:'All tools',exact:true}).click();await p.getByRole('button',{name:'Annotated branches · 3 moves',exact:true}).click();await p.getByRole('button',{name:'Start position',exact:true}).click();await expect(p.getByText('Position annotations (1)',{exact:true})).toBeVisible();}finally{await other.close();}
 });
 test('desktop analysis right-click circle stays with its position',async({page})=>{
  test.skip(test.info().project.name!=='desktop-chromium','Physical mouse drawing requires desktop');
@@ -274,9 +278,9 @@ test('desktop analysis right-click circle stays with its position',async({page})
 });
 
 test('analysis recovery drafts survive reload without modifying named workspaces',async({page})=>{
- await go(page,'analysis');await move(page,'e2','e4');await page.getByLabel('Workspace name',{exact:true}).fill('Recovery Scotch');await page.getByRole('button',{name:'Save new workspace'}).click();await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
+ await go(page,'analysis');await move(page,'e2','e4');await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByLabel('Workspace name',{exact:true}).fill('Recovery Scotch');await page.getByRole('button',{name:'Save new workspace'}).click();await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
  await move(page,'e7','e5');await page.getByRole('button',{name:'Save recovery now'}).click();await expect(page.getByText('Recovery draft saved.',{exact:true})).toBeVisible();await page.reload();
- await page.getByRole('button',{name:/Recovery Scotch · 2 moves ·/}).click();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Update workspace',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByRole('button',{name:/Recovery Scotch · 2 moves ·/}).click();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Update workspace',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Recovery Scotch · 1 moves',exact:true})).toBeVisible();
 });
 test('library filters and grouping preserve original games and export only matching PGNs',async({page})=>{
@@ -284,4 +288,348 @@ test('library filters and grouping preserve original games and export only match
  await page.getByText('More library filters',{exact:true}).click();await page.getByLabel('Year',{exact:true}).selectOption('2026');await page.getByLabel('Group by',{exact:true}).selectOption('year');await expect(page.getByText('1 matching games',{exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'2026',exact:true})).toBeVisible();
  const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Export filtered PGNs'}).click();const fs=await import('node:fs/promises');const pgn=await fs.readFile(await (await pending).path(),'utf8');expect(pgn).toContain('2026.01.02');expect(pgn).not.toContain('2025.12.31');
  await page.getByRole('button',{name:'Clear library filters'}).click();await expect(page.getByText('2 matching games',{exact:true})).toBeVisible();await expect(page.getByText('2 games saved',{exact:true})).toBeVisible();
+});
+
+test('PDN files validate before saving, replay and round trip without duplicates',async({page})=>{
+ await go(page,'my-games');
+ const pdn='[GameType "21"]\n[Black "River"]\n[White "Hill"]\n[Result "*"]\n\n1. 9-13 21-17 2. 5-9 17-14 3. 9x18 *';
+ const upload=text=>page.locator('input[type=file]').setInputFiles({name:'games.PDN',mimeType:'text/plain',buffer:Buffer.from(text)});
+ await upload(pdn+'\n\n'+pdn.replace('9x18','9-18'));
+ await expect(page.getByText(/PDN game 2/)).toBeVisible();
+ await expect(page.getByText('0 games saved')).toBeVisible();
+ await upload(pdn);
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.reload();
+ await page.getByText('More library filters').click();
+ await page.getByLabel('Library source').selectOption('pdn');
+ await page.locator('.game').filter({hasText:'Hill'}).click();
+ await page.getByRole('button',{name:'3. 9x18'}).click();
+ await expect(page.locator('.nav span')).toHaveText('5 / 5');
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export filtered PDNs'}).click();
+ const file=await pending;
+ const fs=await import('node:fs/promises');
+ const exported=await fs.readFile(await file.path(),'utf8');
+ expect(exported).toBe(pdn);
+ await upload(exported);
+ await expect(page.getByText(/Finished: 0 new games, 1 duplicates skipped/)).toBeVisible();
+ await page.getByRole('link',{name:'Analyze checkers game'}).click();
+ await expect(page.getByRole('heading',{name:'Checkers review'})).toBeVisible();
+});
+
+test('position notes and tap arrows follow the selected move',async({page})=>{
+ await go(page,'analysis');
+ const note=page.getByLabel('Position note',{exact:true});
+ await note.fill('Root');
+ await move(page,'e2','e4');
+ await expect(note).toHaveValue('');
+ await note.fill('Challenge the centre');
+ await note.press('Home');
+ await expect(note).toHaveValue('Challenge the centre');
+ await page.getByRole('button',{name:'Flip',exact:true}).click();
+ await page.getByRole('button',{name:'Tap to mark'}).click();
+ for(const square of ['c7','c5']){
+  const button=page.getByRole('button',{name:'Mark '+square,exact:true});
+  if(test.info().project.name==='mobile-webkit')await button.tap();else await button.click();
+ }
+ await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
+ await page.keyboard.press('ArrowLeft');
+ await expect(note).toHaveValue('Root');
+ await page.keyboard.press('End');
+ await expect(note).toHaveValue('Challenge the centre');
+ await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByLabel('Workspace name',{exact:true}).fill('Notes test');
+ await page.getByRole('button',{name:'Save new workspace'}).click();
+ await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
+ await page.reload();
+ await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByRole('button',{name:'Notes test · 1 moves',exact:true}).click();
+ await expect(note).toHaveValue('Challenge the centre');
+ await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
+});
+
+test('practice position opens an independent analysis tab',async({page})=>{
+ await go(page,'endgames');
+ const link=page.getByRole('link',{name:/Explore from here/});
+ const opened=page.waitForEvent('popup');
+ await link.click();
+ const copy=await opened;
+ await expect(copy.getByText(/Exploring a copy/)).toBeVisible();
+ await expect(copy.locator('cg-board piece:not(.ghost)')).toHaveCount(await page.locator('cg-board piece:not(.ghost)').count());
+ await copy.close();
+ await expect(page.getByRole('button',{name:'Hint',exact:true})).toBeVisible();
+});
+
+test('fast modified arrows and piece dragging on desktop',async({page})=>{
+ test.skip(test.info().project.name!=='desktop-chromium','Mouse gesture');
+ await go(page,'analysis');
+ const board=page.locator('cg-board').first();
+ await board.scrollIntoViewIfNeeded();
+ await board.evaluate(el=>{
+  const r=el.getBoundingClientRect();
+  for(const [type,y] of [['mousedown',6.5],['mouseup',4.5]]){
+   el.dispatchEvent(new MouseEvent(type,{button:2,buttons:type==='mousedown'?2:0,ctrlKey:true,
+    clientX:r.left+r.width*4.5/8,clientY:r.top+r.height*y/8,bubbles:true,cancelable:true}));
+  }
+ });
+ await expect(page.locator('svg.cg-shapes line[stroke="#882020"]')).toHaveCount(1);
+ const b=await board.boundingBox();
+ await page.mouse.move(b.x+b.width*4.5/8,b.y+b.height*6.5/8);
+ await page.mouse.down();
+ await page.mouse.move(b.x+b.width*4.5/8,b.y+b.height*4.5/8,{steps:12});
+ await page.mouse.up();
+ await expect(page.getByRole('button',{name:'Go to 1. e4',exact:true})).toHaveAttribute('aria-current','step');
+});
+
+
+test('daily practice plan survives reload without creating training minutes',async({page})=>{
+ await go(page,'dashboard');
+ await page.getByLabel('Available time',{exact:true}).selectOption('5');
+ await page.getByLabel('Training focus',{exact:true}).selectOption('endgames');
+ await page.getByRole('button',{name:'Start practice session',exact:true}).click();
+ await expect(page.getByText('0 completed · 0 skipped · 1 remaining',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('0 completed · 0 skipped · 1 remaining',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Mark curated practice done'}).click();
+ await expect(page.getByText('1 completed · 0 skipped · 0 remaining',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('Self-reported completion',{exact:false})).toBeVisible();
+ await expect(page.getByText('0 / 20 min',{exact:true})).toBeVisible();
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'Clear finished plan'}).click();
+ await expect(page.getByRole('button',{name:'Start practice session'})).toBeVisible();
+});
+
+
+test('saved opening practice counts the committed drill only once',async({page})=>{
+ await go(page,'repertoire');
+ await page.getByLabel('Name',{exact:true}).fill('Session recall');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 *');
+ await saveLine(page);
+ await go(page,'dashboard');
+ await page.getByLabel('Training focus',{exact:true}).selectOption('openings');
+ await page.getByRole('button',{name:'Start practice session',exact:true}).click();
+ await expect(page.getByText('0 completed · 0 skipped · 1 remaining',{exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Open exercise',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Session recall',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Practise this line'}).click();
+ await move(page,'e2','e4');
+ await expect(page.getByText('1 clean / 1 completed drills · 1 consecutive clean')).toBeVisible();
+ await go(page,'dashboard');
+ await expect(page.getByText('1 completed · 0 skipped · 0 remaining',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('1 completed · 0 skipped · 0 remaining',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Refresh session progress'}).click();
+ await expect(page.getByText('1 completed · 0 skipped · 0 remaining',{exact:true})).toBeVisible();
+});
+
+
+test('repertoire priorities separate repeated preparation gaps from ungraded deviations',async({page})=>{
+ await go(page,'repertoire');
+ await page.getByLabel('Name',{exact:true}).fill('Priority main line');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');
+ await saveLine(page);
+ await go(page,'my-games');
+ const pgn=['1. e4 c5 2. c3 *','1. e4 c5 2. Nf3 *','1. e4 e5 2. Bc4 *','1. e4 e5 2. Bc4 Nc6 *'].map((moves,i)=>'[Event "Priority '+i+'"]\n[White "PriorityWhite"]\n[Black "PriorityBlack"]\n[Result "*"]\n\n'+moves).join('\n\n');
+ await page.locator('input[type=file]').setInputFiles({name:'priority.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 4 new games/)).toBeVisible();
+ await go(page,'personal-explorer');
+ await page.getByLabel('Accounts (one per line; optional platform prefix)').fill('pgn:PriorityWhite');
+ await page.getByRole('button',{name:'Scan saved games'}).click();
+ const region=page.getByRole('region',{name:'Repertoire study priorities'});
+ await expect(region.getByText('0 of 4 indexed games have a verified saved report.',{exact:false})).toBeVisible();
+ await expect(region.getByText('c5 · 2 / 4 games (50.0%)',{exact:true})).toBeVisible();
+ await expect(region.getByText('Bc4 · Repeated deviation · 2 / 2 games',{exact:true})).toBeVisible();
+ await expect(region.getByText('No graded evidence for this move',{exact:true})).toBeVisible();
+ await region.getByRole('link',{name:'Prepare a response',exact:true}).click();
+ await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
+ await expect(page.getByText(/Observed opponent reply loaded/)).toBeVisible();
+});
+
+
+test('paused repertoire drill resumes the same attempt and records assistance once',async({page})=>{
+ await go(page,'repertoire');
+ await page.getByLabel('Name',{exact:true}).fill('Resume Scotch');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');
+ await saveLine(page);
+ await page.getByRole('button',{name:'Practise this line'}).click();
+ await move(page,'e2','e4');
+ await page.getByRole('button',{name:'Hint',exact:true}).click();
+ await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();
+ await page.reload();
+ await page.getByRole('button',{name:'Resume paused drill'}).click();
+ await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();
+ await expect(page.getByText(/Hints: 1 · Backtracks: 0/)).toBeVisible();
+ await move(page,'g1','f3');
+ await expect(page.getByText('0 clean / 1 completed drills · 0 consecutive clean')).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Resume paused drill'})).toHaveCount(0);
+ await page.getByRole('button',{name:/^Resume Scotch/}).click();
+ await expect(page.getByText('0 clean / 1 completed drills · 0 consecutive clean')).toBeVisible();
+});
+
+
+test('branch practice accepts an alternative saved move without writing exact recall',async({page})=>{
+ await go(page,'repertoire');
+ await page.getByLabel('Name',{exact:true}).fill('Branch Scotch');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await saveLine(page);
+ await page.getByLabel('Name',{exact:true}).fill('Branch Italian');
+ await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Bc4 *');await saveLine(page);
+ await page.getByRole('button',{name:'Practise all prepared branches from here'}).click();
+ await expect(page.getByRole('heading',{name:'Branch repertoire practice'})).toBeVisible();
+ await move(page,'e2','e4');await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();await move(page,'g1','f3');
+ await expect(page.getByText('Prepared branch complete.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Return to exact-line practice'}).click();
+ await expect(page.getByText('0 clean / 0 completed drills · 0 consecutive clean')).toBeVisible();
+});
+
+
+test('navigation menus stay inside narrow viewport and Escape restores focus',async({page})=>{
+ await go(page,'dashboard');const nav=page.getByRole('navigation',{name:'Main navigation'});const settings=nav.getByText('Settings',{exact:true});await settings.click();const link=nav.getByRole('link',{name:'Backup & restore'});await expect(link).toBeVisible();const box=await link.boundingBox();const viewport=page.viewportSize();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(viewport.width+1);await page.keyboard.press('Escape');await expect(link).toBeHidden();await expect(settings).toBeFocused();await settings.click();await link.click();await expect(nav.getByRole('link',{name:'Backup & restore'})).toBeHidden();});
+
+
+test('distance puzzle controls reject illegal input and confirm a legal dictated move',async({page})=>{
+ await go(page,'personal-puzzles');await page.getByRole('button',{name:'Distance practice mode'}).click();
+ await expect(page.getByRole('region',{name:'Distance practice controls'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Confirm move'})).toBeDisabled();
+ await expect(page.getByLabel('Enter or dictate move')).toBeDisabled();
+ await page.getByRole('button',{name:'Exit distance mode'}).click();
+ await expect(page.getByRole('region',{name:'Distance practice controls'})).toHaveCount(0);
+});
+
+
+test('shared distance analysis commands create and navigate a legal variation',async({page})=>{
+ await go(page,'analysis');await page.getByRole('button',{name:'Distance analysis mode'}).click();const region=page.getByRole('region',{name:'Distance practice controls'});
+ await region.getByLabel('Enter or dictate move').fill('e2 e4');await region.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+ await region.getByLabel('Enter or dictate move').fill('previous move');await region.getByRole('button',{name:'Confirm command'}).click();await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
+ await region.getByLabel('Enter or dictate move').fill('hint');await expect(region.getByText('Unavailable: hint',{exact:true})).toBeVisible();await expect(region.getByRole('button',{name:'Confirm move'})).toBeDisabled();
+ await region.getByLabel('Enter or dictate move').fill('d4');await region.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+});
+
+
+test('same-device study room shares a legal branch and enforces spectator role',async({page,context})=>{
+ await go(page,'rooms');await page.getByRole('button',{name:'Create same-device room'}).click();await expect(page.getByText(/Revision 0 · host/)).toBeVisible();
+ await page.getByRole('button',{name:'Expand all controls',exact:true}).click();
+ const editor=await context.newPage(),spectator=await context.newPage();try{
+ await editor.goto(await page.getByLabel('editor invitation').inputValue());await spectator.goto(await page.getByLabel('spectator invitation').inputValue());await expect(editor.getByText(/Revision 0 · editor/)).toBeVisible();await expect(spectator.getByText(/Revision 0 · spectator/)).toBeVisible();
+ await editor.getByRole('button',{name:'Hide phone board'}).click();await editor.getByLabel('Enter or dictate move').fill('e4');await editor.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText(/Revision 1 · host/)).toBeVisible();await expect(spectator.getByText(/Revision 1 · spectator/)).toBeVisible();
+ await editor.getByLabel('Enter or dictate move').fill('e5');await editor.getByRole('button',{name:'Confirm move'}).click();await expect(editor.getByText(/Revision 2 · editor/)).toBeVisible();await editor.getByLabel('Enter or dictate move').fill('previous');await editor.getByRole('button',{name:'Confirm command'}).click();await expect(editor.getByText(/Revision 3 · editor/)).toBeVisible();await editor.getByLabel('Enter or dictate move').fill('c5');await editor.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText(/Revision 4 · host/)).toBeVisible();await expect(page.getByRole('button',{name:'2. e5 (from 1)',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'3. c5 (from 1)',exact:true})).toBeVisible();
+ await spectator.getByRole('button',{name:'Hide phone board'}).click();await expect(spectator.getByLabel('Enter or dictate move')).toBeDisabled();
+ }finally{await editor.close();await spectator.close();}
+});
+
+
+test('opening explorer identifies free moves, named continuations and branches',async({page})=>{
+ await go(page,'openings');
+ await expect(page.getByRole('heading',{name:'Explore the position'})).toBeVisible();
+ const opening=page.locator('[aria-label="Current opening"]');
+ const moves=page.locator('[aria-label="Played opening moves"]');
+ await move(page,'e2','e4');
+ await expect(moves.getByRole('button',{name:'1. e4',exact:true})).toBeVisible();
+ await move(page,'c7','c5');
+ await expect(opening).toContainText('Sicilian Defense');
+ await page.getByRole('button',{name:'Back',exact:true}).click();
+ await expect(moves.getByRole('button',{name:'1… c5',exact:true})).toHaveCount(0);
+ await move(page,'e7','e5');
+ await expect(moves.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Back',exact:true}).click();
+ await expect(page.getByText('Explored branches:',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'c5',exact:true}).click();
+ await expect(opening).toContainText('Sicilian Defense');
+ await page.getByRole('link',{name:'Analyze current line'}).click();
+ await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
+});
+
+test('bot resignation records final result and cannot resume or undo as unfinished',async({page})=>{
+ await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByLabel('Mode',{exact:true}).selectOption('computer');
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Computer · medium · You play white',{exact:true})).toBeVisible();
+ page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Resign game'}).click();
+ await expect(page.getByRole('button',{name:'Resign game'})).toBeVisible();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Resign game'}).click();
+ await expect(page.getByText('Game ended: 0-1 · Resignation',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Undo turn'})).toBeDisabled();
+ const saved=page.getByRole('button',{name:/chess · computer · You vs Computer · 0-1/});
+ await expect(saved).toBeVisible();
+ await page.reload();await expect(saved).toBeVisible();await saved.click();
+ await expect(page.getByText('Game ended: 0-1 · Resignation',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Resign game'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Undo turn'})).toBeDisabled();
+});
+
+
+test('home presents primary activities and keeps the full tool directory discoverable',async({page})=>{
+ await go(page);
+ const activities=page.locator('[aria-label="Main activities"]');
+ for(const [name,path] of [['Train today','dashboard'],['Play a game','play'],['Analyze a position','analysis'],['Connect a TV or phone','rooms']]){
+  const link=activities.getByRole('link',{name:new RegExp(name)});
+  await expect(link).toBeVisible();await expect(link).toHaveAttribute('href','/chess-opening-trainer/'+path);
+ }
+ const directory=page.locator('details.directory');
+ await expect(directory).not.toHaveAttribute('open','');
+ await expect(directory.getByText('Board settings',{exact:true})).toBeHidden();
+ await directory.locator('summary').click();
+ await expect(directory.getByRole('link',{name:/Board settings/})).toBeVisible();
+ await expect(directory.getByRole('link',{name:/Personal explorer/})).toBeVisible();
+ await directory.locator('summary').click();
+ await expect(directory.getByText('Board settings',{exact:true})).toBeHidden();
+});
+
+
+test('teaching coordinates follow orientation and survive settings reload',async({page})=>{
+ await go(page,'settings');
+ const style=page.getByLabel('Coordinate labels',{exact:true});
+ await style.selectOption('outside');
+ const frame=page.locator('.board-frame.outside');
+ await expect(frame.locator('.files.bottom span')).toHaveText(['a','b','c','d','e','f','g','h']);
+ await expect(frame.locator('.ranks.left span')).toHaveText(['8','7','6','5','4','3','2','1']);
+ await expect(frame.locator('coords')).toHaveCount(0);
+ await page.getByRole('button',{name:'Flip preview',exact:true}).click();
+ await expect(frame.locator('.files.top span')).toHaveText(['h','g','f','e','d','c','b','a']);
+ await expect(frame.locator('.ranks.right span')).toHaveText(['1','2','3','4','5','6','7','8']);
+ await page.getByRole('button',{name:'Save settings',exact:true}).click();
+ await page.reload();await expect(style).toHaveValue('outside');
+ await go(page,'analysis');await expect(page.locator('.board-frame.outside')).toBeVisible();
+ await page.getByRole('button',{name:'Tap to mark',exact:true}).click();
+ const board=await page.locator('cg-board').boundingBox(),overlay=await page.locator('.tap-grid').boundingBox();
+ expect(Math.abs(board.x-overlay.x)).toBeLessThan(2);expect(Math.abs(board.y-overlay.y)).toBeLessThan(2);
+ expect(Math.abs(board.width-overlay.width)).toBeLessThan(2);expect(Math.abs(board.height-overlay.height)).toBeLessThan(2);
+});
+
+
+test('notation size is previewed and persists in analysis and game scoresheets',async({page})=>{
+ await go(page,'settings');
+ const size=page.getByLabel('Notation text size',{exact:true});await size.selectOption('extra-large');
+ await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'Nf3',exact:true})).toHaveCSS('font-size','22px');
+ await page.getByRole('button',{name:'Save settings',exact:true}).click();
+ await page.reload();await expect(size).toHaveValue('extra-large');
+ await go(page,'analysis');await move(page,'e2','e4');
+ await expect(page.getByRole('button',{name:'Go to 1. e4',exact:true})).toHaveCSS('font-size','22px');
+ await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');
+ await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'e4',exact:true})).toHaveCSS('font-size','22px');
+});
+
+
+test('analysis workspace panels reveal only relevant tools and retain current branch',async({page})=>{
+ await go(page,'analysis');
+ const panels=page.locator('[aria-label="Analysis workspace panels"]');
+ await expect(panels.getByRole('button',{name:'Moves',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByRole('heading',{name:'Move notation',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Stockfish',exact:true})).toBeHidden();
+ await expect(page.getByLabel('Workspace name',{exact:true})).toBeHidden();
+ await move(page,'e2','e4');await move(page,'e7','e5');
+ await page.getByRole('button',{name:'Previous move',exact:true}).click();await move(page,'c7','c5');
+ await panels.getByRole('button',{name:'Explorer',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Opening theory',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Move notation',exact:true})).toBeHidden();
+ await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
+ await panels.getByRole('button',{name:'Engine',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Stockfish',exact:true})).toBeVisible();
+ await panels.getByRole('button',{name:'Library',exact:true}).click();
+ await expect(page.getByLabel('Workspace name',{exact:true})).toBeVisible();
+ await page.getByLabel('Workspace name',{exact:true}).fill('Panel switch fixture');
+ await panels.getByRole('button',{name:'Moves',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Go to 1... c5',exact:true})).toHaveAttribute('aria-current','step');
+ await expect(page.getByRole('button',{name:'Select alternative e5'})).toBeVisible();
+ await panels.getByRole('button',{name:'Library',exact:true}).click();
+ await expect(page.getByLabel('Workspace name',{exact:true})).toHaveValue('Panel switch fixture');
 });

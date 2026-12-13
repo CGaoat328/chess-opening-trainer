@@ -1,0 +1,133 @@
+# Product requirements — owner review register
+
+Status: **draft for product-owner review**, 2026-12-12. Not an approved scope expansion, release decision, or statement of completed implementation. Technical reference: `4dfd9b53959e51ce3a1e9e37b9d5d34587b1daa1`. This register consolidates the earlier conversation-based requirements review (A–I), subsequent recreational/statistics direction and position-card request; it does not purport to be a verbatim transcript or complete account of every past conversation. Keep private usernames, actual games, ratings and personal records out of this public repository.
+
+## Product direction
+
+A local-first personal chess and English checkers companion that remains useful as a player improves: comfortable recreational play, analysis, lifetime statistics, training, friendly games and shareable chess position cards. Chess.com is the primary visual/interaction reference; retain the existing board and piece assets and extend the upstream opening trainer rather than recreate its functionality. Simplicity in ordinary use, sophistication when requested.
+
+The proposed release priorities below are review aids, not owner approvals. **E** essential core, **I** important, **O** optional, **D** defer, **X** withdrawn/excluded. Source **U** explicit user direction as reconstructed from discussion, **P** assistant proposal not yet accepted, **S** safeguard/established engineering constraint. Evidence **C** candidate functionality documented or source-inspected (not necessarily accepted), **Partial** some foundation, **New** no verified implementation, **Constraint** invariant or boundary. Every row is open for owner review except X (withdrawn) and safeguards that cannot be relaxed without separate safety/architecture review. Owner may reply with IDs and decisions (keep, revise, defer, remove); no need to approve individual technical details unless meaningful.
+
+## 1. Play, recreation and friends
+
+| ID | Requirement | Source | Suggested priority | Evidence |
+| --- | --- | --- | --- | --- |
+| P01 | Offline standard chess vs computer and same-device two-player; choose side and strength, save and resume | U | E | C |
+| P02 | Offline English checkers, computer/local games, legal mandatory captures, draw offers/claims, undo, replay | U | E | C |
+| P03 | Game results, legal resign/draw/undo actions, replay and review; configurable starting positions | U | E | Partial |
+| P04 | Legal PGN/PDN import/export and replay including supported custom starts and variations | U | E | C |
+| P05 | Comfortable casual play with friends; separate guest/player perspectives | U | E | Partial |
+| P06 | Persistent local friend profiles, identity matching and head-to-head history; no mandatory friend account | P, supports U | I | Partial |
+| P07 | Physical game recording with moves; optional result-only recording and standalone clock | P, supports U | I | Partial |
+| P08 | Friendly match series, round-robin, standings, colour alternation, optional private ratings separate from provider ratings | P | O | New |
+| P09 | Casual timed shared games, clear clock/pause/reconnect semantics | P | I | C |
+| P10 | Public matchmaking, social network, public ratings/chat and competitive assistance for external live games | P/S | X | Out of scope |
+
+## 2. History and statistics
+
+| ID | Requirement | Source | Priority | Evidence |
+| --- | --- | --- | --- | --- |
+| H01 | Import entire available Chess.com history for two or more identities and Lichess; incremental updates, rescan, interruption/retry | U | E | C; real imports pending |
+| H02 | Preserve provider links, source/account identity, original records, dates, legal moves, deduplication and provenance | U/S | E | C |
+| H03 | Import PGN and FEN where applicable, preserve original game and export annotated PGN; optional Lichess study handoff | U | E | Partial |
+| H04 | Filter/compare accounts separately or together, time control, colour, period, opponent, source and game type | U | E | C |
+| H05 | Statistics is a long-term first-class experience, not a training-only dashboard; lifetime records and trends | U | E | Partial |
+| H06 | Wins/draws/losses, rating history/peak, volume, openings, results by colour/time control; click through to supporting games | U/P | E | Partial |
+| H07 | Repeated decision mistakes, opening gaps, move quality and game-phase trends across history; actionable drills | U | E | C; real-data usefulness pending |
+| H08 | Comparable analysis settings/engine versions, sample sizes, missing coverage, no unverified accuracy or causal claims | S | E | Partial |
+| H09 | Separate human/bot, provider rating populations, chess/checkers and training; handle games between selected identities without duplicate scoring | S | E | C |
+| H10 | Friends/head-to-head, recreational history and physical game results without requiring a complete scoresheet | U/P | I | Partial |
+| H11 | Session/time-of-day, streaks, conversion/defence, clock pressure where available, milestones and yearly reports | P | I | Partial |
+| H12 | CSV/Excel-ready data export, custom reports, saved filters, period comparisons and optional PDF summaries | P | I | New |
+| H13 | Collections, tags, favourites, archived records and bookmarks; no duplicate originals | P | I | Partial |
+| H14 | Exact-position/transposition and advanced material/pawn-structure searches; reference game database | P | O | Partial |
+| H15 | Automatic Chess.com login/account switching | U withdrawn | X | Excluded |
+
+## 3. Analysis and study
+
+| ID | Requirement | Source | Priority | Evidence |
+| --- | --- | --- | --- | --- |
+| A01 | Chess.com-like board interaction: drag/tap, arrows, marks, flip, keyboard navigation, visible history | U | E | C |
+| A02 | Analyze any permitted historical or custom position, explore and compare legal variations, retain original game | U | E | C |
+| A03 | Current opening name, public and personal continuation frequencies, repertoire answers and engine lines in same workspace | U | E | Partial |
+| A04 | Local Stockfish, selectable lines, review key mistakes, show evaluation graph and alternative moves | U/P | E | C |
+| A05 | Save studies/position notes, per-move annotations, annotated PGN/FEN transfer and recover interrupted work | U | E | C |
+| A06 | Direct handoff between analysis, opening practice, historical review and bot play; retain selected position and legal history where known | U | E | Partial |
+| A07 | Clear distinction between public frequency, engine quality, preferred repertoire and personal results | S | E | Partial |
+| A08 | Personal notebook/linked concepts, compare positions, verified tactical explanations and endgame tablebases | P | I | Partial |
+| A09 | Optional human-like opponents, deeper engine adapters, master database and richer searches | P | O | New |
+| A10 | Lichess-inspired standard chess board editor: place, move and remove pieces, flip, set side/rights/counters, FEN transfer, basic legal-position checks and non-destructive analysis handoff; future position-card integration | U | E | Partial; prototype added |
+
+## 4. Training and learning
+
+| ID | Requirement | Source | Priority | Evidence |
+| --- | --- | --- | --- | --- |
+| T01 | Extend upstream realistic opening trainer, more named openings/variations, select multiple openings; support both sides and refutations | U | E | Partial |
+| T02 | Hints, reveal, undo/backtrack, retry, continue beyond theory instead of forced end | U | E | C |
+| T03 | Show preceding moves; explore alternative moves and return to drill without losing attempt | U | E | Partial |
+| T04 | Personal repertoire, prepare responses, use real games to prioritize coverage and weaknesses | U | E | C |
+| T05 | Personal mistake-derived exercises; compare repeated errors across history | U | E | C |
+| T06 | Allow legitimate alternate solutions; distinguish exact recall, assisted rehearsal and objective chess quality | U/S | E | Partial |
+| T07 | Endgame, notation, coordinates, fundamentals and visualization practice appropriate to player level | U/P | I | Partial |
+| T08 | Spaced repetition, daily practice, progress and learning metrics; keep optional as user becomes recreational | P, supports U | I | C |
+| T09 | Retain exploratory study and training as different states; never count revealed answers as independent success | S | E | C |
+| T10 | Beginner-first guided course accessible from Home/Train: no assumed chess knowledge or notation, plain age-neutral instructions, setup/goal/turns/piece moves/check/checkmate/draws, legal interactive practice and optional deeper rules, first-game handoff in a few minutes at learner's pace | U | E | Partial; prototype expanded |
+
+## 5. Chess position cards
+
+| ID | Requirement | Source | Priority | Evidence |
+| --- | --- | --- | --- | --- |
+| C01 | Contextual Share Position from selected authorized board/ply, not just a puzzle or final position | U | E | Partial (links/PGN) |
+| C02 | Clean PNG with board, readable exterior coordinates, side to move, optional move number and relevant SAN | U | E | New |
+| C03 | Rotate so intended player is bottom; default side-to-move for challenge, explicit flip and correct file/rank labels | U | E | New |
+| C04 | Copy/save PNG, native iPhone share to Messages where supported; download fallback without requiring recipient app | U | E | New |
+| C05 | Legal replay/validation of FEN and preceding history; distinguish composed vs proven-reachable positions; preserve special rights | U/S | E | Partial |
+| C06 | Cue-card question/front and separately revealable answer/back; allow open-ended discussion and ordinary reference cards | U/P | E | New |
+| C07 | Optional annotated answer image, legal continuations and multiple acceptable moves; no unverified mate or uniqueness claim | P/S | I | New |
+| C08 | Save, organize and review cards, link to original positions, track practice separately from competitive statistics | P | I | New |
+| C09 | Printable cards, Anki export and interactive position-only link; no hidden solution or private data leakage | P | O | Partial |
+| C10 | Preview what is shared, no future moves or identity/engine spoilers by default; no unauthorized room data | S | E | New |
+
+See [position card design](product-ux.md#position-cards-and-puzzle-image-sharing--user-requested-requirement-planned) for detailed rendering, rights and device checks.
+
+## 6. Experience and devices
+
+| ID | Requirement | Source | Priority | Evidence |
+| --- | --- | --- | --- | --- |
+| U01 | Chess.com primary visual benchmark, retain current board/pieces, no copied proprietary code/art | U/S | E | Partial |
+| U02 | No accidental scrolling off board; stable viewport and independently bounded context panels | U | E | Partial |
+| U03 | Settings hidden during active play, setup/active/results separate; related controls grouped | U | E | Partial |
+| U04 | Clear typography hierarchy for title, status, instructions, notation, labels and feedback | U | E | Partial |
+| U05 | Traditional White/Black numbered scoresheet, clickable moves where allowed; readable larger/exterior coordinates | U | E | Partial |
+| U06 | Familiar navigation; simple common tasks; no permanent panel of unrelated configuration | U | E | Partial |
+| U07 | Shared board workspace and consistent controls across play, analysis, review, train and checkers | P, supports U | E | Partial |
+| U08 | First launch without account/tutorial requirement; clear resume and recovery; discoverability without clutter | P/S | I | Partial |
+| U09 | Keyboard/touch, accessible labels, sufficient contrast, no global zoom disable; optional focus mode | U/S | E | Partial |
+| U10 | iPhone Safari and installed offline PWA, portrait/landscape, keyboard/safe areas, interrupt/resume | U | E | C; physical pending |
+| U11 | Mounted phone, YouTube PiP coexistence, large controls; optional voice/dictation and supported gamepad/remote | U | I | C; physical pending |
+| U12 | TV board plus phone controller for bot/local multiplayer, analysis and opening experimentation | U | I | C; broader physical pending |
+| U13 | Separate host/player/presenter/spectator permissions and hidden answers, reconnect without stale moves | S | E if rooms used | C |
+| U14 | Group teaching, private guesses, advanced queues, durable room checkpoint recovery | P | O | Partial |
+| U15 | Electronic-board support, native packaging, global search/command palette and advanced workspace profiles | P | D | New |
+| U16 | First-class desktop full-screen, 50/50 split and narrow side-by-side split-window play/study/puzzles at normal browser zoom: all 64 squares, edge coordinates and immediate task controls visible together whenever practical, sized to both usable viewport height and width, no horizontal clipping behind scrollbar or chrome, compact navigation and reachable essential actions; preserve state during resizing | U | E | Partial |
+
+## 7. Engineering and data constraints
+
+| ID | Requirement | Source | Priority | Evidence |
+| --- | --- | --- | --- | --- |
+| S01 | Build from upstream open-source foundation; retain attribution/GPL obligations; evaluate compatible components before reinventing | U/S | E | C |
+| S02 | Local-first core, no required cloud account; preserve existing SvelteKit/TypeScript/Chessground/chess.js/Stockfish unless evidence warrants change | S | E | C |
+| S03 | Immutable originals, stable IDs, explicit edits, legal rules/authority, idempotent committed progress and safe migrations | S | E | C |
+| S04 | Validated backup/restore, error/retry/recovery and offline readiness; no false guarantee of browser storage persistence | S | E | Partial |
+| S05 | Separate device preferences, activity configuration and authoritative session; origins have separate storage | S | E | Partial |
+| S06 | Trusted local LAN only for plain HTTP; no credentials/history in Git; no production sync or external service activation without review | S | E | Constraint |
+| S07 | Existing deep links and backup compatibility preserved until tested; no destructive migration or force push | S | E | Constraint |
+| S08 | Functional, visual, accessibility, device, live-service and end-to-end acceptance; CI alone not sufficient | S | E | Constraint |
+| S09 | Optional automatic full-library cloud sync, hosted multiplayer, native/hardware expansion only after separate scope/security review | P | D | Partial |
+| S10 | Keep draft release unmerged and undeployed until explicit release approval and verified exact candidate | S | E | Constraint |
+
+## Owner review summary
+
+Review decisions that most affect product direction first: H05 (statistics first-class), P06–P09/H10 (friends and physical play), C01–C10 (cue cards), T07–T08 (learning prominence), U12–U14 (TV scope), H12 (reports), S09 (sync). User-stated direction is a strong signal, but priority and release grouping are still proposed. Record changes here with date, decision and rationale. Do not convert every optional idea to a coding task.
+
+Suggested core slice: play → save → review same game/ply → analyze → create/share question card → inspect updated statistics. See [workflow and acceptance plan](workflow-acceptance.md) and [foundation audit](foundation-audit.md). Existing feature docs remain technical evidence, not a competing source of product scope.
