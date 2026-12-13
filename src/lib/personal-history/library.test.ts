@@ -18,3 +18,21 @@ it('credits the first mover for 1-0 in both local and imported checkers',()=>{
   expect(results('Other')).toEqual(['win','loss','draw','unknown']);
  }
 });
+
+it('filters inclusive dates and only classifies explicit local modes',()=>{
+ const indexed=indexLibrary([
+  g('a',{source:'local',mode:'computer'}),
+  g('b',{source:'local',mode:'local'}),
+  g('c',{source:'local',mode:'record'}),
+  g('d',{source:'pgn',black:'Stockfish',date:''}),
+  g('e',{source:'local',date:'2025.12.31'})
+ ],[]);
+ const ids=(scope:Partial<typeof defaults>)=>filterLibrary(indexed,{...defaults,...scope}).map(r=>r.game.id);
+ expect(ids({mode:'computer'})).toEqual(['a']);
+ expect(ids({mode:'local'})).toEqual(['b']);
+ expect(ids({mode:'record'})).toEqual(['c']);
+ expect(ids({mode:'unknown'}).sort()).toEqual(['d','e']);
+ expect(ids({from:'2026-01-02',to:'2026-01-02'}).sort()).toEqual(['a','b','c']);
+ expect(ids({to:'2025-12-31'})).toEqual(['e']);
+ expect(ids({mode:'computer',from:'2026-01-03'})).toEqual([]);
+});

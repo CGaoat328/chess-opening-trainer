@@ -1379,6 +1379,14 @@ test('large opponent breakdown paginates and searches without dropping games',as
   expect(row).toContain('ScalePlayer');
   expect(row.endsWith(count===1?',"Opponent120"':',""')).toBe(true);
  }
+ await page.getByLabel('Play mode',{exact:true}).selectOption('computer');
+ await expect(page.locator('button.group-link')).toHaveCount(0);
+ await page.getByLabel('Play mode',{exact:true}).selectOption('unknown');
+ await page.getByLabel('From date',{exact:true}).fill('2025-01-01');
+ await page.reload();
+ await expect(page.getByLabel('From date',{exact:true})).toHaveValue('2025-01-01');
+ await expect(page.getByLabel('Play mode',{exact:true})).toHaveValue('unknown');
+ await expect(page.getByLabel('Find a group',{exact:true})).toHaveValue('Opponent120');
  await page.getByRole('button',{name:'Opponent120',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Games · Opponent120',exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Analyze',exact:true})).toHaveCount(1);
@@ -1389,6 +1397,10 @@ test('Scotch 4.Nxd4 returns from an annotated alternative to the original black-
  await go(page,'my-games');
  await page.locator('input[type=file]').setInputFiles({name:'scotch.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
  await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.getByLabel('Search games').fill('Scotch');
+ await page.getByText('More library filters',{exact:true}).click();
+ await page.getByLabel('Play mode',{exact:true}).selectOption('unknown');
+ await page.getByLabel('Group by',{exact:true}).selectOption('source');
  await page.locator('.game').filter({hasText:'Scotch White'}).click();
  await page.getByRole('button',{name:'4. Nxd4',exact:true}).click();
  await page.getByRole('button',{name:'Flip',exact:true}).click();
@@ -1414,4 +1426,58 @@ test('Scotch 4.Nxd4 returns from an annotated alternative to the original black-
  await expect(page.locator('.notation .active')).toHaveText('4. Nxd4');
  await expect(page.getByRole('button',{name:'Bc5',exact:true})).toBeVisible();
  await expect(page.locator('.notation')).not.toContainText('Nf6');
+ await expect(page.getByLabel('Search games')).toHaveValue('Scotch');
+ await expect(page.getByLabel('Group by',{exact:true})).toHaveValue('source');
+ await expect(page.getByLabel('Play mode',{exact:true})).toHaveValue('unknown');
+});
+
+test('fresh Home to local Stockfish, saved review and independent rematch',async({page})=>{
+ async function botRecords(){
+  return page.evaluate(()=>new Promise((resolve,reject)=>{
+   const open=indexedDB.open('personal-chess-history');
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>{
+    const db=open.result;
+    const records=db.transaction('games').objectStore('games').index('source').getAll('local');
+    records.onsuccess=()=>resolve(records.result.filter(g=>g.mode==='computer').map(g=>({id:g.id,result:g.result,pgn:g.pgn})));
+    records.onerror=()=>reject(records.error);
+    db.close();
+   };
+  }));
+ }
+ await go(page);
+ await page.getByRole('link',{name:'Play chess',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'New game',exact:true}).click();
+ await page.getByLabel('Mode',{exact:true}).selectOption('computer');
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Resign game'})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'e2','e4');
+ await expect.poll(async()=>{
+  const [game]=await botRecords();
+  return game?.pgn.includes('1. e4');
+ }).toBe(true);
+ await expect(page.getByText('white to move',{exact:true})).toBeVisible({timeout:30000});
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Resign game'}).click();
+ const review=page.getByRole('link',{name:'Review game',exact:true});
+ await expect(review).toBeVisible();
+ const finished=await botRecords();
+ expect(finished).toHaveLength(1);
+ expect(finished[0].result).toBe('0-1');
+ const target=new URL(await review.getAttribute('href'),page.url());
+ expect(target.searchParams.get('game')).toBe(finished[0].id);
+ expect(target.searchParams.get('ply')).toBe('2');
+ await review.click();
+ await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
+ await go(page,'play');
+ await page.getByRole('button',{name:'Saved games',exact:true}).click();
+ await page.getByRole('button',{name:/chess · computer · You vs Computer · 0-1/}).click();
+ await page.getByRole('button',{name:'Rematch',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const games=await botRecords();
+ expect(games).toHaveLength(2);
+ expect(games).toContainEqual(finished[0]);
+ expect(games.find(g=>g.id!==finished[0].id)?.result).toBe('*');
 });
