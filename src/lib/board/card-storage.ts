@@ -1,3 +1,4 @@
+import {coordinated} from '$lib/backup/journal';
 import {validateCard,encodeCardCollection,sameExercise,recordCardReview,type SavedCard} from './card-collection';
 import type {Grade} from '$lib/personal-puzzles/schedule';
 function open():Promise<IDBDatabase>{
@@ -21,7 +22,7 @@ async function transaction<T>(mode:IDBTransactionMode,work:(store:IDBObjectStore
 export function listCards(){return transaction<SavedCard[]>('readonly',(store,set,fail)=>{
  const q=store.getAll();q.onsuccess=()=>{try{set(q.result.map(validateCard).sort((a,b)=>b.updatedAt-a.updatedAt));}catch(e){fail(e);}};
 });}
-export function saveCard(card:SavedCard,expectedUpdatedAt:number|null=null){
+function saveCardLocked(card:SavedCard,expectedUpdatedAt:number|null=null){
  const next=validateCard(card);
  return transaction<void>('readwrite',(store,set,fail)=>{
   const q=store.getAll();q.onsuccess=()=>{try{
@@ -33,12 +34,12 @@ export function saveCard(card:SavedCard,expectedUpdatedAt:number|null=null){
   }catch(e){fail(e);}};
  });
 }
-export function removeCard(id:string,expectedUpdatedAt:number){
+function removeCardLocked(id:string,expectedUpdatedAt:number){
  return transaction<void>('readwrite',(store,set,fail)=>{
   const q=store.get(id);q.onsuccess=()=>{if(q.result?.updatedAt!==expectedUpdatedAt){fail(Error('Card changed or was removed in another tab. Refresh first.'));return;}store.delete(id);set(undefined);};
  });
 }
-export function mergeCards(cards:SavedCard[]){
+function mergeCardsLocked(cards:SavedCard[]){
  const incoming=cards.map(validateCard);
  return transaction<{added:number;kept:number}>('readwrite',(store,set,fail)=>{
   const q=store.getAll();q.onsuccess=()=>{try{
@@ -51,7 +52,7 @@ export function mergeCards(cards:SavedCard[]){
  });
 }
 
-export function reviewCard(id:string,expectedUpdatedAt:number,grade:Grade,stats:{solved:boolean;wrong:number;hints:number},now=Date.now()){
+function reviewCardLocked(id:string,expectedUpdatedAt:number,grade:Grade,stats:{solved:boolean;wrong:number;hints:number},now=Date.now()){
  return transaction<SavedCard>('readwrite',(store,set,fail)=>{
   const q=store.get(id);q.onsuccess=()=>{try{
    const old=validateCard(q.result);
@@ -61,3 +62,11 @@ export function reviewCard(id:string,expectedUpdatedAt:number,grade:Grade,stats:
   }catch(e){fail(e);}};
  });
 }
+
+export const saveCard=coordinated(saveCardLocked);
+
+export const removeCard=coordinated(removeCardLocked);
+
+export const mergeCards=coordinated(mergeCardsLocked);
+
+export const reviewCard=coordinated(reviewCardLocked);
