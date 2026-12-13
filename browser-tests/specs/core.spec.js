@@ -26,7 +26,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn']){
+ for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
@@ -49,7 +49,7 @@ test('local chess is saved and resumes after reload',async({page})=>{
 });
 test('offline app reload after service worker activation',async({page,context},info)=>{
  test.skip(info.project.name==='mobile-webkit','WebKit offline emulation rejects service worker navigations: microsoft/playwright#42775. Origin loss tested separately.');
- await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);try{await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();}finally{await context.setOffline(false);}
+ await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);try{await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play',exact:true})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();}finally{await context.setOffline(false);}
 });
 test('shared accounts persist across personal analysis pages',async({page})=>{
  await go(page,'accounts');await page.getByLabel('Username or player name').fill('TestWhite');await page.getByRole('button',{name:'Add account'}).click();await expect(page.getByText('Account list saved on this device.')).toBeVisible();
@@ -814,4 +814,25 @@ test('analysis position card creates a local PNG without changing selected posit
  await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
  await expect(dialog).toHaveCount(0);
  await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+});
+
+
+test('statistics uses identified completed games and keeps unknown outcomes separate',async({page})=>{
+ await go(page,'my-games');
+ const pgn='[Event "Stats fixture"]\n[Date "2025.01.01"]\n[White "TestWhite"]\n[Black "TestBlack"]\n[Result "1-0"]\n\n1. e4 e5 1-0\n\n'+fixture;
+ await page.locator('input[type=file]').setInputFiles({name:'statistics.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 2 new games/)).toBeVisible();
+ await go(page,'personal-explorer');
+ await page.getByLabel('Accounts (one per line; optional platform prefix)').fill('pgn:TestWhite');
+ await page.getByRole('button',{name:'Scan saved games'}).click();
+ await expect(page.getByText(/2 .*games/).first()).toBeVisible();
+ await go(page,'statistics');
+ await expect(page.getByRole('heading',{name:'Statistics',exact:true})).toBeVisible();
+ await expect(page.getByText(/2 unique matching standard chess games/)).toBeVisible();
+ await expect(page.getByText(/1 unknown or incomplete results/)).toBeVisible();
+ await expect(page.locator('.metric').filter({hasText:'Score'})).toContainText('100.0%');
+ await page.getByLabel('Group by',{exact:true}).selectOption('opponent');
+ await expect(page.getByRole('cell',{name:'TestBlack',exact:true})).toBeVisible();
+ await page.getByLabel('Year',{exact:true}).selectOption('2025');
+ await expect(page.getByText(/0 unknown or incomplete results/)).toBeVisible();
 });
