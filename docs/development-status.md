@@ -3,11 +3,22 @@
 | Field | Current checkpoint |
 |---|---|
 | Branch | `stabilization/local-first-rc` → [single draft #21](https://github.com/CGaoat328/chess-opening-trainer/pull/21), base main 2bd7da2 |
-| Latest implementation | `4ad9943` (offline reload protection), following `b9ed704`, `354c07b` and `8cf0257` |
+| Latest implementation | `f0f974d` (training and puzzle recovery), following `f504533` (review and statistics) |
 | Current revision | `git log -1 --format='%H %s'` gives the exact tip including this ledger. Use [PR checks](https://github.com/CGaoat328/chess-opening-trainer/pull/21/checks) for that SHA. A documentation commit cannot embed its own hash. |
-| Active package | S8 integrated verification of the S1–S5 and S7 changes. S6 uses existing Connect and room controls. Production remains unauthorized. |
+| Active package | Assignment 03 integration on draft #21. See PR checks for the current SHA. |
 
-## Completed and verified
+## Assignment 03 checkpoint
+
+- **f504533** · Library and saved-game Review use the local record ID and replay ply. Library and Analysis restore history selections and orientation. Analysis validates captured work before restoring it and limits history snapshots to 64 KiB per entry. Larger studies use the existing IndexedDB draft path. Review uses the shared notation preference and focuses the replay after a narrow-screen selection. Play keeps results above setup and provides larger narrow-window result controls.
+- **f504533** · Engine evidence can open the position before or after a graded move. Analysis checks the supplied ply and full FEN against the stored game. Statistics distinguishes missing reports from unverified reports at the selected budget and counts unknown dates and time controls. The two-account scenario verifies denominators, drill-down and CSV after changing identities.
+- **f0f974d** · Repertoire restores branch paths, hint counts and backtracking on history navigation. The live trainer labels opening book and engine hints. A legal alternate mate is accepted without waiting for Stockfish. The puzzle scenario aborts an IndexedDB event write, reloads and resumes the original grade, then reveals a fresh attempt and verifies exactly two distinct events and two reviews.
+- Validation on Node 24.22.3 · Svelte check 0 errors and warnings. Pages build passed. Statistics/view units 10 passed. The Scotch, narrow historical review, account switch and interrupted puzzle batch passed 8/8 across Chromium and WebKit. The repertoire and narrow setup/results batch passed 6/6. No WebKit incident closure. The snapshot, report coverage and exact-ply behaviour is covered by synthetic records.
+
+## Exact next task
+
+Add a recoverable checkpoint for an active session on `src/routes/train/+page.svelte`. Use `Trainer` and its existing move history to rebuild the selected opening, legal position, assistant feedback and viewed ply. Preserve an in-flight bot turn without replaying a completed move. Verify Back and Forward from a started opening with one hint and one takeback, including a Black-side opening. Keep the saved repertoire recall and personal puzzle event formats intact. Then check actual short landscape and assistive input using D1/D2/D5.
+
+## Earlier completed and verified
 
 - **09eb503** · First integrated all-green GitHub baseline. All 15 jobs passed across validation including Windows, audit, dependency experiment, library benchmark, prototype scale, simulated pilot and [browser acceptance](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49092546245). Core Chromium 102 passed / 4 skipped, WebKit 97 / 9. Separate LAN 32, UX 48, upgrade 2, scale 4 and simulated pilot 4 passed. Skips include platform-specific cases and opt-in jobs. Standard local units 655 passed / 2 opt-in skips. [Earlier implementation and incident log](assignment-02.md).
 - **e5a5a92** · S1/S4 Home surfaces quick starts, draft count and paused practice. Recovery requires a choice. Fresh attempts confirm replacement. Pages build and ten focused browser cases passed, including cancel and recovery on both engines.

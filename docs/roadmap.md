@@ -5,6 +5,12 @@
 See [contributor guidance](../AGENTS.md) and [architecture decisions](architecture.md).
 
 
+## Assignment 03 core workflows
+
+Library, saved-game Review, Analysis and repertoire practice preserve their supported history state. The narrow replay opens at the board and uses the shared notation and coordinate preferences. Statistics can open verified positions immediately before or after a graded move. Account-specific evidence and CSV use the same population. Puzzle coverage includes a legal alternate mate, interrupted persistence, a revealed attempt and exactly one event per attempt.
+
+Live Train still needs a checkpoint and legal replay of its active board, selected opening and feedback. Use the [current development status](development-status.md) for the next batch and the [requirements matrix](requirements-traceability.md) for remaining acceptance.
+
 ## Assignment 02 continuation
 
 Start at the [persistent development status](development-status.md). S5/S7 now validate newly merged match and tournament records before writes. Both browser engines transferred the same tournament twice between profiles and retained standings. Same-ID game differences are counted before and after merge. Explicit setup links now avoid extra saved games. A confirmed local save now guards auto-resume against an incomplete index. Next check browser Back and narrow-window historical review.
