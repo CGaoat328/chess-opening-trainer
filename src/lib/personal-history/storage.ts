@@ -1,6 +1,10 @@
 import {coordinated} from '$lib/backup/journal';
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type {Game} from './history';
+import {assertTournamentSave} from '$lib/players/tournament';
+import {assertSeriesSave} from '$lib/players/series';
+import {linkHistorical,type PlayerRefs} from '$lib/players/model';
+import {listProfiles} from '$lib/players/storage';
 function openDb():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const req=indexedDB.open('personal-chess-history',2);req.onupgradeneeded=()=>{const store=req.result.objectStoreNames.contains('games')?req.transaction!.objectStore('games'):req.result.createObjectStore('games',{keyPath:'id'});if(!store.indexNames.contains('source'))store.createIndex('source','source');};req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db);};req.onblocked=()=>reject(Error('Game database upgrade blocked: close other app tabs.'));req.onerror=()=>reject(req.error);});}
 export const saveGames=coordinated(saveGamesLocked);
 async function saveGamesLocked(games:Game[]):Promise<number>{if(!games.length)return 0;const db=await openDb();try{return await new Promise<number>((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');let added=0;for(const game of new Map(games.map(g=>[g.id,g])).values()){const req=store.getKey(game.id);req.onsuccess=()=>{if(req.result===undefined){store.add(game);added++;}};}tx.oncomplete=()=>resolve(added);tx.onabort=()=>reject(tx.error||Error('Save aborted'));tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
@@ -16,7 +20,7 @@ async function reconnect<T>(operation:()=>Promise<T>){
  }
 }
 export const saveLocal=coordinated((game:Game)=>reconnect(()=>saveLocalLocked(game)));
-async function saveLocalLocked(game:Game):Promise<void>{if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');const db=await openDb();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('games','readwrite');tx.objectStore('games').put(game);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error('Save aborted'));tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
+async function saveLocalLocked(game:Game):Promise<void>{if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');const db=await openDb();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');let reason:unknown;const request=(game.series||game.tournament)?store.index('source').getAll('local'):store.get(game.id);request.onsuccess=()=>{try{const existing:Game[]=(game.series||game.tournament)?request.result:request.result?[request.result]:[];assertSeriesSave(game,existing);assertTournamentSave(game,existing);store.put(game);}catch(e){reason=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(reason??tx.error??Error('Save aborted'));tx.onerror=()=>reject(reason??tx.error);});}finally{db.close();}}
 export async function readGame(id:string):Promise<Game|undefined>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').get(id);req.onsuccess=()=>resolve(req.result as Game|undefined);req.onerror=()=>reject(req.error);});}finally{db.close();}}
 export function readLocalGames(){return reconnect(readLocalOnce);}
 async function readLocalOnce():Promise<Game[]>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').index('source').getAll('local');req.onsuccess=()=>resolve((req.result as Game[]).sort((a,b)=>b.importedAt-a.importedAt));req.onerror=()=>reject(req.error);});}finally{db.close();}}
@@ -36,7 +40,7 @@ export async function readLibraryIndex():Promise<Game[]>{
      const batch:Game[]=request.result;
      for(const game of batch){
       const {pdn,paths,pgn,...metadata}=game;
-      const headers=pgn.match(/^\s*\[(?:Event|Site|TimeControl)\s+"[^\n]*\]\s*$/gm);
+      const headers=pgn.match(/^\s*\[(?:Event|Site|TimeControl|WhiteElo|BlackElo|Variant|SetUp|FEN)\s+"[^\n]*\]\s*$/gm);
       rows.push({...metadata,pgn:headers?.join('\n')??''});
      }
      if(batch.length===256)next(batch[255].id);
@@ -68,4 +72,17 @@ export const exportRecords=coordinated(async(ids:string[],variant:'chess'|'check
   }
   return new Blob(parts,{type:'text/plain'});
  }finally{db.close();}
+});
+
+export const assignHistoricalPlayers=coordinated(async(expected:Game,refs:PlayerRefs)=>{
+ const profiles=await listProfiles();
+ for(const id of [refs.whitePlayerId,refs.blackPlayerId])if(id&&!profiles.some(p=>p.id===id))throw Error('Player profile not found. Refresh the player list.');
+ const db=await openDb();
+ try{return await new Promise<Game>((resolve,reject)=>{
+  const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');
+  let result:Game,reason:unknown;
+  const q=store.get(expected.id);
+  q.onsuccess=()=>{try{if(!q.result)throw Error('Game no longer exists.');result=linkHistorical(q.result,expected,refs);store.put(result);}catch(e){reason=e;tx.abort();}};
+  tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(reason??tx.error??Error('Player assignment aborted'));tx.onerror=()=>reject(reason??tx.error);
+ });}finally{db.close();}
 });

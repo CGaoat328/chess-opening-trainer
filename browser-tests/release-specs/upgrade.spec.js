@@ -33,6 +33,8 @@ async function ready(page,version){
 }
 async function restore(page,data,added){
  await page.locator('input[type=file]').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+ await expect(page.getByRole('button',{name:'Merge into this device',exact:true})).toBeVisible();
+ const preview=page.getByRole('button',{name:'Preview merge',exact:true});if(await preview.count())await preview.click();
  await page.getByRole('button',{name:'Merge into this device',exact:true}).click();
  await expect(page.getByText(new RegExp('Restored '+added+' games'))).toBeVisible();
 }
@@ -44,13 +46,26 @@ async function backup(page){
 function comparable(data){
  const {createdAt,checksum,...rest}=data;return rest;
 }
+function sharedRecords(data){
+ const {version,players,cards,learning,...shared}=comparable(data);
+ return shared;
+}
+const extension={players:[{id:'00000000-0000-4000-8000-000000000001',name:'Release fixture player',createdAt:1,updatedAt:1,archived:false}],cards:[{id:'release-card',createdAt:1,updatedAt:2,title:'Release card',collection:'Acceptance',source:{fen:new Chess().fen(),orientation:'white'},options:{mode:'challenge',orientation:'white',question:'Find a central move',includeMoves:false,theme:'green'},answer:{uci:'e2e4',continuation:['e7e5','g1f3'],explanation:'Synthetic fixture'},progress:{id:'release-card',due:86400001,interval:1,streak:1,reviews:1,solved:1,wrong:0,hints:0,lastReviewed:1}}],learning:['pawn','white-e4']};
 async function switchBuild(page,context,request,version){
  await choose(request,version);
  // Exercise the real service worker update, without unregistering or clearing
  // any site data. The waiting worker activates when the old client closes.
  await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
  await expect.poll(()=>page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting),{timeout:90000}).toBe(true);
- await page.close();
+ // Use an out-of-scope same-origin page to observe activation without creating
+ // another client controlled by the retiring worker. No forced activation.
+ const probe=await context.newPage();
+ try{
+  await probe.goto(origin+'/__release_health');
+  expect(await probe.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(false);
+  await page.close();
+  await expect.poll(()=>probe.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration('/chess-opening-trainer/');return !!r?.active&&r.active.state==='activated'&&!r.waiting&&!r.installing;}),{timeout:90000}).toBe(true);
+ }finally{await probe.close();}
  const next=await context.newPage();
  await next.goto('./backup');
  // Allow asynchronous activation after the last old client closes.
@@ -74,18 +89,24 @@ test('same-origin beta upgrade and rollback retain compatible library records an
   expect(original.reports).toEqual(fixture.reports);
   expect(original.workspaces).toEqual(fixture.workspaces);
   page=await switchBuild(page,context,request,'candidate');
-  expect(comparable(await backup(page))).toEqual(comparable(original));
+  const migrated=await backup(page);
+  expect(migrated.version).toBe(2);expect(sharedRecords(migrated)).toEqual(sharedRecords(original));
+  expect(migrated.players).toEqual([]);expect(migrated.cards).toEqual([]);expect(migrated.learning).toEqual([]);
   await restore(page,fixture,0);
   const additional={...fixture,games:[{...fixture.games[0],id:'pgn:release-second',pgn:'1. d4 d5 *'}]};
-  await restore(page,additional,1);
+  await restore(page,{...additional,version:2,...extension},1);
   const upgraded=await backup(page);
   expect(upgraded.games).toHaveLength(2);
+  expect(upgraded.version).toBe(2);for(const key of Object.keys(extension))expect(upgraded[key]).toEqual(extension[key]);
   expect(upgraded.checksum).toMatch(/^[a-f0-9]{64}$/);
   page=await switchBuild(page,context,request,'previous');
-  expect(comparable(await backup(page))).toEqual(comparable(upgraded));
+  const rolledBack=await backup(page);
+  expect(rolledBack.version).toBe(1);expect(sharedRecords(rolledBack)).toEqual(sharedRecords(upgraded));
   await restore(page,fixture,0);
   await page.goto('./my-games');
   await expect(page.getByText('2 games saved',{exact:true})).toBeVisible();
-  await test.info().attach('release-evidence',{body:JSON.stringify({revisions,initial:original.games.length,upgraded:upgraded.games.length,rollback:2,storageCleared:false}),contentType:'application/json'});
+  page=await switchBuild(page,context,request,'candidate');
+  const recovered=await backup(page);expect(comparable(recovered)).toEqual(comparable(upgraded));
+  await test.info().attach('release-evidence',{body:JSON.stringify({revisions,initial:original.games.length,upgraded:upgraded.games.length,rollback:2,extendedRecordsRecovered:true,storageCleared:false}),contentType:'application/json'});
  }finally{await page.close();await choose(request,'previous');}
 });

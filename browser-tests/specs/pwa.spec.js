@@ -1,4 +1,15 @@
-import {test,expect,devices} from '@playwright/test';
+import {test,expect,devices,request as apiRequest} from '@playwright/test';
+
+// Restore the shared proxy even if the browser fixture was disposed by a timeout.
+// A failed offline scenario must not leave later unrelated tests disconnected.
+test.afterEach(async({baseURL},info)=>{
+ if(!info.title.startsWith('disconnected app loads'))return;
+ const control=await apiRequest.newContext();
+ try{
+  const response=await control.post(new URL('/__test_network',baseURL).href,{headers:{'x-test-offline':'false'},timeout:10000});
+  expect(response.status()).toBe(204);
+ }finally{await control.dispose();}
+});
 
 test('mobile manifest resolves under Pages and supplies install icons',async({browser,browserName,baseURL})=>{
  const profile=browserName==='chromium'?devices['Pixel 5']:devices['iPhone 13'];
@@ -32,10 +43,11 @@ test('mobile manifest resolves under Pages and supplies install icons',async({br
 });
 
 test('disconnected app loads a book, starts Stockfish and persists checkers',async({page,request,baseURL})=>{
+ test.setTimeout(180000);
  await page.goto('./');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
  const control=new URL('/__test_network',baseURL).href;
- await request.post(control,{headers:{'x-test-offline':'true'}});
+ expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
  try{
   await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
   await page.goto('./analysis',{waitUntil:'domcontentloaded'});
@@ -43,6 +55,7 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
    const response=await fetch('./openings/italian.json');
    return response.ok&&Object.keys(await response.json()).length>0;
   })).toBe(true);
+  await page.getByRole('button',{name:'Engine',exact:true}).click();
   await page.getByLabel('Live evaluation').check();
   await expect(page.locator('.pv strong').first()).toBeVisible({timeout:30000});
   // Record cache state before navigation. Keep the original failure and trace.
@@ -55,18 +68,30 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
   await test.info().attach('offline navigation',{body:JSON.stringify(evidence),contentType:'application/json'});
   expect(evidence.controlled).toBe(true);
   await page.goto('./play',{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'New checkers game'}).click();
+  await page.getByRole('button',{name:'New game',exact:true}).click();
+ await page.getByRole('button',{name:'New checkers game'}).click();
   await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
   await page.getByRole('button',{name:'Square 13',exact:true}).click();
   await expect(page.getByText('1 recorded turns')).toBeVisible();
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
- }finally{await request.post(control,{headers:{'x-test-offline':'false'}});}
+  // Newly added local-first tools must be available from the same installed cache.
+  for(const [route,title] of [['cards','My cards'],['guided-learning','Guided games & notation'],['checkers-editor','Checkers editor'],['curriculum','Opening curriculum'],['backup','Backup & restore']]){
+   await page.goto('./'+route,{waitUntil:'domcontentloaded'});
+   await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+  }
+ }finally{
+  // Do not reuse the browser-bound request fixture during failure recovery.
+  const cleanup=await apiRequest.newContext();
+  try{expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);}
+  finally{await cleanup.dispose();}
+ }
 });
 
 test('temporary database disconnect retries once and a lasting outage remains visible',async({page})=>{
  await page.goto('./play');
+ await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByRole('button',{name:'New checkers game'}).click();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.evaluate(()=>{

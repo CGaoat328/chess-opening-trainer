@@ -26,19 +26,19 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn']){
+ for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards','players','clock','tournaments','checkers-editor','guided-learning','curriculum']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
 test('analysis legal moves and branching variation tree',async({page})=>{
- await go(page,'analysis');await move(page,'e2','e4');await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Previous move',exact:true}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'c7','c5');await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
+ await go(page,'analysis');await move(page,'e2','e4');await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Previous move',exact:true}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'c7','c5');await page.getByText('Full move tree',{exact:true}).click();await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
 });
 test('PGN import, duplicate protection and backup restore',async({page,context})=>{
  await go(page,'my-games');const file={name:'fixture.pgn',mimeType:'text/plain',buffer:Buffer.from(fixture)};
  await page.locator('input[type=file]').setInputFiles(file);await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
  await page.locator('input[type=file]').setInputFiles(file);await expect(page.getByText(/Finished: 0 new games, 1 duplicates skipped/)).toBeVisible();
- await go(page,'backup');const event=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const download=await event;const path=await download.path();await page.locator('input[type=file]').setInputFiles(path);await expect(page.getByText('Backup validated. Review the contents before merging.')).toBeVisible();await page.getByRole('button',{name:'Merge into this device'}).click();await expect(page.getByText(/Restored 0 games/)).toBeVisible();
- const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');await p.locator('input[type=file]').setInputFiles(path);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(/Restored 1 games/)).toBeVisible();await go(p,'my-games');await expect(p.getByText('1 games saved')).toBeVisible();}finally{await other.close();}
+ await go(page,'backup');const event=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const download=await event;const path=await download.path();await page.locator('input[type=file]').setInputFiles(path);await expect(page.getByText('Backup validated. Review the contents before merging.')).toBeVisible();await page.getByRole('button',{name:'Preview merge',exact:true}).click();await page.getByRole('button',{name:'Merge into this device',exact:true}).click();await expect(page.getByText(/Restored 0 games/)).toBeVisible();
+ const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');await p.locator('input[type=file]').setInputFiles(path);await p.getByRole('button',{name:'Preview merge',exact:true}).click();await p.getByRole('button',{name:'Merge into this device',exact:true}).click();await expect(p.getByText(/Restored 1 games/)).toBeVisible();await go(p,'my-games');await expect(p.getByText('1 games saved')).toBeVisible();}finally{await other.close();}
 });
 test('settings persist and repertoire drills can be created',async({page})=>{
  await go(page,'settings');await page.getByLabel('Board palette').selectOption('blue');await page.getByRole('button',{name:'Save settings'}).click();await page.reload();await expect(page.getByLabel('Board palette')).toHaveValue('blue');await expect(page.locator('[data-board-theme]')).toHaveAttribute('data-board-theme','blue');
@@ -49,7 +49,7 @@ test('local chess is saved and resumes after reload',async({page})=>{
 });
 test('offline app reload after service worker activation',async({page,context},info)=>{
  test.skip(info.project.name==='mobile-webkit','WebKit offline emulation rejects service worker navigations: microsoft/playwright#42775. Origin loss tested separately.');
- await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);try{await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();}finally{await context.setOffline(false);}
+ await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);try{await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play',exact:true})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();}finally{await context.setOffline(false);}
 });
 test('shared accounts persist across personal analysis pages',async({page})=>{
  await go(page,'accounts');await page.getByLabel('Username or player name').fill('TestWhite');await page.getByRole('button',{name:'Add account'}).click();await expect(page.getByText('Account list saved on this device.')).toBeVisible();
@@ -115,7 +115,7 @@ test('training backup transfers goals and sessions without duplicating them',asy
   const p=await other.newPage();await go(p,'backup');
   for(const count of [1,0]){
    await p.locator('input[type=file]').setInputFiles(file);
-   await p.getByRole('button',{name:'Merge into this device'}).click();
+   await p.getByRole('button',{name:'Preview merge',exact:true}).click();await p.getByRole('button',{name:'Merge into this device',exact:true}).click();
    await expect(p.getByText(new RegExp('Added '+count+' study sessions'))).toBeVisible();
   }
   await go(p,'dashboard');
@@ -171,7 +171,7 @@ test('dashboard opens a due repertoire line and backup transfers recall',async({
   const p=await other.newPage();await go(p,'backup');
   for(const n of [1,0]){
    await p.locator('input[type=file]').setInputFiles(file);
-   await p.getByRole('button',{name:'Merge into this device'}).click();
+   await p.getByRole('button',{name:'Preview merge',exact:true}).click();await p.getByRole('button',{name:'Merge into this device',exact:true}).click();
    await expect(p.getByText(new RegExp('and '+n+' repertoire drills'))).toBeVisible();
   }
   await go(p,'repertoire');await p.getByRole('button',{name:/^Curriculum line/}).click();
@@ -204,23 +204,23 @@ test('portable board preferences preserve local settings unless explicitly repla
  await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const file=await (await pending).path();
  const other=await context.browser().newContext({acceptDownloads:true});
  try{
-  const p=await other.newPage();await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(/Board preferences restored/)).toBeVisible();
+  const p=await other.newPage();await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Preview merge',exact:true}).click();await p.getByRole('button',{name:'Merge into this device',exact:true}).click();await expect(p.getByText(/Board preferences restored/)).toBeVisible();
   await go(p,'settings');await expect(p.getByLabel('Board palette')).toHaveValue('blue');await p.getByLabel('Board palette').selectOption('brown');await p.getByRole('button',{name:'Save settings'}).click();
-  await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(/Existing board preferences kept/)).toBeVisible();
+  await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Preview merge',exact:true}).click();await p.getByRole('button',{name:'Merge into this device',exact:true}).click();await expect(p.getByText(/Existing board preferences kept/)).toBeVisible();
   await go(p,'settings');await expect(p.getByLabel('Board palette')).toHaveValue('brown');
-  await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByLabel('Replace my existing board preferences').check();await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(/Board preferences restored/)).toBeVisible();
+  await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByLabel('Replace my existing board preferences').check();await p.getByRole('button',{name:'Preview merge',exact:true}).click();await p.getByRole('button',{name:'Merge into this device',exact:true}).click();await expect(p.getByText(/Board preferences restored/)).toBeVisible();
   await go(p,'settings');await expect(p.getByLabel('Board palette')).toHaveValue('blue');
  }finally{await other.close();}
 });
 
 test('saved analysis workspace retains branches and transfers through backup',async({page,context})=>{
  await go(page,'analysis');await move(page,'e2','e4');await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Previous move',exact:true}).click();await move(page,'c7','c5');await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Previous move',exact:true}).click();await move(page,'c7','c5');await page.getByText('Full move tree',{exact:true}).click();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByLabel('Workspace name',{exact:true}).fill('Opening branches');await page.getByLabel('Workspace notes',{exact:true}).fill('Compare replies');await page.getByRole('button',{name:'Flip',exact:true}).click();
  await page.getByRole('button',{name:'Save new workspace'}).click();await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
- await page.reload();await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByLabel('Workspace notes',{exact:true})).toHaveValue('Compare replies');await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);
+ await page.reload();await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await page.getByText('Full move tree',{exact:true}).click();await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByLabel('Workspace notes',{exact:true})).toHaveValue('Compare replies');await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);
  await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const file=await (await pending).path();
- const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');for(const n of [1,0]){await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(new RegExp('Added '+n+' analysis workspaces'))).toBeVisible();}await go(p,'analysis');await p.getByRole('button',{name:'All tools',exact:true}).click();await p.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await expect(p.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(p.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();}finally{await other.close();}
+ const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');for(const n of [1,0]){await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Preview merge',exact:true}).click();await p.getByRole('button',{name:'Merge into this device',exact:true}).click();await expect(p.getByText(new RegExp('Added '+n+' analysis workspaces'))).toBeVisible();}await go(p,'analysis');await p.getByRole('button',{name:'All tools',exact:true}).click();await p.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await p.getByText('Full move tree',{exact:true}).click();await expect(p.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(p.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();}finally{await other.close();}
 });
 test('device name persists without cloud configuration',async({page})=>{
  await go(page,'settings');await expect(page.getByText('Cloud sign-in is not configured.',{exact:false})).toBeVisible();await page.getByLabel('Device name',{exact:true}).fill('My laptop');await page.getByRole('button',{name:'Save device name'}).click();await expect(page.getByText('Device name saved locally.')).toBeVisible();await page.reload();await expect(page.getByLabel('Device name',{exact:true})).toHaveValue('My laptop');
@@ -231,7 +231,7 @@ test('stored multi-move puzzle requires every decision and records a single revi
  const pgn='[White "TestWhite"]\n[Black "TestBlack"]\n[Result "*"]\n\n1. d4 *';
  const id='synthetic-puzzle-game',before='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',after='rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1';
  const record={format:'personal-chess-backup',version:1,createdAt:new Date().toISOString(),accounts:'pgn:TestWhite',games:[{id,source:'pgn',pgn,white:'TestWhite',black:'TestBlack',result:'*',date:'',opening:'',eco:'',url:'',importedAt:1}],repertoire:[],progress:[],reports:[{id:JSON.stringify([id,300,1]),gameId:id,signature:createHash('sha256').update(pgn).digest('hex'),quality:300,version:1,completedAt:1,moves:[{san:'d4',uci:'d2d4',fenBefore:before,fenAfter:after}],report:{evals:[{cp:200,bestUci:'e2e4',pv:['e2e4','e7e5','g1f3']},{cp:-300,bestUci:'e7e5',pv:['e7e5']}],moves:[{ply:0,san:'d4',quality:'blunder',accuracy:20,winPctAfter:20}],accuracy:{white:20,black:0},counts:{white:{blunder:1},black:{}}}}]};
- await go(page,'backup');await page.locator('input[type=file]').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(record))});await page.getByRole('button',{name:'Merge into this device'}).click();await expect(page.getByText(/Restored 1 games/)).toBeVisible();
+ await go(page,'backup');await page.locator('input[type=file]').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(record))});await page.getByRole('button',{name:'Preview merge',exact:true}).click();await page.getByRole('button',{name:'Merge into this device',exact:true}).click();await expect(page.getByText(/Restored 1 games/)).toBeVisible();
  await go(page,'personal-puzzles');await expect(page.getByText(/1 unique exercises/)).toBeVisible();await page.getByLabel('Exercise length').selectOption('continuation');await page.getByRole('button',{name:/white · 1 occurrence/}).click();
  await expect(page.getByText('Decisions completed: 0 / 2')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Decisions completed: 1 / 2')).toBeVisible();await expect(page.getByText(/Opponent replied e5/)).toBeVisible();await expect(page.getByRole('button',{name:'good',exact:true})).toHaveCount(0);
  await page.reload();await page.getByRole('button',{name:'Resume paused puzzle'}).click();await expect(page.getByText('Decisions completed: 1 / 2')).toBeVisible();await page.getByRole('button',{name:'Distance practice mode'}).click();await page.getByLabel('Enter or dictate move').fill('g1 g8');await expect(page.getByRole('button',{name:'Confirm move'})).toBeDisabled();await page.getByLabel('Enter or dictate move').fill('knight f three');await expect(page.getByText('Ready: Nf3',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Confirm move'}).click();await page.getByRole('button',{name:'Exit distance mode'}).click();await expect(page.getByText('Decisions completed: 2 / 2')).toBeVisible();await expect(page.getByRole('heading',{name:'Why this position matters'})).toBeVisible();await page.getByRole('button',{name:'Original move and response'}).click();await page.getByRole('button',{name:'Next lesson move'}).click();await expect(page.getByText('White moves the pawn from d2 to d4.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Recommended line'}).click();await page.getByRole('button',{name:'Next lesson move'}).click();await expect(page.getByText('White moves the pawn from e2 to e4.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'good',exact:true}).click();await expect(page.getByText(/Review saved/)).toBeVisible();
@@ -249,9 +249,10 @@ test('endgame practice validates mates and promotion objectives',async({page})=>
 });
 
 test('beginner lessons guide legal moves and special moves without an engine',async({page})=>{
- await go(page,'learn');await expect(page.getByText('Lesson 1 of 11')).toBeVisible();await move(page,'e2','e3');await expect(page.getByText('Other legal moves tried: 1')).toBeVisible();await page.getByRole('button',{name:'Show hint'}).click();await move(page,'e2','e4');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();await page.getByRole('button',{name:'Next lesson'}).click();await move(page,'b1','c3');await expect(page.getByText('2 / 11 completed this session.',{exact:false})).toBeVisible();
- await page.getByRole('button',{name:/8\. Castling/}).click();await move(page,'e1','g1');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
- await page.getByRole('button',{name:/9\. En passant/}).click();await move(page,'e5','d6');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
+ await go(page,'learn');await expect(page.getByText('Lesson 1 of 12')).toBeVisible();await move(page,'e2','e3');await expect(page.getByText('Other legal moves tried: 1')).toBeVisible();await page.getByRole('button',{name:'Show hint'}).click();await move(page,'e2','e4');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();await page.getByRole('button',{name:'Next lesson'}).click();await move(page,'b1','c3');await expect(page.getByText('2 / 12 completed this session.',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:/8\. Check: save the king/}).click();await move(page,'e1','d1');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
+ await page.getByRole('button',{name:/10\. Castling/}).click();await move(page,'e1','g1');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
+ await page.getByRole('button',{name:/11\. En passant/}).click();await move(page,'e5','d6');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
  await page.getByRole('button',{name:/10\. Pawn promotion/}).click();await move(page,'e7','e8');await page.getByRole('button',{name:'Q',exact:true}).click();await expect(page.getByText('5 / 11 completed this session.',{exact:false})).toBeVisible();
 });
 test('shared local chess board retains saved games and orientation controls',async({page})=>{
@@ -259,18 +260,18 @@ test('shared local chess board retains saved games and orientation controls',asy
 });
 
 test('analysis notation branches and position annotations survive workspace and backup',async({page,context})=>{
- await go(page,'analysis');await page.getByText('Position annotations (0)',{exact:true}).click();
+ await go(page,'analysis');await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByText('Position annotations (0)',{exact:true}).click();
  await page.getByLabel('Annotation from').fill('e2');await page.getByLabel('Annotation to').fill('e4');await page.getByRole('button',{name:'Toggle annotation'}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  await move(page,'e2','e4');await expect(page.getByText('Position annotations (0)',{exact:true})).toBeVisible();await page.getByLabel('Annotation from').fill('e4');await page.getByRole('button',{name:'Toggle annotation'}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  await move(page,'e7','e5');await expect(page.getByRole('button',{name:'Go to 1... e5',exact:true})).toHaveAttribute('aria-current','step');await page.getByRole('button',{name:'Go to 1. e4',exact:true}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  await move(page,'c7','c5');await expect(page.getByRole('button',{name:'Go to 1... c5',exact:true})).toHaveAttribute('aria-current','step');await page.getByRole('button',{name:'Select alternative e5'}).click();await expect(page.getByRole('button',{name:'Go to 1... e5',exact:true})).toHaveAttribute('aria-current','step');
  await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByLabel('Workspace name',{exact:true}).fill('Annotated branches');await page.getByRole('button',{name:'Save new workspace'}).click();await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();await page.reload();await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByRole('button',{name:'Annotated branches · 3 moves',exact:true}).click();
  await page.getByRole('button',{name:'Start position',exact:true}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();await expect(page.locator('cg-board').first()).toBeVisible();await page.getByRole('button',{name:'Go to 1. e4',exact:true}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
- await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const file=await (await pending).path();const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(/Added 1 analysis workspaces/)).toBeVisible();await go(p,'analysis');await p.getByRole('button',{name:'All tools',exact:true}).click();await p.getByRole('button',{name:'Annotated branches · 3 moves',exact:true}).click();await p.getByRole('button',{name:'Start position',exact:true}).click();await expect(p.getByText('Position annotations (1)',{exact:true})).toBeVisible();}finally{await other.close();}
+ await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const file=await (await pending).path();const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Preview merge',exact:true}).click();await p.getByRole('button',{name:'Merge into this device',exact:true}).click();await expect(p.getByText(/Added 1 analysis workspaces/)).toBeVisible();await go(p,'analysis');await p.getByRole('button',{name:'All tools',exact:true}).click();await p.getByRole('button',{name:'Annotated branches · 3 moves',exact:true}).click();await p.getByRole('button',{name:'Start position',exact:true}).click();await expect(p.getByText('Position annotations (1)',{exact:true})).toBeVisible();}finally{await other.close();}
 });
 test('desktop analysis right-click circle stays with its position',async({page})=>{
  test.skip(test.info().project.name!=='desktop-chromium','Physical mouse drawing requires desktop');
- await go(page,'analysis');const board=page.locator('cg-board').first();await expect(board).toBeVisible();await board.scrollIntoViewIfNeeded();const b=await board.boundingBox();if(!b)throw Error('Missing board');
+ await go(page,'analysis');await page.getByRole('button',{name:'All tools',exact:true}).click();const board=page.locator('cg-board').first();await expect(board).toBeVisible();await board.scrollIntoViewIfNeeded();const b=await board.boundingBox();if(!b)throw Error('Missing board');
  await board.evaluate(el=>{const r=el.getBoundingClientRect(),y=r.top+r.height*6.5/8;if(y<12||y>innerHeight-12)window.scrollBy(0,y-innerHeight/2);});const rect=await board.boundingBox();if(!rect)throw Error('Missing board after scroll');await page.mouse.move(rect.x+rect.width*4.5/8,rect.y+rect.height*6.5/8);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));await page.mouse.down({button:'right'});await page.mouse.up({button:'right'});await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  // Same-task down/up deliberately happens before an animation frame. Repeat to toggle off and on.
  for(const count of [0,1]){await board.evaluate(el=>{const r=el.getBoundingClientRect(),clientX=r.left+r.width*4.5/8,clientY=r.top+r.height*6.5/8;el.dispatchEvent(new MouseEvent('mousedown',{button:2,buttons:2,clientX,clientY,bubbles:true,cancelable:true}));el.dispatchEvent(new MouseEvent('mouseup',{button:2,buttons:0,clientX,clientY,bubbles:true,cancelable:true}));});await expect(page.getByText('Position annotations ('+count+')',{exact:true})).toBeVisible();}
@@ -318,7 +319,7 @@ test('PDN files validate before saving, replay and round trip without duplicates
 });
 
 test('position notes and tap arrows follow the selected move',async({page})=>{
- await go(page,'analysis');
+ await go(page,'analysis');await page.getByRole('button',{name:'Notes',exact:true}).click();
  const note=page.getByLabel('Position note',{exact:true});
  await note.fill('Root');
  await move(page,'e2','e4');
@@ -483,7 +484,7 @@ test('branch practice accepts an alternative saved move without writing exact re
 
 
 test('navigation menus stay inside narrow viewport and Escape restores focus',async({page})=>{
- await go(page,'dashboard');const nav=page.getByRole('navigation',{name:'Main navigation'});const settings=nav.getByText('Settings',{exact:true});await settings.click();const link=nav.getByRole('link',{name:'Backup & restore'});await expect(link).toBeVisible();const box=await link.boundingBox();const viewport=page.viewportSize();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(viewport.width+1);await page.keyboard.press('Escape');await expect(link).toBeHidden();await expect(settings).toBeFocused();await settings.click();await link.click();await expect(nav.getByRole('link',{name:'Backup & restore'})).toBeHidden();});
+ await go(page,'dashboard');const menu=page.getByRole('button',{name:'Main menu',exact:true});if(await menu.isVisible())await menu.click();const nav=page.getByRole('navigation',{name:'Main navigation'});const settings=nav.locator('summary[aria-label="Settings"]');await settings.click();const link=nav.getByRole('link',{name:'Backup & restore'});await expect(link).toBeVisible();const box=await link.boundingBox();const viewport=page.viewportSize();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(viewport.width+1);await page.keyboard.press('Escape');await expect(link).toBeHidden();await expect(settings).toBeFocused();await settings.click();await link.click();await expect(nav.getByRole('link',{name:'Backup & restore'})).toBeHidden();});
 
 
 test('distance puzzle controls reject illegal input and confirm a legal dictated move',async({page})=>{
@@ -497,7 +498,7 @@ test('distance puzzle controls reject illegal input and confirm a legal dictated
 
 
 test('shared distance analysis commands create and navigate a legal variation',async({page})=>{
- await go(page,'analysis');await page.getByRole('button',{name:'Distance analysis mode'}).click();const region=page.getByRole('region',{name:'Distance practice controls'});
+ await go(page,'analysis');await page.getByText('Options',{exact:true}).click();await page.getByRole('button',{name:'Distance analysis mode'}).click();const region=page.getByRole('region',{name:'Distance practice controls'});
  await region.getByLabel('Enter or dictate move').fill('e2 e4');await region.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
  await region.getByLabel('Enter or dictate move').fill('previous move');await region.getByRole('button',{name:'Confirm command'}).click();await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
  await region.getByLabel('Enter or dictate move').fill('hint');await expect(region.getByText('Unavailable: hint',{exact:true})).toBeVisible();await expect(region.getByRole('button',{name:'Confirm move'})).toBeDisabled();
@@ -540,6 +541,7 @@ test('opening explorer identifies free moves, named continuations and branches',
 
 test('bot resignation records final result and cannot resume or undo as unfinished',async({page})=>{
  await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByLabel('Mode',{exact:true}).selectOption('computer');
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
  await expect(page.getByText('Computer · medium · You play white',{exact:true})).toBeVisible();
@@ -588,11 +590,24 @@ test('teaching coordinates follow orientation and survive settings reload',async
  await expect(frame.locator('.ranks.right span')).toHaveText(['1','2','3','4','5','6','7','8']);
  await page.getByRole('button',{name:'Save settings',exact:true}).click();
  await page.reload();await expect(style).toHaveValue('outside');
- await go(page,'analysis');await expect(page.locator('.board-frame.outside')).toBeVisible();
+ await go(page,'analysis');await page.getByRole('button',{name:'Notes',exact:true}).click();await expect(page.locator('.board-frame.outside')).toBeVisible();
  await page.getByRole('button',{name:'Tap to mark',exact:true}).click();
  const board=await page.locator('cg-board').boundingBox(),overlay=await page.locator('.tap-grid').boundingBox();
  expect(Math.abs(board.x-overlay.x)).toBeLessThan(2);expect(Math.abs(board.y-overlay.y)).toBeLessThan(2);
  expect(Math.abs(board.width-overlay.width)).toBeLessThan(2);expect(Math.abs(board.height-overlay.height)).toBeLessThan(2);
+ await go(page,'editor');
+ await page.getByRole('button',{name:'Flip board',exact:true}).click();
+ const check=async()=>page.evaluate(()=>{
+  const board=document.querySelector('cg-board')?.getBoundingClientRect(),overlay=document.querySelector('.square-grid')?.getBoundingClientRect();
+  return board&&overlay?Math.max(Math.abs(board.x-overlay.x),Math.abs(board.y-overlay.y),Math.abs(board.width-overlay.width),Math.abs(board.height-overlay.height)):Infinity;
+ });
+ for(const width of [320,440,850,1366]){
+  await page.setViewportSize({width,height:800});
+  await expect.poll(check,{message:'Editor overlay must align at '+width+'px'}).toBeLessThan(2);
+ }
+ await page.getByRole('button',{name:'Place White queen',exact:true}).click();
+ await page.getByRole('button',{name:'h3 · empty',exact:true}).click();
+ await expect(page.getByRole('button',{name:'h3 · White queen',exact:true})).toBeVisible();
 });
 
 
@@ -616,6 +631,8 @@ test('analysis workspace panels reveal only relevant tools and retain current br
  await expect(page.getByRole('heading',{name:'Move notation',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Stockfish',exact:true})).toBeHidden();
  await expect(page.getByLabel('Workspace name',{exact:true})).toBeHidden();
+ await expect(page.getByLabel('Position note',{exact:true})).toBeHidden();
+ await expect(page.locator('details').filter({has:page.getByText('Full move tree',{exact:true})})).not.toHaveAttribute('open','');
  await move(page,'e2','e4');await move(page,'e7','e5');
  await page.getByRole('button',{name:'Previous move',exact:true}).click();await move(page,'c7','c5');
  await panels.getByRole('button',{name:'Explorer',exact:true}).click();
@@ -624,6 +641,8 @@ test('analysis workspace panels reveal only relevant tools and retain current br
  await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
  await panels.getByRole('button',{name:'Engine',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Stockfish',exact:true})).toBeVisible();
+ await panels.getByRole('button',{name:'Notes',exact:true}).click();
+ await page.getByLabel('Position note',{exact:true}).fill('Panel note fixture');
  await panels.getByRole('button',{name:'Library',exact:true}).click();
  await expect(page.getByLabel('Workspace name',{exact:true})).toBeVisible();
  await page.getByLabel('Workspace name',{exact:true}).fill('Panel switch fixture');
@@ -632,4 +651,579 @@ test('analysis workspace panels reveal only relevant tools and retain current br
  await expect(page.getByRole('button',{name:'Select alternative e5'})).toBeVisible();
  await panels.getByRole('button',{name:'Library',exact:true}).click();
  await expect(page.getByLabel('Workspace name',{exact:true})).toHaveValue('Panel switch fixture');
+ await panels.getByRole('button',{name:'Notes',exact:true}).click();
+ await expect(page.getByLabel('Position note',{exact:true})).toHaveValue('Panel note fixture');
+});
+
+
+test('play layout experiment preserves game, orientation and setup disclosure',async({page})=>{
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'e2','e4');
+ const score=page.getByRole('table',{name:'Game scoresheet'});
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByText('Options',{exact:true}).click();
+ await page.getByRole('button',{name:'Compare layouts',exact:true}).click();
+ const workspace=page.getByRole('button',{name:'A · Workspace',exact:true});
+ const focus=page.getByRole('button',{name:'B · Board first',exact:true});
+ await workspace.click();await expect(workspace).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByLabel('Mode',{exact:true})).toBeHidden();
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Game setup',exact:true}).click();
+ await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Game setup',exact:true}).click();
+ await expect(page.getByLabel('Mode',{exact:true})).toBeHidden();
+ await page.getByRole('button',{name:'Flip board',exact:true}).click();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await focus.click();await expect(focus).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Saved local games'})).toBeHidden();
+ await page.getByRole('button',{name:'Saved games',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Saved local games'})).toBeVisible();
+ await page.getByRole('button',{name:'C · Fit to screen',exact:true}).click();
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await expect(page.getByLabel('Mode',{exact:true})).toBeHidden();
+ const board=page.locator('cg-board').first();
+ await page.evaluate(()=>window.scrollTo(0,0));
+ if(test.info().project.name==='desktop-chromium'){
+  await page.setViewportSize({width:1366,height:768});
+  await expect.poll(async()=>board.evaluate(el=>el.getBoundingClientRect().bottom-innerHeight)).toBeLessThanOrEqual(0);
+  const before=await board.boundingBox();
+  await page.getByRole('button',{name:'New game',exact:true}).click();
+  await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
+  const after=await board.boundingBox();
+  expect(after?.y).toBe(before?.y);
+  expect(after?.width).toBe(before?.width);
+  await page.getByRole('button',{name:'New game',exact:true}).click();
+ }
+ await page.getByRole('button',{name:'Current',exact:true}).click();
+ await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await page.reload();
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+});
+
+
+test('analysis fits desktop split windows with an optional evaluation rail',async({page},info)=>{
+ test.skip(info.project.name!=='desktop-chromium','Desktop window resizing with mouse; mobile tested separately.');
+ await go(page,'settings');
+ await page.getByLabel('Coordinate labels',{exact:true}).selectOption('outside');
+ await page.getByRole('button',{name:'Save settings'}).click();
+ await go(page,'analysis');
+ await move(page,'e2','e4');
+ await page.getByRole('button',{name:'Flip',exact:true}).click();
+ await page.getByRole('button',{name:'Engine',exact:true}).click();
+ await page.getByLabel('Live evaluation',{exact:true}).check();
+ const board=page.locator('.board-frame.outside').first();
+ const rail=page.locator('.eval-rail');
+ await expect(rail).toBeVisible();
+ for(const [width,height] of [[1920,1080],[1366,768],[960,800],[683,700],[480,800],[440,800],[360,768],[320,768]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await expect.poll(()=>page.evaluate(()=>{
+   const b=document.querySelector('.board-frame.outside')?.getBoundingClientRect();
+   const e=document.querySelector('.eval-rail')?.getBoundingClientRect();
+   const w=document.documentElement.clientWidth;
+   const nav=document.querySelector('.move-controls')?.getBoundingClientRect();
+   return !!b&&!!e&&!!nav&&b.left>=-1&&b.right<=w+1&&e.left>=-1&&e.right<=b.left+1&&Math.abs(b.width-b.height)<=1&&b.top>=0&&b.bottom<=innerHeight+1&&nav.bottom<=innerHeight+1&&document.documentElement.scrollWidth<=w+1;
+  }),{message:'Board, rail and move controls fit '+width+'x'+height}).toBe(true);
+  await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+  await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ }
+ await page.getByLabel('Show evaluation bar',{exact:true}).uncheck();
+ await expect(rail).toHaveCount(0);
+ await expect(page.getByLabel('Live evaluation',{exact:true})).toBeChecked();
+ await expect(board).toBeVisible();
+ await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+});
+
+
+test('quick board settings are shared without resetting the game',async({page})=>{
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'e2','e4');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByText('Options',{exact:true}).click();
+ await page.getByText('Board settings',{exact:true}).click();
+ await page.getByLabel('Coordinates',{exact:true}).selectOption('outside');
+ await expect(page.locator('.board-frame.outside')).toBeVisible();
+ await page.getByLabel('Notation size',{exact:true}).selectOption('extra-large');
+ await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'e4',exact:true})).toHaveCSS('font-size','22px');
+ await go(page,'analysis');
+ await expect(page.locator('.board-frame.outside')).toBeVisible();
+ await page.getByText('Options',{exact:true}).click();
+ await page.getByText('Board settings',{exact:true}).click();
+ await expect(page.getByLabel('Notation size',{exact:true})).toHaveValue('extra-large');
+ await go(page,'play');
+ await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+});
+
+
+test('completed local game opens exact saved analysis and can start a rematch',async({page})=>{
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ for(const [from,to] of [['f2','f3'],['e7','e5'],['g2','g4'],['d8','h4']])await move(page,from,to);
+ await expect(page.getByText('Game complete',{exact:true})).toBeVisible();
+ const review=page.getByRole('link',{name:'Review game',exact:true});
+ await expect(review).toBeVisible();
+ const url=await review.getAttribute('href');
+ expect(url).toContain('&ply=4');
+ await review.click();
+ await expect(page.getByText('4 plies',{exact:true})).toBeVisible();
+ await expect(page.getByText('Checkmate',{exact:true})).toBeVisible();
+ await go(page,'play');
+ await page.getByRole('button',{name:'Saved games',exact:true}).click();
+ await page.locator('.saved-list button').filter({hasText:'0-1'}).first().click();
+ await expect(page.getByText('Game complete',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Rematch',exact:true}).click();
+ await expect(page.getByText('Game complete',{exact:true})).toBeHidden();
+ await expect(page.getByText('No moves yet.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+});
+
+
+test('board editor can compose a position and open a separate analysis copy',async({page})=>{
+ await go(page,'editor');
+ await page.getByRole('button',{name:'Clear board',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Analyze position',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Place White king',exact:true}).click();
+ await page.getByRole('button',{name:'a1 · empty',exact:true}).click();
+ await page.getByRole('button',{name:'Place Black king',exact:true}).click();
+ await page.getByRole('button',{name:'h8 · empty',exact:true}).click();
+ await page.getByRole('button',{name:'Place White rook',exact:true}).click();
+ await page.getByRole('button',{name:'b2 · empty',exact:true}).click();
+ await page.getByRole('button',{name:'Flip board',exact:true}).click();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ const link=page.getByRole('link',{name:'Analyze position ↗',exact:true});
+ await expect(link).toBeVisible();
+ const href=await link.getAttribute('href');
+ expect(new URLSearchParams(href.split('#')[1]).get('fen')).toBe('7k/8/8/8/8/8/1R6/K7 w - - 0 1');
+ await page.getByRole('button',{name:'Undo edit',exact:true}).click();
+ await expect(page.getByRole('button',{name:'b2 · empty',exact:true})).toBeVisible();
+});
+
+
+test('analysis position card creates a local PNG without changing selected position',async({page})=>{
+ await go(page,'analysis');
+ await move(page,'e2','e4');
+ await page.getByText('Share / Export',{exact:true}).click();
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await expect(dialog).toBeVisible();
+ await expect(dialog.getByLabel('Board orientation',{exact:true})).toHaveValue('black');
+ await dialog.getByLabel('Question',{exact:true}).fill('What would you play?');
+ await dialog.getByRole('button',{name:'Generate PNG',exact:true}).click();
+ const img=dialog.getByRole('img',{name:'Generated chess position card preview'});
+ await expect(img).toBeVisible();
+ await expect.poll(()=>img.evaluate(el=>el.naturalWidth)).toBe(960);
+ const download=dialog.getByRole('link',{name:'Save PNG',exact:true});
+ await expect(download).toHaveAttribute('download','chess-position.png');
+ const href=await download.getAttribute('href');
+ expect(await page.evaluate(async u=>{const b=await(await fetch(u)).arrayBuffer();return Array.from(new Uint8Array(b).slice(0,8));},href)).toEqual([137,80,78,71,13,10,26,10]);
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+});
+
+
+test('statistics uses identified completed games and keeps unknown outcomes separate',async({page})=>{
+ await go(page,'my-games');
+ const pgn='[Event "Stats fixture"]\n[Date "2025.01.01"]\n[White "TestWhite"]\n[Black "TestBlack"]\n[Result "1-0"]\n\n1. e4 e5 1-0\n\n'+fixture;
+ await page.locator('input[type=file]').setInputFiles({name:'statistics.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 2 new games/)).toBeVisible();
+ await go(page,'personal-explorer');
+ await page.getByLabel('Accounts (one per line; optional platform prefix)').fill('pgn:TestWhite');
+ await page.getByRole('button',{name:'Scan saved games'}).click();
+ await expect(page.getByText(/2 .*games/).first()).toBeVisible();
+ await go(page,'statistics');
+ await expect(page.getByRole('heading',{name:'Statistics',exact:true})).toBeVisible();
+ await expect(page.getByText(/2 unique matching standard chess games/)).toBeVisible();
+ await expect(page.getByText(/1 unknown or incomplete results/)).toBeVisible();
+ await expect(page.locator('.metric').filter({hasText:'Score'})).toContainText('100.0%');
+ await page.getByLabel('Group by',{exact:true}).selectOption('opponent');
+ await page.getByLabel('Find a group',{exact:true}).fill('missing opponent');
+ await expect(page.getByText('No matching groups.',{exact:true})).toBeVisible();
+ await page.getByLabel('Find a group',{exact:true}).fill('testblack');
+ await page.getByRole('button',{name:'TestBlack',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Games · TestBlack',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Analyze',exact:true})).toHaveCount(2);
+ await page.getByLabel('Year',{exact:true}).selectOption('2025');
+ await expect(page.getByText(/0 unknown or incomplete results/)).toBeVisible();
+ await page.getByRole('button',{name:'Load saved analysis',exact:true}).click();
+ await expect(page.getByText('Saved analysis verified against original game records.',{exact:true})).toBeVisible();
+ await expect(page.getByText('No graded own moves at this search budget. Select another budget or run bulk analysis.',{exact:true})).toBeVisible();
+ await page.getByLabel('Search budget per position',{exact:true}).selectOption('300');
+ await expect(page.getByText('Load saved analysis for this search budget.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Load saved analysis',exact:true}).click();
+ await expect(page.getByText('Saved analysis verified against original game records.',{exact:true})).toBeVisible();
+
+});
+
+
+test('library position opens a card and independent analysis without losing the viewed move or side',async({page})=>{
+ await go(page,'my-games');
+ await page.locator('input[type=file]').setInputFiles({name:'fixture.pgn',mimeType:'text/plain',buffer:Buffer.from(fixture)});
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.locator('.game').filter({hasText:'TestWhite'}).click();
+ await page.getByRole('button',{name:'1. e4',exact:true}).click();
+ await page.getByRole('button',{name:'Flip',exact:true}).click();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await expect(dialog.getByLabel('Board orientation',{exact:true})).toHaveValue('black');
+ await expect(dialog.getByText('Black to move · Move 1',{exact:true})).toBeVisible();
+ await expect(dialog.getByLabel('Include up to six preceding moves')).not.toBeChecked();
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ await expect(page.getByText('1 / 3',{exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Explore variations',exact:true}).click();
+ await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+});
+
+
+test('save a position card with a legal answer, practise it, reload and merge its backup',async({page})=>{
+ await go(page,'editor');
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await dialog.getByText('Save to my cards / add answer',{exact:true}).click();
+ await dialog.getByLabel('Card title',{exact:true}).fill('Centre control');
+ await dialog.getByLabel('Collection',{exact:true}).fill('First moves');
+ await dialog.getByLabel('Answer move (optional, SAN or coordinates)',{exact:true}).fill('e2e5');
+ await dialog.getByRole('button',{name:'Save card',exact:true}).click();
+ await expect(dialog.getByRole('status')).toContainText('Could not save card');
+ await dialog.getByLabel('Answer move (optional, SAN or coordinates)',{exact:true}).fill('e4');
+ await dialog.getByLabel('Explanation',{exact:true}).fill('Control the centre.');
+ await dialog.getByRole('button',{name:'Save card',exact:true}).click();
+ await expect(dialog.getByRole('status')).toContainText('Card saved on this device.');
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ await go(page,'cards');
+ await expect(page.getByRole('heading',{name:'Centre control',exact:true})).toBeVisible();
+ await expect(page.getByText('Control the centre.',{exact:true})).toBeHidden();
+ await move(page,'d2','d4');
+ await expect(page.getByText(/different from the saved answer/)).toBeVisible();
+ await move(page,'e2','e4');
+ await expect(page.getByText('Answer: e4',{exact:true})).toBeVisible();
+ await expect(page.getByText('Control the centre.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'Centre control',exact:true})).toBeVisible();
+ await expect(page.getByText('Answer: e4',{exact:true})).toBeHidden();
+ await page.getByText('Card collection backup',{exact:true}).click();
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export all cards JSON',exact:true}).click();
+ const file=await(await pending).path();
+ await page.getByLabel('Import cards JSON',{exact:true}).setInputFiles(file);
+ await page.getByRole('button',{name:'Merge cards',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Added 0 cards; kept 1 matching IDs.');
+});
+
+
+test('saved player match retains stable identity through game completion, rename and rematch',async({page})=>{
+ await go(page,'players');
+ for(const name of ['Alex','Morgan']){
+  await page.getByLabel('Player name',{exact:true}).fill(name);
+  await page.getByRole('button',{name:'Add player',exact:true}).click();
+  await expect(page.locator('.players')).toContainText(name);
+ }
+ await page.getByLabel('First player',{exact:true}).selectOption({label:await page.getByLabel('First player',{exact:true}).locator('option').filter({hasText:'Alex'}).textContent()});
+ await page.getByLabel('Second player',{exact:true}).selectOption({label:await page.getByLabel('Second player',{exact:true}).locator('option').filter({hasText:'Morgan'}).textContent()});
+ await page.getByRole('link',{name:'Set up a new match',exact:true}).click();
+ await expect(page.getByLabel('White player',{exact:true})).toBeVisible();
+ const white=await page.getByLabel('White player',{exact:true}).inputValue(),black=await page.getByLabel('Black player',{exact:true}).inputValue();
+ expect(white).not.toBe(black);expect(white).not.toBe('');
+ await page.getByLabel('Black player',{exact:true}).selectOption(white);
+ await expect(page.getByRole('button',{name:'New chess game',exact:true})).toBeDisabled();
+ await page.getByLabel('Black player',{exact:true}).selectOption(black);
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'f2','f3');await move(page,'e7','e5');await move(page,'g2','g4');await move(page,'d8','h4');
+ await expect(page.getByText('Game ended: 0-1',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Rematch',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Rematch',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await go(page,'players');
+ await page.getByLabel('First player',{exact:true}).selectOption(white);
+ await page.getByLabel('Second player',{exact:true}).selectOption(black);
+ await expect(page.locator('.history .match')).toHaveCount(2);
+ await expect(page.locator('.metrics > div').filter({hasText:'Losses'})).toContainText('1');
+ await expect(page.locator('.metrics > div').filter({hasText:'Unfinished / unknown'})).toContainText('1');
+ await page.locator('.player').filter({hasText:'Alex'}).getByRole('button',{name:'Edit',exact:true}).click();
+ await page.getByLabel('Player name',{exact:true}).fill('Alex renamed');
+ await page.getByRole('button',{name:'Save changes',exact:true}).click();
+ await expect(page.locator('.players')).toContainText('Alex renamed');
+ await expect(page.locator('.history .match')).toHaveCount(2);
+ await expect(page.locator('.history')).toContainText('Alex vs Morgan');
+});
+
+
+test('custom chess position is explicitly started, saved, and rematched with swapped players',async({page})=>{
+ const fen='7k/5Q2/6K1/8/8/8/8/8 w - - 0 42';
+ await go(page,'play#'+new URLSearchParams({fen,side:'white'}));
+ await expect(page.getByLabel('Starting FEN',{exact:true})).toHaveValue(fen);
+ await expect(page.getByRole('button',{name:'New chess game',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Custom starting position',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('Custom starting position',{exact:true})).toBeVisible();
+ await move(page,'f7','g7');
+ await expect(page.getByText('Game ended: 1-0',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Rematch · swap colours',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Rematch · swap colours',exact:true}).click();
+ await expect(page.getByText('white to move',{exact:true})).toBeVisible();
+ await expect(page.getByText('Custom starting position',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Player names',exact:true}).click();
+ await expect(page.getByLabel('White',{exact:true})).toHaveValue('Black');
+ await expect(page.getByLabel('Black',{exact:true})).toHaveValue('White');
+});
+
+
+test('fixed match series alternates colours and restores the latest round from match history',async({page})=>{
+ await go(page,'players');
+ for(const name of ['Series A','Series B']){
+  await page.getByLabel('Player name',{exact:true}).fill(name);
+  await page.getByRole('button',{name:'Add player',exact:true}).click();
+  await expect(page.locator('.players')).toContainText(name);
+ }
+ await page.getByRole('link',{name:'Set up a new match',exact:true}).click();
+ await expect(page.getByLabel('White player',{exact:true})).toBeVisible();
+ const first=await page.getByLabel('White player',{exact:true}).inputValue(),second=await page.getByLabel('Black player',{exact:true}).inputValue();
+ await page.getByLabel('Match length',{exact:true}).selectOption('3');
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.locator('.series-score')).toContainText('Round 1');
+ await move(page,'f2','f3');await move(page,'e7','e5');await move(page,'g2','g4');await move(page,'d8','h4');
+ await expect(page.getByRole('button',{name:'Start next round',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Start next round',exact:true}).click();
+ await expect(page.locator('.series-score')).toContainText('Round 2');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Player names',exact:true}).click();
+ await expect(page.getByLabel('White',{exact:true})).toHaveValue('Series B');
+ await expect(page.getByLabel('Black',{exact:true})).toHaveValue('Series A');
+ await go(page,'players');
+ await page.getByLabel('First player',{exact:true}).selectOption(first);
+ await page.getByLabel('Second player',{exact:true}).selectOption(second);
+ await page.getByRole('link',{name:'Resume series',exact:true}).click();
+ await expect(page.locator('.series-score')).toContainText('Round 2');
+ await expect(page.locator('.series-score')).toContainText('Series A 0 – 1 Series B');
+});
+
+
+test('casual chess clock starts paused, survives reload and records an agreed draw',async({page})=>{
+ await go(page,'play');
+ await page.getByRole('button',{name:'New game',exact:true}).click();
+ await page.getByText('Chess clock (optional)',{exact:true}).click();
+ await page.getByLabel('Time control',{exact:true}).selectOption('60');
+ await page.getByLabel('Increment',{exact:true}).selectOption('2');
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.locator('.clock-panel')).toContainText('1:00');
+ await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Start / resume clock',exact:true}).click();
+ await move(page,'e2','e4');
+ await page.getByRole('button',{name:'Pause clock',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeVisible();
+ await expect(page.locator('.clock-values')).toContainText('White');
+ await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();
+ await page.getByText('Finish game',{exact:true}).click();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Agree draw',exact:true}).click();
+ await expect(page.getByText('Game ended: 1/2-1/2 · Draw agreed',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Rematch',exact:true})).toBeEnabled();
+});
+
+
+test('physical chess clock switches active player and reloads paused',async({page})=>{
+ await go(page,'clock');
+ await expect(page.getByRole('button',{name:/White clock:/})).toBeDisabled();
+ await page.getByRole('button',{name:'Start / resume',exact:true}).click();
+ await expect(page.getByRole('button',{name:/White clock:/})).toBeEnabled();
+ await page.getByRole('button',{name:/White clock:/}).click();
+ await expect(page.getByRole('button',{name:/Black clock:/})).toBeEnabled();
+ await page.getByRole('button',{name:'Pause',exact:true}).click();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Start / resume',exact:true})).toBeEnabled();
+ await expect(page.getByRole('button',{name:/Black clock:/})).toBeDisabled();
+ await page.getByRole('button',{name:'Start / resume',exact:true}).click();
+ await expect(page.getByRole('button',{name:/Black clock:/})).toBeEnabled();
+ await page.getByRole('button',{name:'Pause',exact:true}).click();
+});
+test('completed guest game can be explicitly linked to existing players',async({page})=>{
+ await go(page,'players');
+ for(const name of ['Historical A','Historical B']){
+  await page.getByLabel('Player name',{exact:true}).fill(name);
+  await page.getByRole('button',{name:'Add player',exact:true}).click();
+  await expect(page.locator('.players')).toContainText(name);
+ }
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByText('Finish game',{exact:true}).click();
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'White resigns',exact:true}).click();
+ await expect(page.getByText('Game ended: 0-1 · Resignation',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await go(page,'my-games');
+ await page.locator('.game').filter({hasText:'0-1'}).first().click();
+ await page.getByText('Link saved players to this game',{exact:true}).click();
+ const w=page.getByLabel('Historical White player',{exact:true}),b=page.getByLabel('Historical Black player',{exact:true});
+ await w.selectOption({label:await w.locator('option').filter({hasText:'Historical A'}).textContent()});
+ await b.selectOption({label:await b.locator('option').filter({hasText:'Historical B'}).textContent()});
+ await page.getByRole('button',{name:'Save player links',exact:true}).click();
+ await expect(page.getByText('Player links saved. Original game unchanged.',{exact:true})).toBeVisible();
+ await go(page,'players');
+ await expect(page.locator('.history .match')).toHaveCount(1);
+ await expect(page.locator('.metrics > div').filter({hasText:'Losses'})).toContainText('1');
+ await expect(page.locator('.history')).toContainText('White vs Black');
+});
+
+
+test('round-robin tournament saves a pairing and derives standings from the recorded result',async({page})=>{
+ await go(page,'players');
+ for(const name of ['Tournament A','Tournament B','Tournament C']){
+  await page.getByLabel('Player name',{exact:true}).fill(name);
+  await page.getByRole('button',{name:'Add player',exact:true}).click();
+  await expect(page.locator('.players')).toContainText(name);
+ }
+ await go(page,'tournaments');
+ await page.getByLabel('Title',{exact:true}).fill('Weekend round-robin');
+ for(const name of ['Tournament A','Tournament B','Tournament C'])await page.getByRole('checkbox',{name:new RegExp(name)}).check();
+ await page.getByRole('button',{name:'Preview schedule',exact:true}).click();
+ await expect(page.locator('.fixture')).toHaveCount(3);
+ await page.getByRole('link',{name:'Set up game',exact:true}).first().click();
+ await expect(page.getByText('Tournament: Weekend round-robin',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('White player',{exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'e2','e4');
+ await page.getByText('Finish game',{exact:true}).click();
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'Black resigns',exact:true}).click();
+ await expect(page.getByText('Game ended: 1-0 · Resignation',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Return to tournament',exact:true}).click();
+ await expect(page.getByText(/1\/3 games complete/)).toBeVisible();
+ await expect(page.locator('tbody tr').first().locator('td').last()).toHaveText('1');
+ await expect(page.getByRole('link',{name:'Review',exact:true})).toHaveCount(1);
+ await expect(page.getByRole('link',{name:'Set up game',exact:true})).toHaveCount(2);
+ await page.reload();
+ await expect(page.getByText(/1\/3 games complete/)).toBeVisible();
+});
+
+
+test('custom checkers editor and local play preserve a White-first king position through undo and reload',async({page})=>{
+ await go(page,'checkers-editor');
+ await page.getByRole('button',{name:'Clear board',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Play from checkers position',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Place Black king',exact:true}).click();
+ await page.getByRole('button',{name:'Square 1',exact:true}).click();
+ await page.getByRole('button',{name:'Place White king',exact:true}).click();
+ await page.getByRole('button',{name:'Square 32',exact:true}).click();
+ await page.getByRole('button',{name:'White',exact:true}).click();
+ await expect(page.getByText(/Playable position/)).toBeVisible();
+ const link=await page.getByRole('link',{name:/Play from checkers position/}).getAttribute('href');
+ expect(link).toContain('checkers=');
+ await page.goto(new URL(link,page.url()).href);
+ await expect(page.getByLabel('Checkers starting FEN',{exact:true})).toHaveValue('W:BK1:WK32');
+ await page.getByRole('button',{name:'New checkers game',exact:true}).click();
+ await expect(page.getByText('White to move',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Square 32, White king',exact:true}).click();
+ await page.getByRole('button',{name:'Square 28',exact:true}).click();
+ await expect(page.getByText('1 recorded turns · Custom checkers start',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 28, White king',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Undo turn',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Square 32, White king',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();
+ await expect(page.getByText('0 recorded turns · Custom checkers start',{exact:true})).toBeVisible();
+});
+
+
+test('multi-move card plays the saved replies and persists a due review',async({page})=>{
+ await go(page,'editor');
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await dialog.getByText('Save to my cards / add answer',{exact:true}).click();
+ await dialog.getByLabel('Card title',{exact:true}).fill('Opening sequence');
+ await dialog.getByLabel('Answer move (optional, SAN or coordinates)',{exact:true}).fill('e4 e5 Nf3');
+ await dialog.getByRole('button',{name:'Save card',exact:true}).click();
+ await expect(dialog.getByRole('status')).toContainText('Card saved on this device.');
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ await go(page,'cards');
+ await expect(page.getByText('1 due for review',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Distance card practice',exact:true}).click();
+ const remote=page.getByRole('region',{name:'Distance practice controls'});
+ await remote.getByLabel('Enter or dictate move').fill('e4');await remote.getByRole('button',{name:'Confirm move',exact:true}).click();
+ await expect(page.getByText('Correct. Opponent reply played; find your next move.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Answer: e4 e5 Nf3',{exact:true})).toBeHidden();
+ await remote.getByLabel('Enter or dictate move').fill('knight f three');await remote.getByRole('button',{name:'Confirm move',exact:true}).click();
+ await expect(page.getByText('Answer: e4 e5 Nf3',{exact:true})).toBeVisible();
+ await remote.getByLabel('Enter or dictate move').fill('good');await remote.getByRole('button',{name:'Confirm command',exact:true}).click();
+ await expect(page.getByText('Review recorded. Select another card to continue.',{exact:true})).toBeVisible();
+ await expect(page.getByText('0 due for review',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('0 due for review',{exact:true})).toBeVisible();
+ await expect(page.getByText(/Reviewed 1 times/)).toBeVisible();
+ await expect(page.getByText('Answer: e4 e5 Nf3',{exact:true})).toBeHidden();
+});
+
+
+test('guided learning demonstrates development and saves notation completion',async({page})=>{
+ await go(page,'guided-learning');
+ await expect(page.getByRole('heading',{name:'Develop pieces and castle',exact:true})).toBeVisible();
+ await move(page,'e2','e4');await move(page,'g1','f3');await move(page,'f1','c4');await move(page,'e1','g1');
+ await expect(page.getByRole('link',{name:'Play a new game from here',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Develop pieces and castle — completed',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'1. Which square is e4?',exact:true}).click();
+ await page.getByRole('button',{name:'Choose square d4',exact:true}).click();
+ await expect(page.getByText('Not quite. Try again.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Choose square e4',exact:true}).click();
+ await expect(page.getByRole('button',{name:'1. Which square is e4? — completed',exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'1. Which square is e4? — completed',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Develop pieces and castle — completed',exact:true})).toBeVisible();
+});
+
+test('optional opening curriculum adds one chosen line and links to existing repertoire',async({page})=>{
+ await go(page,'curriculum');
+ const row=page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Optional starter repertoire',exact:true})}).locator('.item').filter({has:page.getByText('Scotch Game — first decisions',{exact:true})});
+ await row.getByRole('button',{name:'Add to repertoire',exact:true}).click();
+ await expect(row.getByRole('link',{name:'Open saved line',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:"Today's prepared lines · 1 due",exact:true})).toBeVisible();
+ await row.getByRole('link',{name:'Open saved line',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Scotch Game — first decisions',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Practise this line',exact:true})).toBeVisible();
+});
+
+
+test('TV spectator and compact editor invitation presets keep roles and moves synchronized',async({page,context})=>{
+ await go(page,'rooms');await page.getByRole('button',{name:'Create same-device room'}).click();
+ await expect(page.locator('.room-status')).toContainText('Revision 0 · host');
+ await page.getByRole('button',{name:'Expand all controls',exact:true}).click();
+ const editor=await context.newPage(),tv=await context.newPage();
+ try{
+  const editorUrl=new URL(await page.getByLabel('editor invitation').inputValue()),tvUrl=new URL(await page.getByLabel('spectator invitation').inputValue());
+  const e=new URLSearchParams(editorUrl.hash.slice(1)),v=new URLSearchParams(tvUrl.hash.slice(1));e.set('view','controller');v.set('view','tv');editorUrl.hash=e.toString();tvUrl.hash=v.toString();
+  await editor.goto(editorUrl.href);await tv.goto(tvUrl.href);
+  await expect(editor.locator('.controllerView')).toBeVisible();await expect(tv.locator('.tvMode')).toBeVisible();
+  await expect(tv.locator('.room-status')).toContainText('spectator');
+  await editor.getByLabel('Enter or dictate move').fill('e4');
+  await editor.getByRole('button',{name:'Confirm move',exact:true}).click();
+  await expect(tv.locator('.room-status')).toContainText('Revision 1 · spectator');
+  await expect(tv.getByRole('region',{name:'Distance practice controls'})).toHaveCount(0);
+ }finally{await editor.close();await tv.close();}
+});
+
+
+test('home tool finder exposes direct navigation without expanding every menu',async({page})=>{
+ await go(page);
+ const finder=page.getByRole('region',{name:'Find tools',exact:true});
+ await finder.getByLabel('Find a tool').fill('checkers editor');
+ await expect(finder.getByRole('link',{name:/Checkers editor/})).toBeVisible();
+ await expect(finder.getByRole('status')).toHaveText('1 matching tools');
+ await finder.getByRole('link',{name:/Checkers editor/}).click();
+ await expect(page.getByRole('heading',{name:'Checkers editor',exact:true})).toBeVisible();
 });

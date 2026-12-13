@@ -13,6 +13,11 @@
  import {legalDestinations} from '$lib/board/interaction';
  import {preferences} from '$lib/board/preferences';
  import Board from '$lib/board/Board.svelte';
+ import PositionCard from '$lib/board/PositionCard.svelte';
+ import type {CardSource} from '$lib/board/position-card';
+ let cardSource=$state<CardSource|null>(null);
+ import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
+ import '$lib/board/workspace-fit.css';
  import EvalBar from '$lib/board/EvalBar.svelte';
  import {engine,type EvalResult} from '$lib/engine/engine';
  import {formatEval} from '$lib/trainer/classify';
@@ -37,6 +42,7 @@
  import {identify,positionKey,type Catalogue} from '$lib/opening-catalogue/catalogue';
 
  let tree=$state<Tree>(createTree()),orientation=$state<'white'|'black'>('white'),input=$state(''),notice=$state('');
+ let showEvalRail=$state(true);
  let enabled=$state(false),arrows=$state(true),multiPv=$state(3),moveTime=$state(600),pending=$state(false),result=$state<EvalResult|null>(null),evalError=$state('');
  let promotion=$state<{from:Key;to:Key}|null>(null),boardRevision=$state(0),loaded=$state(false);
  let current=$derived(tree.nodes[tree.current]),fen=$derived(current.fen),path=$derived(pathTo(tree)),position=$derived(historyPosition(tree));
@@ -61,11 +67,11 @@
   else delete comments[tree.current];
  }
  let tapping=$state(false),firstSquare=$state('');
- const panels=['Moves','Explorer','Engine','Library','All tools'] as const;
+ const panels=['Moves','Engine','Explorer','Notes','Library','All tools'] as const;
  type Panel=typeof panels[number];
  let panel=$state<Panel>('Moves');
  function showPanel(p:Panel){return panel===p||panel==='All tools';}
- function switchPanel(p:Panel){panel=p;}
+ function switchPanel(p:Panel){panel=p;if(p!=='Notes'&&p!=='All tools'){tapping=false;firstSquare='';}}
  function tapSquare(square:string){
   if(!firstSquare){firstSquare=square;return;}
   const mark:Mark={orig:firstSquare,brush:markColor,...(square===firstSquare?{}:{dest:square})};
@@ -121,7 +127,7 @@
  try{study=parseStudy(g.pgn);}
  catch{study={tree:fromPgn(g.pgn),comments:{},annotations:{}};notice='Loaded only the main line. The saved PGN uses unsupported annotations.';}
  comments=study.comments;annotations=study.annotations;
- const t=study.tree,main=browseLine(t),key=params.get('position');const ply=params.get('ply');const match=key?main.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?main[Number(ply)]:undefined;tree=match?selectNode(t,match.id):t;if(!notice)notice=key&&!match?'Requested position not found in this game. Loaded from the start.':'Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
+ const t=study.tree,main=browseLine(t),key=params.get('position');const ply=params.get('ply');const match=key?main.find(n=>positionKey(n.fen)===key):ply!==null&&/^\d+$/.test(ply)?main[Number(ply)]:undefined;tree=match?selectNode(t,match.id):t;const side=params.get('side');if(side==='white'||side==='black'){orientation=side;repColor=side;}if(!notice)notice=key&&!match?'Requested position not found in this game. Loaded from the start.':'Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
  $effect(()=>{
   const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
   const history={start:path[0].fen,moves:path.slice(1).map(n=>n.uci)};
@@ -150,7 +156,7 @@
  function back(){if(current.parent!==null)select(current.parent);}
  function next(){if(current.children.length)select(current.children[0]);}
  function end(){let n=current;while(n.children.length)n=tree.nodes[n.children[0]];select(n.id);}
- function keys(e:KeyboardEvent){if(blocksNavigation(e)||promotion||tapping)return;const id=navigationTarget(tree,e.key);if(id!==null){e.preventDefault();select(id);}}
+ function keys(e:KeyboardEvent){if(cardSource||blocksNavigation(e)||promotion||tapping)return;const id=navigationTarget(tree,e.key);if(id!==null){e.preventDefault();select(id);}}
  function reset(){beforeReplacement();comments={};annotations={};activeWorkspace=null;workspaceName='';workspaceNotes='';tree=createTree();promotion=null;notice='';boardRevision++;}
  function load(){try{const raw=input.trim();if(!raw)throw Error('Paste a PGN or FEN first.');const study:Study=!raw.includes('\n')&&/^[prnbqkPRNBQK1-8]+(?:\/[prnbqkPRNBQK1-8]+){7}\s/.test(raw)?{tree:createTree(raw),comments:{},annotations:{}}:parseStudy(raw);
  beforeReplacement();tree=study.tree;comments=study.comments;annotations=study.annotations;activeWorkspace=null;workspaceName='';workspaceNotes='';promotion=null;notice='Position loaded. Browse the move tree to explore variations.';boardRevision++;}catch(e){notice='Could not load position or game: '+String(e);}}
@@ -187,26 +193,28 @@
 </script>
 <svelte:window onkeydown={keys} onpagehide={checkpoint}/>
 <svelte:head><title>Analysis Board | Chess Opening Trainer</title></svelte:head>
-<section class="wrap" class:distance>
- <header class="analysis-header"><h1>Analysis board</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance analysis mode'}</button><p>Explore any legal move, compare variations, and study positions with local Stockfish.</p></header>
- <div class="layout">
-  <section class="board-panel">
-   <div class="position-heading"><strong>{named[0]?.name??'Analysis position'}</strong>{#if named[0]}<span>{named[0].eco}</span>{/if}<span class="position-turn">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':position.isThreefoldRepetition()?'Threefold repetition':(turn==='white'?'White':'Black')+' to move'+(position.isCheck()?' · Check':'')}</span></div>
+<section class="wrap adaptive-board-workspace" class:distance class:with-rail={enabled&&showEvalRail}>
+ 
+ <div class="layout adaptive-columns">
+  <section class="board-panel adaptive-board-column">
+   <div class="adaptive-board-group">
+   <div class="position-heading"><strong title={named[0]?.name??'Analysis position'}>{named[0]?.name??'Analysis position'}</strong>{#if named[0]}<span>{named[0].eco}</span>{/if}<span class="position-turn">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':position.isThreefoldRepetition()?'Threefold repetition':(turn==='white'?'White':'Black')+' to move'+(position.isCheck()?' · Check':'')}</span></div>
    <div class="board-row">
-    {#if enabled}<EvalBar {score} flipped={orientation==='black'}/>{/if}
-    {#key boardRevision+':'+tree.current}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} {userShapes} onShapesChange={marks=>setMarks(tree.current,normalizeMarks(marks))} allowDrawing onUserMove={onMove}/>
-    {#if tapping&&$preferences.drawing}
-     <div class="tap-grid" class:exteriorCoordinates={$preferences.coordinates&&$preferences.coordinateStyle==='outside'}>
+    {#if enabled&&showEvalRail}<div class="eval-rail"><EvalBar {score} flipped={orientation==='black'}/></div>{/if}
+    {#key boardRevision+':'+tree.current}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} {userShapes} onShapesChange={marks=>setMarks(tree.current,normalizeMarks(marks))} allowDrawing onUserMove={onMove}>
+    {#snippet overlay()}{#if tapping&&$preferences.drawing}
+     <div class="tap-grid">
       {#each Array(64) as _,index}
        {@const i=orientation==='white'?index:63-index}
        {@const square='abcdefgh'[i%8]+(8-Math.floor(i/8))}
        <button aria-label={'Mark '+square} aria-pressed={firstSquare===square} onclick={()=>tapSquare(square)}></button>
       {/each}
      </div>
-    {/if}</div>{/key}
+    {/if}{/snippet}</Board></div>{/key}
    </div>
-   <div class="controls center"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
-   <p class="feedback" role="status">{notice}</p><details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details>
+   <div class="controls center move-controls"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
+   </div>
+   <p class="feedback" role="status">{notice}</p>
    {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)playUci(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
    {#if distance}<DistanceControls {fen} {orientation} contextKey={tree.current+':'+fen+':'+tree.nodes.length} enabled={!promotion&&!tapping&&!position.isGameOver()} message={notice||turn+' to move'} onMove={playUci} actions={[
  {id:'start',label:'Start of line',enabled:tree.current!==0&&!promotion&&!tapping,run:()=>select(0)},
@@ -219,15 +227,10 @@
  {id:'engine-on',label:'Enable Stockfish',enabled:!enabled,run:()=>{enabled=true;}},
  {id:'engine-off',label:'Disable Stockfish',enabled:enabled,run:()=>{enabled=false;}}
  ]}/>{/if}
-   <label>Position note<textarea rows="2" maxlength="2000" value={comments[tree.current]??''} oninput={e=>comment(e.currentTarget.value)}></textarea></label>
-   {#if $preferences.drawing}<div class="controls">
-    <button aria-pressed={tapping} onclick={()=>{loadGeneration++;firstSquare='';tapping=!tapping;}}>{tapping?'Cancel marking':'Tap to mark'}</button>
-    {#if tapping}<label>Brush <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label>
-     <span role="status">{firstSquare?'Tap '+firstSquare+' again for a circle or another square for an arrow.':'Tap the first square.'}</span>{/if}
-   </div>{/if}
-   <details class="panel"><summary>Position annotations ({userShapes.length})</summary><p class="muted">Draw on the board or enter squares below. Leave destination empty for a circle. Repeat a mark to remove it.</p><div class="controls"><label>From <input aria-label="Annotation from" bind:value={markFrom} maxlength="2" size="3" placeholder="e2"/></label><label>To <input aria-label="Annotation to" bind:value={markTo} maxlength="2" size="3" placeholder="e4"/></label><label>Color <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label><button onclick={editMark}>Toggle annotation</button><button disabled={!userShapes.length} onclick={()=>setMarks(tree.current,[])}>Clear position annotations</button></div></details><div class="controls"><button onclick={reset}>Reset board</button><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div>
+
   </section>
-  <section class="side">
+  <section class="side adaptive-context">
+   <header class="context-heading"><h1>Analysis board</h1><details class="context-menu"><summary>Options</summary><div class="panel"><QuickBoardSettings/><a href={base+'/editor#'+new URLSearchParams({fen,side:orientation})} target="_blank" rel="noopener">Edit current position ↗</a>{#if !position.isGameOver()}<a href={base+'/play#'+new URLSearchParams({fen,side:orientation})} target="_blank" rel="noopener">Play from position ↗</a>{/if}<button aria-pressed={distance} onclick={e=>{distance=!distance;e.currentTarget.closest('details')?.removeAttribute('open');}}>{distance?'Exit distance mode':'Distance analysis mode'}</button><div class="controls"><button onclick={reset}>Reset board</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div><details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details></div></details><details class="context-menu"><summary>Share / Export</summary><div class="panel"><button onclick={()=>{cardSource={fen,orientation,root:path[0].fen,moves:path.slice(1).map(n=>n.uci)};}}>Create position card</button><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={()=>annotated(false)}>Copy annotated PGN</button><button onclick={()=>annotated(true)}>Download annotated PGN</button><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={()=>download(pgn(),'analysis-line.pgn')} disabled={path.length<2}>Download line</button></div></details></header>
    <div class="workspace-switch" role="group" aria-label="Analysis workspace panels">{#each panels as p}<button aria-pressed={panel===p} onclick={()=>switchPanel(p)}>{p}</button>{/each}</div>
    <div class="workspace-content">
    <div class="workspace-section" hidden={!showPanel('Moves')}><div class="panel"><h2>Move notation</h2><LineBrowser {tree} onselect={select}/>
@@ -238,8 +241,15 @@
       {#if current.nags?.length}<span>Glyphs {current.nags.map(n=>'$'+n).join(' ')}</span>{/if}
      </div>
     {/if}
-    <div class="controls"><button onclick={()=>annotated(false)}>Copy annotated PGN</button><button onclick={()=>annotated(true)}>Download annotated PGN</button></div>
-    <details open><summary>Full move tree</summary><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div></details><div class="controls"><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={()=>download(pgn(),'analysis-line.pgn')} disabled={path.length<2}>Download line</button><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div></div>
+    
+    <details><summary>Full move tree</summary><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div></details><div class="controls"><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div></div>
+   <div class="workspace-section" hidden={!showPanel('Notes')}><div class="panel notes-panel"><h2>Position notes</h2>   <label>Position note<textarea rows="2" maxlength="2000" value={comments[tree.current]??''} oninput={e=>comment(e.currentTarget.value)}></textarea></label>
+   {#if $preferences.drawing}<div class="controls">
+    <button aria-pressed={tapping} onclick={()=>{loadGeneration++;firstSquare='';tapping=!tapping;}}>{tapping?'Cancel marking':'Tap to mark'}</button>
+    {#if tapping}<label>Brush <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label>
+     <span role="status">{firstSquare?'Tap '+firstSquare+' again for a circle or another square for an arrow.':'Tap the first square.'}</span>{/if}
+   </div>{/if}
+   <details class="panel"><summary>Position annotations ({userShapes.length})</summary><p class="muted">Draw on the board or enter squares below. Leave destination empty for a circle. Repeat a mark to remove it.</p><div class="controls"><label>From <input aria-label="Annotation from" bind:value={markFrom} maxlength="2" size="3" placeholder="e2"/></label><label>To <input aria-label="Annotation to" bind:value={markTo} maxlength="2" size="3" placeholder="e4"/></label><label>Color <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label><button onclick={editMark}>Toggle annotation</button><button disabled={!userShapes.length} onclick={()=>setMarks(tree.current,[])}>Clear position annotations</button></div></details></div></div>
    <div class="workspace-section" hidden={!showPanel('Engine')}><div class="panel">
     <div class="heading"><h2>Stockfish</h2><label class="toggle"><input type="checkbox" bind:checked={enabled}/> Live evaluation</label></div>
     <div class="controls"><label>Lines <select bind:value={multiPv}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={5}>5</option></select></label><label>Search time <select bind:value={moveTime}><option value={300}>Quick</option><option value={600}>Normal</option><option value={1500}>Deep</option></select></label><label><input type="checkbox" bind:checked={arrows}/> Best move arrow</label></div>
@@ -248,6 +258,7 @@
     {#if evalError}<p role="alert">{evalError}</p>{/if}
     {#each lines as line}<div class="pv"><strong>{formatEval(line.score)}</strong><span>{line.san.join(' ')}</span><button disabled={!line.pv.length||!!promotion} onclick={()=>playUci(line.pv[0])}>Play</button></div>{/each}
     {#if !enabled}<p class="muted">Enable evaluation to compare candidate moves.</p>{/if}
+    <label><input type="checkbox" bind:checked={showEvalRail}/> Show evaluation bar</label>
    </div></div>
    <div class="workspace-section" hidden={!showPanel('Explorer')}><div class="panel"><div class="heading"><h2>Opening theory</h2><a href={base+'/openings'}>Browse catalogue</a></div>
     {#if catalogueError}<p>{catalogueError}</p><button onclick={()=>prepareOpenings()}>Retry</button>{:else if !catalogue}<p class="muted">Preparing opening index…</p>{:else}
@@ -269,13 +280,74 @@
   </section>
  </div>
 </section>
+{#if cardSource}<PositionCard source={cardSource} onclose={()=>cardSource=null}/>{/if}
 <style>
 .wrap{width:100%;min-width:0;max-width:1260px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px}.board-panel,.side,.panel{min-width:0;max-width:100%}.board-row{display:flex;justify-content:center;gap:8px;min-width:0;max-width:100%}.board{width:100%;min-width:0;max-width:min(680px,calc(100dvh - 170px));position:relative;flex:1 1 0}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}.controls,.heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.heading{justify-content:space-between}.center{justify-content:center;margin:12px 0}.muted{color:var(--text-dim);font-size:13px;line-height:1.5}h1{margin:8px 0}h2{font-size:18px;margin:6px 0 12px;font-weight:700}.feedback{font-size:13px;color:var(--text-dim);border-left:2px solid var(--accent);padding-left:8px}.feedback:empty{display:none}button,select,textarea{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:7px 10px}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}textarea{width:100%;box-sizing:border-box;resize:vertical;margin-bottom:10px}.workspace-list{max-height:260px;overflow:auto;margin-top:8px}.workspace-pick{max-width:100%;overflow-wrap:anywhere;text-align:left}.workspace-list .controls{margin:6px 0}.tree{max-width:100%;max-height:320px;overflow:auto;margin:12px 0}.pv{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border)}.pv span{flex:1;min-width:0;overflow-wrap:anywhere}.score{font-size:24px;font-weight:700}.score span{font-size:12px;font-weight:400;color:var(--text-dim)}a{color:var(--accent)}label{font-size:13px}@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr)}.board{max-width:100%}.panel .controls label{max-width:100%;min-width:0}.panel .controls select{max-width:100%}.panel input:not([type=checkbox]){width:100%;min-width:0}.heading>*{min-width:0;max-width:100%}}
-.tap-grid{position:absolute;inset:0 0 auto;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);z-index:5}
-.tap-grid.exteriorCoordinates{inset:clamp(16px,3.3vw,24px);aspect-ratio:auto}.tap-grid button{background:transparent;border:0;padding:0;border-radius:0}
+.tap-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);z-index:5}
+.tap-grid button{background:transparent;border:0;padding:0;border-radius:0}
 .tap-grid button[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--accent)}
 .distance .board{max-width:min(80dvh,840px)}.distance .controls button{min-height:44px}
  .analysis-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}.analysis-header p{flex-basis:100%;font-size:13px;color:var(--text-dim);margin:0}.position-heading{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;color:var(--text-dim)}.position-heading strong{font-size:17px;color:var(--text)}.position-turn{margin-left:auto;font-weight:600;color:var(--text)}.board-help{margin:8px 0;color:var(--text-dim);font-size:13px}.board-help summary{cursor:pointer}.workspace-switch{display:flex;flex-wrap:wrap;gap:5px;padding:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:10px}.workspace-switch button{flex:1 1 auto;min-height:40px;font-size:13px}.workspace-switch button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 20%,var(--panel));font-weight:700}.workspace-section[hidden]{display:none}
  @media(min-width:801px){.side{position:sticky;top:0;align-self:start}.workspace-content{max-height:calc(100dvh - 155px);overflow:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-gutter:stable}}
  @media(max-width:800px){.workspace-switch button{min-height:44px}.workspace-content{max-height:48dvh;overflow:auto;overscroll-behavior:contain}.position-heading strong{font-size:15px}}
+
+/* Rail space is budgeted inside the board group, never over the squares. */
+.wrap.adaptive-board-workspace{max-width:none;--workspace-reserve:236px}
+.wrap.with-rail{--workspace-rail:24px}
+.wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr) var(--workspace-panel);gap:var(--workspace-gap)}
+.wrap .board-row{gap:8px;align-items:stretch}
+.wrap .board{max-width:var(--workspace-edge);width:auto;flex:1 1 0}
+.eval-rail{width:16px;min-width:16px;flex:0 0 16px;display:flex;justify-content:center}
+.eval-rail :global(.eval-bar){width:100%;min-width:0}
+.eval-rail :global(.eval-num){max-width:100%;overflow:hidden;text-overflow:clip;padding:0;font-size:9px}
+.wrap .position-heading{min-height:28px;height:28px;flex-wrap:nowrap;overflow:hidden}
+.wrap .position-heading strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wrap .position-turn{white-space:nowrap;flex-shrink:0;font-size:12px}
+.wrap .analysis-header{margin:0 0 8px}
+.wrap .analysis-header h1{font-size:20px;margin:0}
+.wrap .analysis-header p{display:none}
+.wrap .move-controls{margin:6px 0;min-height:38px;gap:4px}
+.wrap .move-controls button{min-height:36px;padding:5px 8px}
+.wrap .side{position:sticky;top:8px}
+.wrap .workspace-content{max-height:max(160px,calc(100dvh - 170px))}
+.wrap.distance .board{max-width:min(80dvh,840px)}
+@media(max-width:780px){
+ .wrap.adaptive-board-workspace{--workspace-reserve:264px}
+ .wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr)}
+ .wrap .side{position:static}
+ .wrap .analysis-header h1{font-size:17px}
+ .wrap .analysis-header button{font-size:12px;padding:5px 8px}
+ .wrap .position-heading strong{font-size:13px}
+ .wrap .move-controls button{min-height:44px}
+ .wrap .workspace-content{max-height:48dvh}
+}
+@media(max-height:480px){
+ .wrap.adaptive-board-workspace{--workspace-reserve:190px}
+}
+
+/* Keep the board's primary controls together; secondary tools live in context. */
+.wrap.adaptive-board-workspace{--workspace-reserve:180px}
+.wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr) minmax(230px,min(var(--workspace-panel),35%))}
+.wrap .context-heading{position:relative;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.context-heading h1{font-size:18px;flex:1 1 110px;margin:0}
+.context-menu{position:static;flex:0 0 auto}
+.context-menu summary{cursor:pointer;font-size:12px;padding:7px 9px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised)}
+.context-menu>.panel{position:absolute;right:0;top:calc(100% + 5px);z-index:12;width:min(280px,100%);display:grid;gap:7px;box-shadow:0 6px 20px #0007}
+.context-menu:not([open])>.panel{display:none}
+.context-menu .controls{display:grid}
+.notes-panel>.panel{margin-top:10px}
+.wrap .move-controls{gap:6px}
+.wrap .move-controls button{min-width:38px;min-height:40px}
+.wrap .workspace-switch button{flex:1 1 27%;min-height:36px}
+.wrap .feedback:not(:empty){margin:6px 0}
+.wrap .move-controls span{font-variant-numeric:tabular-nums}
+.wrap .workspace-content{max-height:max(160px,calc(100dvh - 205px))}
+@media(max-width:780px){
+ .wrap.adaptive-board-workspace{--workspace-reserve:210px}
+ .wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr)}
+ .wrap .context-heading{margin-top:4px}
+ .wrap .workspace-content{max-height:none;overflow:visible;padding-right:0}
+ .wrap .move-controls button{min-height:44px}
+}
+@media(max-height:480px){.wrap.adaptive-board-workspace{--workspace-reserve:180px}}
 </style>

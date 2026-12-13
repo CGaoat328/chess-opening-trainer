@@ -4,6 +4,12 @@
  import Explore from '$lib/board/Explore.svelte';
  import {blocksNavigation} from '$lib/browse';
 	import Board from '$lib/board/Board.svelte';
+ import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
+ import PlayerStrip from '$lib/board/PlayerStrip.svelte';
+ import PositionCard from '$lib/board/PositionCard.svelte';
+ import type {CardSource} from '$lib/board/position-card';
+ import '$lib/board/workspace-fit.css';
+ let cardSource=$state<CardSource|null>(null),showRail=$state(true);
 	import GameOverOverlay from '$lib/board/GameOverOverlay.svelte';
 	import MoveList from '$lib/trainer/MoveList.svelte';
 	import FeedbackPanel, { type PreviewLine } from '$lib/trainer/FeedbackPanel.svelte';
@@ -86,6 +92,7 @@
 		current = reviewRequest.game;
 		moves = reviewRequest.moves;
 		flipped = reviewRequest.orientation === 'black';
+  viewPly = Math.max(0,Math.min(reviewRequest.ply??0,moves.length));
 	} else if (browser && location.hash.length > 1) {
 		// Shared link: the whole game state lives in the URL fragment.
 		void openShared(location.hash);
@@ -534,7 +541,7 @@
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		if (!current || blocksNavigation(e)) return;
+		if (cardSource || !current || blocksNavigation(e)) return;
 		if (excursion) {
 			if (e.key === 'ArrowLeft') {
 				if (excursion.step > 0) excursion.step--;
@@ -676,11 +683,11 @@
 		{/if}
 	</section>
 {:else}
-	<div class="review">
-		<div class="board-col">
-			<div class="board-row">
-				{#if report && barEval}
-					<EvalBar score={barEval} {flipped} />
+	<div class="review adaptive-board-workspace" class:with-rail={!!report&&showRail} class:distance>
+		<div class="board-col adaptive-board-column">
+			<div class="adaptive-board-group"><PlayerStrip color={flipped?'white':'black'} name={flipped?current.white.name:current.black.name} active={shownTurn===(flipped?'white':'black')}/><div class="board-row">
+				{#if report && showRail}
+					<div class="review-rail">{#if barEval}<EvalBar score={barEval} {flipped} />{/if}</div>
 				{/if}
 				<div class="board-wrap">
 					<Board allowDrawing
@@ -696,8 +703,16 @@
 					{/if}
 				</div>
 			</div>
+<PlayerStrip color={flipped?'black':'white'} name={flipped?current.black.name:current.white.name} active={shownTurn===(flipped?'black':'white')}/>			<div class="nav" role="group" aria-label="Move navigation">
+				<button title="Start" onclick={() => navTo(0)} disabled={viewPly === 0}>⏮</button>
+				<button title="Previous (←)" onclick={() => navTo(viewPly - 1)} disabled={viewPly === 0}>←</button>
+				<button title="Next (→)" onclick={() => navTo(viewPly + 1)} disabled={viewPly >= moves.length}>→</button>
+				<button title="End" onclick={() => navTo(moves.length)} disabled={viewPly >= moves.length}>⏭</button>
+				<button title="Flip board" onclick={() => (flipped = !flipped)}>⇅</button>
+			</div>
+</div>
 			<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={flipped?'black':'white'}/>
- <button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance game review mode'}</button>{#if distance}<DistanceControls fen={shownFen} orientation={flipped?'black':'white'} contextKey={shownFen+':'+viewPly+':'+(excursion?.step??'game')} enabled={false} message={'Review position '+viewPly+' of '+moves.length} onMove={()=>{}} actions={[{id:'previous',label:'Previous recorded position',enabled:viewPly>0||!!excursion,run:()=>navTo(Math.max(0,viewPly-1))},{id:'next',label:'Next recorded position',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(Math.min(moves.length,viewPly+1))},{id:'start',label:'Start of game',enabled:viewPly>0||!!excursion,run:()=>navTo(0)},{id:'end',label:'End of game',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(moves.length)},{id:'flip',label:'Flip board',enabled:true,run:()=>{flipped=!flipped;}},{id:'engine-on',label:'Analyze game',enabled:!!current&&!analysing,run:analyse}]}/>{/if}
+ {#if distance}<DistanceControls fen={shownFen} orientation={flipped?'black':'white'} contextKey={shownFen+':'+viewPly+':'+(excursion?.step??'game')} enabled={false} message={'Review position '+viewPly+' of '+moves.length} onMove={()=>{}} actions={[{id:'previous',label:'Previous recorded position',enabled:viewPly>0||!!excursion,run:()=>navTo(Math.max(0,viewPly-1))},{id:'next',label:'Next recorded position',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(Math.min(moves.length,viewPly+1))},{id:'start',label:'Start of game',enabled:viewPly>0||!!excursion,run:()=>navTo(0)},{id:'end',label:'End of game',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(moves.length)},{id:'flip',label:'Flip board',enabled:true,run:()=>{flipped=!flipped;}},{id:'engine-on',label:'Analyze game',enabled:!!current&&!analysing,run:analyse}]}/>{/if}
    {#if excursion}
 				<div class="browse-note excursion-note">
 					Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
@@ -709,7 +724,7 @@
 			{/if}
 		</div>
 
-		<aside class="panel">
+		<aside class="panel adaptive-context"><div class="review-heading"><h2>Game review</h2><details><summary>Options</summary><QuickBoardSettings/><label class="arrows-toggle"><input type="checkbox" bind:checked={showRail}/> Show evaluation bar</label><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance game review mode'}</button></details></div>
 			<button class="btn btn-secondary back" onclick={closeGame}>← Games</button>
 
 			{#snippet nameChip(p: { name: string }, chip: string)}
@@ -838,14 +853,8 @@
 				🔗 Share game
 			</button>
 
-			<div class="nav" role="group" aria-label="Move navigation">
-				<button title="Start" onclick={() => navTo(0)} disabled={viewPly === 0}>⏮</button>
-				<button title="Previous (←)" onclick={() => navTo(viewPly - 1)} disabled={viewPly === 0}>←</button>
-				<button title="Next (→)" onclick={() => navTo(viewPly + 1)} disabled={viewPly >= moves.length}>→</button>
-				<button title="End" onclick={() => navTo(moves.length)} disabled={viewPly >= moves.length}>⏭</button>
-				<button title="Flip board" onclick={() => (flipped = !flipped)}>⇅</button>
-			</div>
 
+			<button class="btn btn-secondary" onclick={()=>cardSource={fen:shownFen,orientation:flipped?'black':'white',root:startFen,moves:exploration.map(m=>m.uci)}}>Create position card</button>
 			<MoveList
 				history={moves}
 				{feedbackByPly}
@@ -867,6 +876,7 @@
 	onclose={() => (shareOpen = false)}
 />
 
+{#if cardSource}<PositionCard source={cardSource} onclose={()=>cardSource=null}/>{/if}
 <style>
 	.picker {
 		max-width: 34rem;
@@ -1352,4 +1362,19 @@
 			width: 100%;
 		}
 	}
-</style>
+
+ .review.adaptive-board-workspace{--workspace-reserve:180px;display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,min(var(--workspace-panel),35%));width:min(100%,calc(var(--workspace-group) + var(--workspace-panel) + var(--workspace-gap)));max-width:none;gap:var(--workspace-gap)}
+ .review.with-rail{--workspace-rail:24px}
+ .review .board-col{width:100%;max-width:none}
+ .review .board-row{gap:8px}
+ .review-rail{width:16px;min-width:16px;flex:0 0 16px;display:flex}
+ .review-rail :global(.eval-bar){width:100%;min-width:0}
+ .review .panel{width:auto;max-width:100%;box-sizing:border-box;gap:10px;padding:12px}
+ .review-heading{display:flex;justify-content:space-between;align-items:start;gap:8px;flex-wrap:wrap}
+ .review-heading summary{cursor:pointer;padding:4px}
+ .review-heading details[open]{flex-basis:100%}
+ .review .nav{margin-top:6px}
+ .review .nav button{min-height:40px}
+ .review.distance{grid-template-columns:minmax(0,1fr)}
+ @media(max-width:780px){.review.adaptive-board-workspace{--workspace-reserve:220px;grid-template-columns:minmax(0,1fr);width:100%}.review .nav button{min-height:44px}}
+ </style>

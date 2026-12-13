@@ -1,0 +1,63 @@
+<script lang="ts">
+ import {onDestroy} from 'svelte';
+ import {base} from '$lib/base';
+ import {readGame} from '$lib/personal-history/storage';
+ import {readReportsForGames} from '$lib/bulk-analysis/storage';
+ import {verifiedReports} from '$lib/bulk-analysis/verified';
+ import type {SavedReport,Quality} from '$lib/bulk-analysis/model';
+ import type {LibraryRow} from '$lib/personal-history/library';
+ import {engineMetrics,type MoveMetrics} from './engine-metrics';
+ let {rows,libraryRows,revision}:{rows:LibraryRow[];libraryRows:LibraryRow[];revision:number}=$props();
+ let saved=$state.raw<SavedReport[]>([]),loadedRevision=$state(-1),loadedQuality=$state<Quality|null>(null),loading=$state(false),message=$state(''),quality=$state<Quality>(100),dimension=$state<'phases'|'openings'|'numbers'|'months'>('phases');
+ let selected=$state(''),alive=true,token=0;
+ let summary=$derived(engineMetrics(rows,loadedRevision===revision&&loadedQuality===quality?saved:[],quality));
+ let groups=$derived(summary[dimension]);
+ let chosen=$derived(groups.find(g=>g.key===selected));
+ function pct(n:number,d:number){return d?(100*n/d).toFixed(1)+'%':'—';}
+ function avg(n:number,d:number){return d?(n/d).toFixed(1):'—';}
+ function cp(g:MoveMetrics){return avg(g.cpLoss,g.cpPairs);}
+ async function load(){
+  const job=++token,version=revision,budget=quality;loading=true;message='';saved=[];loadedRevision=-1;loadedQuality=null;
+  try{
+   const ids=[...new Set(libraryRows.map(r=>r.game.id))],valid:SavedReport[]=[];
+   for(let i=0;i<ids.length;i+=64){
+    if(!alive||job!==token||version!==revision||budget!==quality)return;
+    const batch=ids.slice(i,i+64),stored=await readReportsForGames(batch,budget);
+    const present=[...new Set(stored.map(r=>r.gameId))];
+    for(let j=0;j<present.length;j+=16){
+     if(!alive||job!==token||version!==revision||budget!==quality)return;
+     const subset=present.slice(j,j+16),keys=new Set(subset),games=(await Promise.all(subset.map(readGame))).filter(g=>g!==undefined);
+     valid.push(...await verifiedReports(games,stored.filter(r=>keys.has(r.gameId)),()=>!alive||job!==token||version!==revision||budget!==quality));
+    }
+    if(alive&&job===token)message='Checking saved reports · '+Math.min(i+64,ids.length)+' / '+ids.length+' games';
+   }
+   if(alive&&job===token){if(version!==revision||budget!==quality){message='Library or search budget changed. Load analysis again.';return;}saved=valid;loadedRevision=version;loadedQuality=budget;message='Saved analysis verified against original game records.';}
+  }catch(e){if(alive&&job===token)message='Could not load analysis: '+String(e);}
+  finally{if(alive&&job===token){loading=false;if(version!==revision||budget!==quality)message='Library or search budget changed. Load analysis again.';}}
+ }
+ function cancel(){token++;loading=false;message='Report check cancelled. No data changed.';}
+ function changeQuality(){cancel();saved=[];loadedRevision=-1;loadedQuality=null;selected='';message='Load saved analysis for this search budget.';}
+ onDestroy(()=>{alive=false;token++;});
+</script>
+<section class="panel">
+ <div class="row"><h2>Engine performance</h2><button onclick={load} disabled={loading}>{loading?'Checking reports…':'Load saved analysis'}</button>{#if loading}<button onclick={cancel}>Cancel report check</button>{/if}</div>
+ <p class="muted">Uses existing Stockfish reports only. No new engine searches. Results follow the Statistics filters. <a href={base+'/bulk-analysis'}>Analyze more games</a> or <a href={base+'/personal-puzzles'}>practise recorded mistakes</a>.</p>
+ <p role="status">{message}</p>
+ <label>Search budget per position <select bind:value={quality} onchange={changeQuality}><option value={100}>Quick (100 ms)</option><option value={300}>Standard (300 ms)</option><option value={800}>Deep (800 ms)</option></select></label>
+ {#if loadedRevision===revision&&loadedQuality===quality}
+  <div class="metrics"><div><span>Verified coverage</span><strong>{summary.covered}/{summary.eligible}</strong></div><div><span>Graded own moves</span><strong>{summary.total.moves}</strong></div><div><span>Serious error rate</span><strong>{pct(summary.total.errors,summary.total.moves)}</strong></div><div><span>Mean centipawn loss</span><strong>{cp(summary.total)}</strong></div><div><span>Mean move accuracy</span><strong>{avg(summary.total.accuracySum,summary.total.moves)}</strong></div><div><span>Misses</span><strong>{summary.total.misses}</strong></div></div>
+  <p class="muted">{summary.book} book moves and {summary.ungraded} unavailable/invalid own move evaluations excluded. Centipawn loss uses {summary.total.cpPairs} finite non-mate evaluation pairs only; improvements count as zero loss. Mean move accuracy is not the app's weighted game accuracy. Search budget and position classification affect results.</p>
+  {#if summary.total.moves}
+   <h3>Performance breakdown</h3><label>Group engine performance by <select bind:value={dimension} onchange={()=>selected=''}><option value="phases">Game phase</option><option value="openings">Opening</option><option value="numbers">Move number</option><option value="months">Month</option></select></label>
+   <div class="table"><table><thead><tr><th>Group</th><th>Moves</th><th>Errors</th><th>Error rate</th><th>Mean CPL</th><th>CP pairs</th><th>Mean accuracy</th></tr></thead><tbody>{#each groups as g (g.key)}<tr><td><button aria-pressed={selected===g.key} onclick={()=>selected=g.key}>{g.key}</button></td><td>{g.moves}</td><td>{g.errors}</td><td>{pct(g.errors,g.moves)}</td><td>{cp(g)}</td><td>{g.cpPairs}</td><td>{avg(g.accuracySum,g.moves)}</td></tr>{/each}</tbody></table></div>
+   <p class="muted">Phase is a heuristic based on non-pawn material and elapsed plies; serious errors are saved miss, mistake and blunder classifications.</p>
+   {#if chosen}<h3>Study examples · {chosen.key}</h3>{#each chosen.examples as e}<p>{e.san} · {e.quality} · model loss {e.loss.toFixed(1)} points · <a href={base+'/analysis?game='+encodeURIComponent(e.gameId)+'&ply='+e.ply+'&side='+e.side}>Study before move</a></p>{:else}<p>No serious errors in this group.</p>{/each}{/if}
+   <h3>Advantage conversion and recovery</h3><div class="metrics"><div><span>Won after observed advantage</span><strong>{summary.conversion===null?'—':(summary.conversion*100).toFixed(1)+'%'}</strong><small>{summary.advantage.wins} wins / {summary.advantage.wins+summary.advantage.draws+summary.advantage.losses} completed</small></div><div><span>Drew or won after disadvantage</span><strong>{summary.recovery===null?'—':(summary.recovery*100).toFixed(1)+'%'}</strong><small>{summary.disadvantage.wins+summary.disadvantage.draws} non-losses / {summary.disadvantage.wins+summary.disadvantage.draws+summary.disadvantage.losses} completed</small></div></div>
+   <p class="muted">One observation per game in each category: at least one graded own turn at +200 or −200 centipawns, or a corresponding mate evaluation. Categories can overlap. Excludes unknown final results ({summary.advantage.unknown} advantage, {summary.disadvantage.unknown} disadvantage). These are descriptive outcomes, not proof of a forced win or loss.</p>
+   <h3>Training suggestion</h3>{#if summary.recommendation}<p>Start by reviewing {summary.recommendation.key.toLowerCase()} mistakes: {summary.recommendation.errors} serious errors across {summary.recommendation.moves} graded moves. <a href={base+'/personal-puzzles'}>Practise mistakes</a>.</p>{:else}<p>No phase meets the minimum suggestion threshold of 20 graded moves and 3 serious errors. Build a larger analysis sample before prioritizing a phase.</p>{/if}
+  {:else}<p>No graded own moves at this search budget. Select another budget or run bulk analysis.</p>{/if}
+ {:else if !loading}<p>Load analysis to check report signatures against the original games.</p>{/if}
+</section>
+<style>
+ .panel{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px;margin:12px 0;min-width:0}.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h2{font-size:18px;margin:4px 0}h3{font-size:16px;margin:16px 0 8px}p{line-height:1.45;margin:8px 0}.muted,small{font-size:13px;color:var(--text-dim)}label{display:grid;gap:4px;font-size:13px;margin:8px 0;max-width:320px}button,select{font:inherit;color:inherit;background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;max-width:100%}button[aria-pressed=true]{border-color:var(--accent)}button:disabled{opacity:.5}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.metrics div{display:grid;gap:5px;background:var(--panel-raised);padding:10px;border-radius:6px}.metrics span{font-size:13px;color:var(--text-dim)}.metrics strong{font-size:22px;font-variant-numeric:tabular-nums}.table{overflow:auto;max-height:420px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:8px;border-bottom:1px solid var(--border);text-align:left}td button{text-align:left;overflow-wrap:anywhere}a{color:var(--accent)}
+</style>

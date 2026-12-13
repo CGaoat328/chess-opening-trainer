@@ -32,3 +32,14 @@ describe('backup merge preview',()=>{
   expect((await planBackupMerge(incoming,empty())).summary).toMatchObject({goalsRestored:true,boardRestored:true,accounts:true});
  });
 });
+
+it('merges new profiles, cards and lesson completions while retaining conflicting local identities',async()=>{
+ const player={id:'00000000-0000-4000-8000-000000000001',name:'Local name',createdAt:1,updatedAt:1,archived:false};
+ const other={...player,id:'00000000-0000-4000-8000-000000000002'};
+ const local:Backup={...empty(),version:2,players:[player],learning:['pawn']};
+ const incoming:Backup={...empty(),version:2,players:[{...player,name:'Incoming name'},other],learning:['pawn','knight']};
+ const p=await planBackupMerge(incoming,local);
+ expect(p.rows.players).toEqual([other]);
+ expect(p.learning).toEqual(['knight']);
+ expect(p.summary).toMatchObject({playerConflicts:1,players:{add:1,existing:1},learning:{add:1,existing:1},missingPlayers:0});
+});

@@ -1,6 +1,6 @@
 import {defineConfig,devices} from '@playwright/test';
 export default defineConfig({
- testDir:'./release-specs',timeout:240000,expect:{timeout:30000},workers:1,fullyParallel:false,
+ testDir:'./release-specs',timeout:360000,expect:{timeout:30000},workers:1,fullyParallel:false,
  reporter:[['list'],['html',{open:'never',outputFolder:'release-report'}]],
  outputDir:'release-results',
  use:{baseURL:'http://127.0.0.1:4178/chess-opening-trainer/',trace:'retain-on-failure',screenshot:'only-on-failure'},

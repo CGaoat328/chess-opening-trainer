@@ -60,3 +60,25 @@ export function drawClaims(states:Position[]){
  const repeat=legal(current).filter(m=>(occurrences.get(key(play(current,m.path)))??0)>=2).map(notation);
  return {quiet:quiet>=80,repeat};
 }
+
+/** Compose the existing English-checkers PDN FEN subset. An editor may
+ * temporarily hold an invalid arrangement; only playable roots are exported. */
+export function positionFen(s:Position):string{
+ if(s.board.length!==64||s.turn!==1&&s.turn!==-1||s.result!=='*'||s.board.some((p,i)=>![0,1,2,-1,-2].includes(p)||p!==0&&!number(i)))throw Error('Invalid checkers board');
+ const list=(side:Side)=>dark.flatMap(i=>s.board[i]*side>0?[(Math.abs(s.board[i])===2?'K':'')+number(i)]:[]).join(',');
+ const fen=(s.turn===1?'B':'W')+':B'+list(1)+':W'+list(-1);
+ startPosition(fen);
+ return fen;
+}
+export function playableCheckersStart(raw:string):string{
+ if(raw.length>256)throw Error('Checkers FEN is too long');
+ return positionFen(startPosition(raw.trim()));
+}
+export function checkersMovetext(paths:number[][],fen?:string){
+ const states=replay(paths,fen),offset=states[0].turn===-1?1:0;
+ return paths.map((path,i)=>{
+  const move=legal(states[i]).find(m=>m.path.join(',')===path.join(','))!;
+  const ply=i+offset,lead=ply%2===0?Math.floor(ply/2+1)+'. ':i===0?'1... ':'';
+  return lead+notation(move);
+ }).join(' ');
+}

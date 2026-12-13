@@ -1,15 +1,20 @@
 <script lang="ts">
  import {base} from '$lib/base';
- import {navigation} from '$lib/navigation';
+ import {navigation,findTools} from '$lib/navigation';
+ let query=$state('');
+ let results=$derived(findTools(query));
  const tasks=[
   {path:'/dashboard',name:'Train today',description:'Your daily plan, due exercises and opening recall.',symbol:'◎'},
+  {path:'/learn',name:'Learn to play chess',description:'New to chess? Learn the pieces, rules and your first moves.',symbol:'♔'},
   {path:'/play',name:'Play a game',description:'Chess or checkers, against a computer or another player.',symbol:'♟'},
   {path:'/analysis',name:'Analyze a position',description:'Explore moves, opening theory and Stockfish lines.',symbol:'♞'},
   {path:'/rooms',name:'Connect a TV or phone',description:'Play or study together with separate controllers.',symbol:'▣'}
  ];
  const library=[
+  {path:'/statistics',name:'My statistics',description:'Track results, ratings and performance over time'},
   {path:'/my-games',name:'My games',description:'Import, find and review games'},
   {path:'/repertoire',name:'My repertoire',description:'Study and practise your saved openings'},
+  {path:'/cards',name:'My cards',description:'Review saved positions and custom puzzles'},
   {path:'/bulk-analysis',name:'My insights',description:'Find recurring mistakes and preparation gaps'}
  ];
 </script>
@@ -29,6 +34,7 @@
   <h2>Your library</h2>
   <div class="library-links">{#each library as item}<a href={base+item.path}><strong>{item.name}</strong><span>{item.description}</span></a>{/each}</div>
  </section>
+ <section class="tool-search" aria-label="Find tools"><label for="tool-query">Find a tool</label><input id="tool-query" type="search" bind:value={query} placeholder="Try clock, checkers, puzzles, backup…"/>{#if query.trim()}<p role="status">{results.length} matching tools</p><div class="library-links">{#each results as item (item.path)}<a href={base+item.path}><strong>{item.label}</strong><span>{item.group} · {item.description}</span></a>{:else}<p>No matching tool. Try a different word.</p>{/each}</div>{/if}</section>
  <details class="directory">
   <summary>Browse all tools</summary>
   <div class="groups">{#each navigation as group}<section><h2>{group.name}</h2>{#each group.links as link}<a href={base+link.path}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
@@ -39,4 +45,5 @@
 <style>
  .home{max-width:1040px;margin:clamp(8px,3vh,36px) auto;padding:0 4px}.intro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.intro h1{font-size:clamp(24px,4vw,36px);margin:0;letter-spacing:-.025em}.intro p{margin:4px 0;color:var(--text-dim)}.settings{color:var(--text);text-decoration:none;padding:10px;border:1px solid var(--border);border-radius:8px;min-height:44px;display:flex;align-items:center}.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.task{display:flex;align-items:center;gap:14px;min-height:110px;padding:20px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;color:var(--text);text-decoration:none;min-width:0}.task.primary{border-color:var(--accent)}.symbol{font-size:32px;line-height:1;flex:none;color:var(--accent);width:38px;text-align:center}.task-copy{display:grid;gap:5px;flex:1;min-width:0}.task-copy strong{font-size:18px}.task-copy span,.library-links span,.groups a span{font-size:13px;color:var(--text-dim)}.chevron{font-size:22px;color:var(--text-dim)}.task:hover,.settings:hover,.library-links a:hover,.groups a:hover{background:var(--panel-raised)}.library{margin:24px 0}.library h2,.groups h2{font-size:16px;margin:0 0 10px}.library-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.library-links a,.groups a{display:grid;gap:3px;border-radius:8px;text-decoration:none;color:var(--text);padding:12px;background:var(--panel)}.library-links a{border:1px solid var(--border)}.directory{border:1px solid var(--border);border-radius:10px;padding:4px 12px;background:var(--panel)}.directory summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:10px 0}.groups section{border:1px solid var(--border);border-radius:8px;padding:10px;min-width:0}.groups a{padding:8px}.local-note{font-size:13px;color:var(--text-dim);margin:14px 0}.local-note a{color:var(--accent)}
  @media(max-width:640px){.home{padding:0}.intro{margin-bottom:14px}.tasks,.library-links{grid-template-columns:1fr;gap:8px}.task{padding:12px;min-height:80px}.task-copy strong{font-size:16px}.symbol{font-size:27px;width:32px}.library{margin:18px 0}.groups{grid-template-columns:1fr}.intro h1{font-size:24px}}
+.tool-search{display:grid;gap:6px;margin:16px 0}.tool-search label{font-weight:600}.tool-search input{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px;min-height:44px;width:100%}.tool-search p{font-size:13px;color:var(--text-dim);margin:4px 0}
 </style>

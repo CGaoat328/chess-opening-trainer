@@ -9,7 +9,7 @@ test.afterEach(async({page})=>{
  if(page.isClosed())return;
  for(const label of ['Exit TV presentation','Exit board-only display']){const button=page.getByRole('button',{name:label,exact:true});if(await button.isVisible())await button.click();}
  const management=page.locator('details').filter({has:page.locator('summary',{hasText:'Room management & backups'})});if(await management.count()&&!(await management.evaluate(el=>el.open)))await management.locator('summary').click();
- const close=page.getByRole('button',{name:'Close room',exact:true});if(await close.isVisible()&&await close.isEnabled()){page.once('dialog',d=>d.accept());await close.click();await expect(page.getByText(/Room closed · Revision/)).toBeVisible();}
+ const close=page.getByRole('button',{name:'Close room',exact:true});if(await close.isVisible()&&await close.isEnabled()){page.once('dialog',d=>d.accept());await close.click();await expect(page.locator('.room-status')).toHaveText(/Room closed\s*·\s*Revision \d+ · host/);}
 });
 async function create(page,mode,seed){
  await page.goto(url);await page.getByLabel('Room activity').selectOption(mode);

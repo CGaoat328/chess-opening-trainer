@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 
 test('annotated study survives promotion, download, reload and pruning',async({page})=>{
  await page.goto('./analysis');
+ await page.getByRole('button',{name:'All tools',exact:true}).click();
  const button=name=>page.getByRole('button',{name,exact:true});
  const input=page.getByLabel('PGN or FEN',{exact:true});
  await input.fill('[Event "Example"]\n\n1.e4! e5 (1... c5 $5 {Sicilian [%cal Gc7c5]} 2.Nf3) *');
@@ -13,7 +14,9 @@ test('annotated study survives promotion, download, reload and pruning',async({p
  await button('Promote variation').click();
  await expect(button('Promote variation')).toBeDisabled();
  const pending=page.waitForEvent('download');
+ await page.getByText('Share / Export',{exact:true}).click();
  await button('Download annotated PGN').click();
+ await page.getByText('Share / Export',{exact:true}).click();
  const text=await readFile(await (await pending).path(),'utf8');
  expect(text).toContain('c5 $5 {Sicilian [%cal Gc7c5]} (1... e5)');
  await input.fill(text);
@@ -24,6 +27,7 @@ test('annotated study survives promotion, download, reload and pruning',async({p
  await button('Save new workspace').click();
  await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
  await page.reload();
+ await button('All tools').click();
  await button('Study transfer · 4 moves').click();
  await expect(page.getByText('Glyphs $5',{exact:true})).toBeVisible();
  page.once('dialog',d=>d.accept());
@@ -34,6 +38,7 @@ test('annotated study survives promotion, download, reload and pruning',async({p
 
 test('review transfers a full repeating line for independent analysis',async({page})=>{
  await page.goto('./analysis');
+ await page.getByRole('button',{name:'All tools',exact:true}).click();
  await page.getByLabel('PGN or FEN',{exact:true}).fill('1.Nf3 Nf6 2.Ng1 Ng8 3.Nf3 Nf6 4.Ng1 Ng8 *');
  await page.getByRole('button',{name:'Load position / game'}).click();
  await page.getByRole('button',{name:'End of line'}).click();
