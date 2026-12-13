@@ -346,3 +346,31 @@ test('timed chess starts and pauses on host command, then saves an agreed draw',
  await expect(page.getByRole('button',{name:'Go to 1... c5',exact:true})).toBeVisible();
  await expect(page.locator('body')).not.toHaveCSS('overflow','hidden');
  });
+
+
+test('independent phone controller and TV spectator use role-specific presentation links',async({page,browser})=>{
+ const contexts=[];
+ try{
+  await create(page,'play');
+  async function join(seat,mode){
+   const context=await browser.newContext();contexts.push(context);
+   const guest=await context.newPage(),invite=new URL(await page.getByLabel(seat+' invitation').inputValue());
+   const params=new URLSearchParams(invite.hash.slice(1));params.set('view',mode);invite.hash=params.toString();
+   await guest.goto(invite.href);return guest;
+  }
+  const phone=await join('white','controller'),tv=await join('spectator','tv');
+  await expect(phone.locator('.controllerView')).toBeVisible();
+  await expect(tv.locator('.tvMode')).toBeVisible();
+  await expect(phone.locator('.room-status')).toContainText('Revision 0 · white');
+  await expect(tv.locator('.room-status')).toContainText('Revision 0 · spectator');
+  await expect(phone.locator('cg-board')).toHaveCount(0);
+  await expect(tv.locator('cg-board')).toBeVisible();
+  await command(phone,'e4');
+  await expect(tv.locator('.room-status')).toContainText('Revision 1 · spectator');
+  await expect(tv.getByRole('region',{name:'Distance practice controls'})).toHaveCount(0);
+  await phone.reload();
+  await expect(phone.locator('.controllerView')).toBeVisible();
+  await expect(phone.locator('.room-status')).toContainText('Revision 1 · white');
+  await expect(phone.getByLabel('Enter or dictate move')).toBeDisabled();
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
