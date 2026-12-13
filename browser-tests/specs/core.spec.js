@@ -595,6 +595,19 @@ test('teaching coordinates follow orientation and survive settings reload',async
  const board=await page.locator('cg-board').boundingBox(),overlay=await page.locator('.tap-grid').boundingBox();
  expect(Math.abs(board.x-overlay.x)).toBeLessThan(2);expect(Math.abs(board.y-overlay.y)).toBeLessThan(2);
  expect(Math.abs(board.width-overlay.width)).toBeLessThan(2);expect(Math.abs(board.height-overlay.height)).toBeLessThan(2);
+ await go(page,'editor');
+ await page.getByRole('button',{name:'Flip board',exact:true}).click();
+ const check=async()=>page.evaluate(()=>{
+  const board=document.querySelector('cg-board')?.getBoundingClientRect(),overlay=document.querySelector('.square-grid')?.getBoundingClientRect();
+  return board&&overlay?Math.max(Math.abs(board.x-overlay.x),Math.abs(board.y-overlay.y),Math.abs(board.width-overlay.width),Math.abs(board.height-overlay.height)):Infinity;
+ });
+ for(const width of [320,440,850,1366]){
+  await page.setViewportSize({width,height:800});
+  await expect.poll(check,{message:'Editor overlay must align at '+width+'px'}).toBeLessThan(2);
+ }
+ await page.getByRole('button',{name:'Place White queen',exact:true}).click();
+ await page.getByRole('button',{name:'h3 · empty',exact:true}).click();
+ await expect(page.getByRole('button',{name:'h3 · White queen',exact:true})).toBeVisible();
 });
 
 
