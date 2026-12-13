@@ -92,6 +92,7 @@
 		current = reviewRequest.game;
 		moves = reviewRequest.moves;
 		flipped = reviewRequest.orientation === 'black';
+  viewPly = Math.max(0,Math.min(reviewRequest.ply??0,moves.length));
 	} else if (browser && location.hash.length > 1) {
 		// Shared link: the whole game state lives in the URL fragment.
 		void openShared(location.hash);
