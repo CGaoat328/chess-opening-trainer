@@ -350,6 +350,16 @@ test('timed chess starts and pauses on host command, then saves an agreed draw',
  await expect(controls).toBeVisible();
  await expect(page.getByRole('button',{name:'Go to 1... c5',exact:true})).toBeVisible();
  await expect(page.locator('body')).not.toHaveCSS('overflow','hidden');
+
+ // A fresh host snapshot must not undo a manually opened disclosure.
+ const management=controls.locator('details').filter({has:page.locator('summary',{hasText:'Room management & backups'})});
+ await management.locator('summary').click();
+ const close=management.getByRole('button',{name:'Close room',exact:true});
+ await expect(close).toBeVisible();
+ await controls.getByRole('button',{name:'Previous position',exact:true}).click();
+ await expect(page.locator('.room-status')).toContainText('Revision 3 · host');
+ await expect(close).toBeVisible();
+ await expect(pair).not.toHaveAttribute('open','');
  });
 
 
