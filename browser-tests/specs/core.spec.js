@@ -849,3 +849,24 @@ test('statistics uses identified completed games and keeps unknown outcomes sepa
  await page.getByLabel('Year',{exact:true}).selectOption('2025');
  await expect(page.getByText(/0 unknown or incomplete results/)).toBeVisible();
 });
+
+
+test('library position opens a card and independent analysis without losing the viewed move or side',async({page})=>{
+ await go(page,'my-games');
+ await page.locator('input[type=file]').setInputFiles({name:'fixture.pgn',mimeType:'text/plain',buffer:Buffer.from(fixture)});
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.locator('.game').filter({hasText:'TestWhite'}).click();
+ await page.getByRole('button',{name:'1. e4',exact:true}).click();
+ await page.getByRole('button',{name:'Flip',exact:true}).click();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await expect(dialog.getByLabel('Board orientation',{exact:true})).toHaveValue('black');
+ await expect(dialog.getByText('Black to move · Move 1',{exact:true})).toBeVisible();
+ await expect(dialog.getByLabel('Include up to six preceding moves')).not.toBeChecked();
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ await expect(page.getByText('1 / 3',{exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Explore variations',exact:true}).click();
+ await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+});
