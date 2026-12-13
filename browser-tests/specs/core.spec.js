@@ -688,7 +688,7 @@ test('play layout experiment preserves game, orientation and setup disclosure',a
 test('analysis fits desktop split windows with an optional evaluation rail',async({page},info)=>{
  test.skip(info.project.name!=='desktop-chromium','Desktop window resizing with mouse; mobile tested separately.');
  await go(page,'settings');
- await page.getByLabel('Coordinate style').selectOption('outside');
+ await page.getByLabel('Coordinate labels',{exact:true}).selectOption('outside');
  await page.getByRole('button',{name:'Save settings'}).click();
  await go(page,'analysis');
  await move(page,'e2','e4');
