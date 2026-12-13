@@ -1,3 +1,4 @@
+import {coordinated} from '$lib/backup/journal';
 import {validateProfile,encodeProfiles,type PlayerProfile} from './model';
 function open():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{
  const q=indexedDB.open('oct-player-profiles',1);q.onupgradeneeded=()=>q.result.createObjectStore('players',{keyPath:'id'});q.onsuccess=()=>{q.result.onversionchange=()=>q.result.close();resolve(q.result);};q.onerror=()=>reject(q.error);q.onblocked=()=>reject(Error('Close other tabs to unlock player profiles.'));
@@ -10,7 +11,7 @@ async function transaction<T>(mode:IDBTransactionMode,work:(s:IDBObjectStore,set
  });}finally{db.close();}
 }
 export function listProfiles(){return transaction<PlayerProfile[]>('readonly',(s,set,fail)=>{const q=s.getAll();q.onsuccess=()=>{try{set(q.result.map(validateProfile).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id)));}catch(e){fail(e);}};});}
-export function saveProfile(profile:PlayerProfile,expected:number|null=null){
+function saveProfileLocked(profile:PlayerProfile,expected:number|null=null){
  const row=validateProfile(profile);
  return transaction<void>('readwrite',(s,set,fail)=>{const q=s.getAll();q.onsuccess=()=>{try{
  const rows:PlayerProfile[]=q.result.map(validateProfile),old=rows.find(p=>p.id===row.id);
@@ -18,7 +19,7 @@ export function saveProfile(profile:PlayerProfile,expected:number|null=null){
  encodeProfiles([...rows.filter(p=>p.id!==row.id),row]);s.put(row);set(undefined);
  }catch(e){fail(e);}};});
 }
-export function mergeProfiles(profiles:PlayerProfile[]){
+function mergeProfilesLocked(profiles:PlayerProfile[]){
  const incoming=profiles.map(validateProfile);
  return transaction<number>('readwrite',(s,set,fail)=>{const q=s.getAll();q.onsuccess=()=>{try{
  const rows:PlayerProfile[]=q.result.map(validateProfile),seen=new Set(rows.map(p=>p.id)),add:PlayerProfile[]=[];
@@ -26,3 +27,7 @@ export function mergeProfiles(profiles:PlayerProfile[]){
  encodeProfiles([...rows,...add]);for(const p of add)s.add(p);set(add.length);
  }catch(e){fail(e);}};});
 }
+
+export const saveProfile=coordinated(saveProfileLocked);
+
+export const mergeProfiles=coordinated(mergeProfilesLocked);
