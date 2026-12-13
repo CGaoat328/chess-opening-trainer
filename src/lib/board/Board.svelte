@@ -3,6 +3,7 @@
 	import 'chessground/assets/chessground.brown.css';
 	import 'chessground/assets/chessground.cburnett.css';
 	import './board-theme.css';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { preferences, boardOptions } from './preferences';
 	import { drawingBrushes } from './interaction';
 	import { untrack, type Snippet } from 'svelte';
@@ -68,7 +69,7 @@
 			orientation,
 			lastMove: lastMove ?? [],
 			check,
-			...boardOptions($preferences),
+			...boardOptions(prefersReducedMotion.current ? {...$preferences, animation:false} : $preferences),
 			// Accept synthetic (non-isTrusted) events so automated e2e tests can move pieces.
 			trustAllEvents: true,
 			movable: {
@@ -149,6 +150,9 @@
 		aspect-ratio: 1;
 	}
 	.board.interactive { touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
+ /* WebKit can retain transformed pieces' old scroll bounds after a resize.
+    Keep drag feedback free to extend outside the playing surface. */
+ .board :global(cg-board:not(:has(piece.dragging))){overflow:clip}
  .board-frame{width:100%;aspect-ratio:1;min-width:0}
  .board-frame.outside{display:grid;grid-template-columns:var(--gutter) minmax(0,1fr) var(--gutter);grid-template-rows:var(--gutter) minmax(0,1fr) var(--gutter);--gutter:clamp(16px,3.3vw,24px);background:var(--panel);border-radius:4px;overflow:hidden}
  .board-surface{position:relative;min-width:0;min-height:0;aspect-ratio:1;width:100%}

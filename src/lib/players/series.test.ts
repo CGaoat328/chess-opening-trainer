@@ -1,3 +1,4 @@
+import {resumableGames} from '$lib/local-play/resumable';
 import {describe,it,expect} from 'vitest';
 import type {Game} from '$lib/personal-history/history';
 import {roundPlayers,seriesStatus,assertSeriesSave,type SeriesRound} from './series';
@@ -36,4 +37,11 @@ describe('match series',()=>{
   const rows=[1,2,3].map(n=>game(n,'1/2-1/2','best-of'));
   expect(seriesStatus(rows,id)).toMatchObject({first:1.5,second:1.5,complete:true});
  });
+});
+it('resumes only the unfinished latest consistent round and no imported record',()=>{
+ const completed=game(1,'1-0'),current=game(2,'*');
+ const imported={...current,source:'pgn' as const,series:undefined};
+ expect(resumableGames([current,completed,imported])).toEqual([current]);
+ expect(resumableGames([current])).toEqual([]);
+ expect(resumableGames([current,{...current,id:'local:duplicate'},completed])).toEqual([]);
 });

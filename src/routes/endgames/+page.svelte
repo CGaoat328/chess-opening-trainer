@@ -1,4 +1,5 @@
 <script lang="ts">
+ import '$lib/board/workspace-fit.css';
  import Explore from '$lib/board/Explore.svelte';
  import {onDestroy} from 'svelte';
  import {Chess} from 'chess.js';
@@ -31,11 +32,22 @@
  function hint(){if(busy||status!=='ongoing'||turn!==chosen.color)return;hints++;if(chosen.goal==='mate-one'){const u=matingMoves(fen)[0];if(u)shapes=[{orig:u.slice(0,2) as Key,dest:u.slice(2,4) as Key,brush:'green'}];}message=chosen.tip;}
 </script>
 <svelte:head><title>Endgame practice | Chess Opening Trainer</title></svelte:head>
-<section class="wrap"><h1>Endgame practice</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance endgame mode'}</button><p>Practise basic checkmates and converting simple positions. Mate-in-one exercises accept every legal checkmate; conversion uses local Stockfish as defender, not a perfect tablebase.</p>
- <div class="layout"><section class="panel"><label>Exercise <select aria-label="Endgame exercise" value={chosen.id} onchange={e=>choose(e.currentTarget.value)}>{#each exercises as e}<option value={e.id}>{e.name}</option>{/each}</select></label>
- <h2>{chosen.name}</h2><div class="board">{#key revision}<Board allowDrawing {fen} orientation={chosen.color} turnColor={turn} {dests} movableColor={!busy&&!promotion&&status==='ongoing'&&turn===chosen.color?chosen.color:undefined} check={position.isCheck()} {shapes} onUserMove={move}/>{/key}</div><Explore fen={fen} side={chosen.color}/>{#if distance}<DistanceControls {fen} orientation={chosen.color} contextKey={chosen.id+':'+revision} enabled={!busy&&!promotion&&status==='ongoing'&&turn===chosen.color} {message} onMove={submit} actions={[{id:'hint',label:'Request endgame hint',enabled:!busy&&status==='ongoing'&&turn===chosen.color,run:hint},{id:'start',label:'Restart exercise',enabled:!busy,run:()=>{if(status!=='ongoing'||confirm('Restart this exercise?'))reset(chosen);}}]}/>{/if}
+<section class="wrap adaptive-board-workspace"><header><h1>Endgame practice</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance endgame mode'}</button></header>
+ <div class="adaptive-columns"><section class="adaptive-board-column"><label>Exercise <select aria-label="Endgame exercise" value={chosen.id} onchange={e=>choose(e.currentTarget.value)}>{#each exercises as e}<option value={e.id}>{e.name}</option>{/each}</select></label>
+ <div class="adaptive-board-group">{#key revision}<Board allowDrawing {fen} orientation={chosen.color} turnColor={turn} {dests} movableColor={!busy&&!promotion&&status==='ongoing'&&turn===chosen.color?chosen.color:undefined} check={position.isCheck()} {shapes} onUserMove={move}/>{/key}</div>{#if distance}<DistanceControls {fen} orientation={chosen.color} contextKey={chosen.id+':'+revision} enabled={!busy&&!promotion&&status==='ongoing'&&turn===chosen.color} {message} onMove={submit} actions={[{id:'hint',label:'Request endgame hint',enabled:!busy&&status==='ongoing'&&turn===chosen.color,run:hint},{id:'start',label:'Restart exercise',enabled:!busy,run:()=>{if(status!=='ongoing'||confirm('Restart this exercise?'))reset(chosen);}}]}/>{/if}
  {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}
- <div class="controls"><button onclick={hint} disabled={busy||status!=='ongoing'||turn!==chosen.color}>Hint</button><button onclick={()=>reset(chosen)}>Restart exercise</button>{#if error}<button onclick={reply} disabled={busy}>Retry defender</button>{/if}</div><p aria-live="polite">{message}</p>{#if error}<p role="alert">{error}</p>{/if}</section>
- <section class="panel"><h2>Session practice</h2><p>{successes} completed / {attempts} finished attempts · {hints} hints this attempt</p><p>Session results are not stored after leaving this page.</p><h3>Moves</h3><p>{moves.join(' ')||'No moves yet'}</p><p class="muted">Try to win without hints. Restarting abandons the current attempt; the exercise does not impose an arbitrary move limit. Chess draw rules apply.</p></section></div>
+ <div class="controls"><button onclick={hint} disabled={busy||status!=='ongoing'||turn!==chosen.color}>Hint</button><button onclick={()=>reset(chosen)}>Restart exercise</button>{#if error}<button onclick={reply} disabled={busy}>Retry defender</button>{/if}<Explore fen={fen} side={chosen.color}/></div><p aria-live="polite">{message}</p>{#if error}<p role="alert">{error}</p>{/if}</section>
+ <section class="panel adaptive-context workspace-scroll-panel"><h2>{chosen.name}</h2><p>Practise basic checkmates and converting simple positions. Mate-in-one exercises accept every legal checkmate; conversion uses local Stockfish as defender, not a perfect tablebase.</p><h2>Session practice</h2><p>{successes} completed / {attempts} finished attempts · {hints} hints this attempt</p><p>Session results are not stored after leaving this page.</p><h3>Moves</h3><p>{moves.join(' ')||'No moves yet'}</p><p class="muted">Try to win without hints. Restarting abandons the current attempt; the exercise does not impose an arbitrary move limit. Chess draw rules apply.</p></section></div>
 </section>
-<style>.wrap{max-width:1100px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;min-width:0}.board{max-width:540px;margin:12px auto}.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}label{display:grid;gap:6px}button,select{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;max-width:100%}button:disabled{opacity:.45}.muted{font-size:13px;color:var(--text-dim)}@media(max-width:800px){.layout{grid-template-columns:1fr}}</style>
+<style>
+ .wrap{--workspace-reserve:232px}
+ header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 auto 8px;max-width:calc(var(--workspace-group) + var(--workspace-panel) + var(--workspace-gap))}
+ h1,h2{font-size:18px;margin:0}
+ .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+ .controls,label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:8px}
+ button,select{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;max-width:100%;min-height:44px}
+ button:disabled{opacity:.45}
+ .muted{color:var(--text-dim)}
+ @media(max-width:1199px){.wrap{--workspace-reserve:274px}}
+ @media(max-width:600px){.wrap{--workspace-reserve:360px}}
+</style>
