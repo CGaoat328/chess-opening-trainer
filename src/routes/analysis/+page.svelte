@@ -63,11 +63,11 @@
   else delete comments[tree.current];
  }
  let tapping=$state(false),firstSquare=$state('');
- const panels=['Moves','Explorer','Engine','Library','All tools'] as const;
+ const panels=['Moves','Engine','Explorer','Notes','Library','All tools'] as const;
  type Panel=typeof panels[number];
  let panel=$state<Panel>('Moves');
  function showPanel(p:Panel){return panel===p||panel==='All tools';}
- function switchPanel(p:Panel){panel=p;}
+ function switchPanel(p:Panel){panel=p;if(p!=='Notes'&&p!=='All tools'){tapping=false;firstSquare='';}}
  function tapSquare(square:string){
   if(!firstSquare){firstSquare=square;return;}
   const mark:Mark={orig:firstSquare,brush:markColor,...(square===firstSquare?{}:{dest:square})};
@@ -190,7 +190,7 @@
 <svelte:window onkeydown={keys} onpagehide={checkpoint}/>
 <svelte:head><title>Analysis Board | Chess Opening Trainer</title></svelte:head>
 <section class="wrap adaptive-board-workspace" class:distance class:with-rail={enabled&&showEvalRail}>
- <header class="analysis-header"><h1>Analysis board</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance analysis mode'}</button><p>Explore any legal move, compare variations, and study positions with local Stockfish.</p></header>
+ 
  <div class="layout adaptive-columns">
   <section class="board-panel adaptive-board-column">
    <div class="adaptive-board-group">
@@ -210,7 +210,7 @@
    </div>
    <div class="controls center move-controls"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
    </div>
-   <p class="feedback" role="status">{notice}</p><details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details>
+   <p class="feedback" role="status">{notice}</p>
    {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)playUci(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
    {#if distance}<DistanceControls {fen} {orientation} contextKey={tree.current+':'+fen+':'+tree.nodes.length} enabled={!promotion&&!tapping&&!position.isGameOver()} message={notice||turn+' to move'} onMove={playUci} actions={[
  {id:'start',label:'Start of line',enabled:tree.current!==0&&!promotion&&!tapping,run:()=>select(0)},
@@ -223,15 +223,10 @@
  {id:'engine-on',label:'Enable Stockfish',enabled:!enabled,run:()=>{enabled=true;}},
  {id:'engine-off',label:'Disable Stockfish',enabled:enabled,run:()=>{enabled=false;}}
  ]}/>{/if}
-   <label>Position note<textarea rows="2" maxlength="2000" value={comments[tree.current]??''} oninput={e=>comment(e.currentTarget.value)}></textarea></label>
-   {#if $preferences.drawing}<div class="controls">
-    <button aria-pressed={tapping} onclick={()=>{loadGeneration++;firstSquare='';tapping=!tapping;}}>{tapping?'Cancel marking':'Tap to mark'}</button>
-    {#if tapping}<label>Brush <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label>
-     <span role="status">{firstSquare?'Tap '+firstSquare+' again for a circle or another square for an arrow.':'Tap the first square.'}</span>{/if}
-   </div>{/if}
-   <details class="panel"><summary>Position annotations ({userShapes.length})</summary><p class="muted">Draw on the board or enter squares below. Leave destination empty for a circle. Repeat a mark to remove it.</p><div class="controls"><label>From <input aria-label="Annotation from" bind:value={markFrom} maxlength="2" size="3" placeholder="e2"/></label><label>To <input aria-label="Annotation to" bind:value={markTo} maxlength="2" size="3" placeholder="e4"/></label><label>Color <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label><button onclick={editMark}>Toggle annotation</button><button disabled={!userShapes.length} onclick={()=>setMarks(tree.current,[])}>Clear position annotations</button></div></details><div class="controls"><button onclick={reset}>Reset board</button><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div>
+
   </section>
   <section class="side adaptive-context">
+   <header class="context-heading"><h1>Analysis board</h1><details class="context-menu"><summary>Options</summary><div class="panel"><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance analysis mode'}</button><div class="controls"><button onclick={reset}>Reset board</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div><details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details></div></details><details class="context-menu"><summary>Share / Export</summary><div class="panel"><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={()=>annotated(false)}>Copy annotated PGN</button><button onclick={()=>annotated(true)}>Download annotated PGN</button><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={()=>download(pgn(),'analysis-line.pgn')} disabled={path.length<2}>Download line</button></div></details></header>
    <div class="workspace-switch" role="group" aria-label="Analysis workspace panels">{#each panels as p}<button aria-pressed={panel===p} onclick={()=>switchPanel(p)}>{p}</button>{/each}</div>
    <div class="workspace-content">
    <div class="workspace-section" hidden={!showPanel('Moves')}><div class="panel"><h2>Move notation</h2><LineBrowser {tree} onselect={select}/>
@@ -242,8 +237,15 @@
       {#if current.nags?.length}<span>Glyphs {current.nags.map(n=>'$'+n).join(' ')}</span>{/if}
      </div>
     {/if}
-    <div class="controls"><button onclick={()=>annotated(false)}>Copy annotated PGN</button><button onclick={()=>annotated(true)}>Download annotated PGN</button></div>
-    <details open><summary>Full move tree</summary><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div></details><div class="controls"><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={()=>download(pgn(),'analysis-line.pgn')} disabled={path.length<2}>Download line</button><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div></div>
+    
+    <details><summary>Full move tree</summary><p class="muted">Explore a different move from any earlier position without losing your original line.</p><div class="tree"><VariationNode nodes={tree.nodes} id={0} current={tree.current} onselect={select}/></div></details><div class="controls"><button onclick={save} disabled={path.length<2}>Save line</button><button onclick={review} disabled={path.length<2}>Review line</button></div></div></div>
+   <div class="workspace-section" hidden={!showPanel('Notes')}><div class="panel notes-panel"><h2>Position notes</h2>   <label>Position note<textarea rows="2" maxlength="2000" value={comments[tree.current]??''} oninput={e=>comment(e.currentTarget.value)}></textarea></label>
+   {#if $preferences.drawing}<div class="controls">
+    <button aria-pressed={tapping} onclick={()=>{loadGeneration++;firstSquare='';tapping=!tapping;}}>{tapping?'Cancel marking':'Tap to mark'}</button>
+    {#if tapping}<label>Brush <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label>
+     <span role="status">{firstSquare?'Tap '+firstSquare+' again for a circle or another square for an arrow.':'Tap the first square.'}</span>{/if}
+   </div>{/if}
+   <details class="panel"><summary>Position annotations ({userShapes.length})</summary><p class="muted">Draw on the board or enter squares below. Leave destination empty for a circle. Repeat a mark to remove it.</p><div class="controls"><label>From <input aria-label="Annotation from" bind:value={markFrom} maxlength="2" size="3" placeholder="e2"/></label><label>To <input aria-label="Annotation to" bind:value={markTo} maxlength="2" size="3" placeholder="e4"/></label><label>Color <select bind:value={markColor}>{#each ['green','blue','red','yellow'] as c}<option value={c}>{c}</option>{/each}</select></label><button onclick={editMark}>Toggle annotation</button><button disabled={!userShapes.length} onclick={()=>setMarks(tree.current,[])}>Clear position annotations</button></div></details></div></div>
    <div class="workspace-section" hidden={!showPanel('Engine')}><div class="panel">
     <div class="heading"><h2>Stockfish</h2><label class="toggle"><input type="checkbox" bind:checked={enabled}/> Live evaluation</label></div>
     <div class="controls"><label>Lines <select bind:value={multiPv}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={5}>5</option></select></label><label>Search time <select bind:value={moveTime}><option value={300}>Quick</option><option value={600}>Normal</option><option value={1500}>Deep</option></select></label><label><input type="checkbox" bind:checked={arrows}/> Best move arrow</label></div>
@@ -317,4 +319,28 @@
 @media(max-height:480px){
  .wrap.adaptive-board-workspace{--workspace-reserve:190px}
 }
+
+/* Keep the board's primary controls together; secondary tools live in context. */
+.wrap.adaptive-board-workspace{--workspace-reserve:180px}
+.wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr) minmax(230px,min(var(--workspace-panel),35%))}
+.wrap .context-heading{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.context-heading h1{font-size:18px;flex:1 1 110px;margin:0}
+.context-menu{position:relative;flex:0 0 auto}
+.context-menu summary{cursor:pointer;font-size:12px;padding:7px 9px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised)}
+.context-menu>.panel{position:absolute;right:0;top:calc(100% + 5px);z-index:12;width:min(280px,calc(100vw - 40px));display:grid;gap:7px;box-shadow:0 6px 20px #0007}
+.context-menu:not([open])>.panel{display:none}
+.context-menu .controls{display:grid}
+.notes-panel>.panel{margin-top:10px}
+.wrap .move-controls{gap:6px}
+.wrap .move-controls button{min-width:38px;min-height:40px}
+.wrap .workspace-switch button{flex:1 1 27%;min-height:36px}
+.wrap .workspace-content{max-height:max(160px,calc(100dvh - 205px))}
+@media(max-width:780px){
+ .wrap.adaptive-board-workspace{--workspace-reserve:210px}
+ .wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr)}
+ .wrap .context-heading{margin-top:4px}
+ .wrap .workspace-content{max-height:none;overflow:visible;padding-right:0}
+ .wrap .move-controls button{min-height:44px}
+}
+@media(max-height:480px){.wrap.adaptive-board-workspace{--workspace-reserve:180px}}
 </style>
