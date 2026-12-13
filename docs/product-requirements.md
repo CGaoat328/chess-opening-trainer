@@ -56,6 +56,7 @@ The proposed release priorities below are review aids, not owner approvals. **E*
 | A07 | Clear distinction between public frequency, engine quality, preferred repertoire and personal results | S | E | Partial |
 | A08 | Personal notebook/linked concepts, compare positions, verified tactical explanations and endgame tablebases | P | I | Partial |
 | A09 | Optional human-like opponents, deeper engine adapters, master database and richer searches | P | O | New |
+| A10 | Lichess-inspired standard chess board editor: place, move and remove pieces, flip, set side/rights/counters, FEN transfer, basic legal-position checks and non-destructive analysis handoff; future position-card integration | U | E | Partial; prototype added |
 
 ## 4. Training and learning
 
@@ -70,6 +71,7 @@ The proposed release priorities below are review aids, not owner approvals. **E*
 | T07 | Endgame, notation, coordinates, fundamentals and visualization practice appropriate to player level | U/P | I | Partial |
 | T08 | Spaced repetition, daily practice, progress and learning metrics; keep optional as user becomes recreational | P, supports U | I | C |
 | T09 | Retain exploratory study and training as different states; never count revealed answers as independent success | S | E | C |
+| T10 | Beginner-first guided course accessible from Home/Train: no assumed chess knowledge or notation, plain age-neutral instructions, setup/goal/turns/piece moves/check/checkmate/draws, legal interactive practice and optional deeper rules, first-game handoff in a few minutes at learner's pace | U | E | Partial; prototype expanded |
 
 ## 5. Chess position cards
 
@@ -107,6 +109,7 @@ See [position card design](product-ux.md#position-cards-and-puzzle-image-sharing
 | U13 | Separate host/player/presenter/spectator permissions and hidden answers, reconnect without stale moves | S | E if rooms used | C |
 | U14 | Group teaching, private guesses, advanced queues, durable room checkpoint recovery | P | O | Partial |
 | U15 | Electronic-board support, native packaging, global search/command palette and advanced workspace profiles | P | D | New |
+| U16 | First-class desktop full-screen, 50/50 split and narrow side-by-side split-window play/study/puzzles at normal browser zoom: all 64 squares, edge coordinates and immediate task controls visible together whenever practical, sized to both usable viewport height and width, no horizontal clipping behind scrollbar or chrome, compact navigation and reachable essential actions; preserve state during resizing | U | E | Partial |
 
 ## 7. Engineering and data constraints
 
