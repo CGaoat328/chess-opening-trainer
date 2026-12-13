@@ -3,7 +3,7 @@ import {test,expect,devices,request as apiRequest} from '@playwright/test';
 // Restore the shared proxy even if the browser fixture was disposed by a timeout.
 // A failed offline scenario must not leave later unrelated tests disconnected.
 test.afterEach(async({baseURL},info)=>{
- if(!info.title.startsWith('disconnected app loads'))return;
+ if(!info.title.startsWith('disconnected app '))return;
  const control=await apiRequest.newContext();
  try{
   const response=await control.post(new URL('/__test_network',baseURL).href,{headers:{'x-test-offline':'false'},timeout:10000});
@@ -120,4 +120,21 @@ test('temporary database disconnect retries once and a lasting outage remains vi
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.reload();
  await expect(page.getByText('2 recorded turns')).toBeVisible();
+});
+
+// WebKit's setOffline also prevents new File(['fixture'],'x').text() on a
+// blank page. Disconnect the origin and verify it independently for this test.
+test('disconnected app imports a local PGN and preserves it on reload',async({page,request,baseURL})=>{
+ await page.goto('./my-games');
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
+ const control=new URL('/__test_network',baseURL).href;
+ expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
+ await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
+  await page.locator('input[type=file]').setInputFiles({
+   name:'offline.pgn',mimeType:'text/plain',
+   buffer:Buffer.from('[Event "Offline fixture"]\n[White "Local A"]\n[Black "Local B"]\n[Result "*"]\n\n1. d4 *')
+  });
+  await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('.game').filter({hasText:'Local A'})).toBeVisible();
 });

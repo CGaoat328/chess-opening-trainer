@@ -1,5 +1,7 @@
 # Product requirements — owner review register
 
+> **13 December · Assignment 02** — [Draft #21 and implementation evidence](assignment-02.md) update the earlier baseline below. Follow the [functional specification](functional-specification.md), [requirements matrix](requirements-traceability.md) and [pending device checks](physical-acceptance.md). Release approval remains open.
+
 Status: **draft for product-owner review**, 2026-12-12. Not an approved scope expansion, release decision, or statement of completed implementation. Technical reference: `4dfd9b53959e51ce3a1e9e37b9d5d34587b1daa1`. This register consolidates the earlier conversation-based requirements review (A–I), subsequent recreational/statistics direction and position-card request; it does not purport to be a verbatim transcript or complete account of every past conversation. Keep private usernames, actual games, ratings and personal records out of this public repository.
 
 ## Product direction

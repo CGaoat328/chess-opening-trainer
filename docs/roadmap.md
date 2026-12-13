@@ -1,5 +1,7 @@
 # Development roadmap
 
+> **13 December · Assignment 02** — [Draft #21 and implementation evidence](assignment-02.md) update the earlier baseline below. Follow the [functional specification](functional-specification.md), [requirements matrix](requirements-traceability.md) and [pending device checks](physical-acceptance.md). Release approval remains open.
+
 See [contributor guidance](../AGENTS.md) and [architecture decisions](architecture.md).
 
 
