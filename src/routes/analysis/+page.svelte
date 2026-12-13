@@ -194,7 +194,7 @@
  <div class="layout adaptive-columns">
   <section class="board-panel adaptive-board-column">
    <div class="adaptive-board-group">
-   <div class="position-heading"><strong>{named[0]?.name??'Analysis position'}</strong>{#if named[0]}<span>{named[0].eco}</span>{/if}<span class="position-turn">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':position.isThreefoldRepetition()?'Threefold repetition':(turn==='white'?'White':'Black')+' to move'+(position.isCheck()?' · Check':'')}</span></div>
+   <div class="position-heading"><strong title={named[0]?.name??'Analysis position'}>{named[0]?.name??'Analysis position'}</strong>{#if named[0]}<span>{named[0].eco}</span>{/if}<span class="position-turn">{position.isCheckmate()?'Checkmate':position.isStalemate()?'Stalemate':position.isThreefoldRepetition()?'Threefold repetition':(turn==='white'?'White':'Black')+' to move'+(position.isCheck()?' · Check':'')}</span></div>
    <div class="board-row">
     {#if enabled&&showEvalRail}<div class="eval-rail"><EvalBar {score} flipped={orientation==='black'}/></div>{/if}
     {#key boardRevision+':'+tree.current}<div class="board"><Board {fen} turnColor={turn} {orientation} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} {shapes} {userShapes} onShapesChange={marks=>setMarks(tree.current,normalizeMarks(marks))} allowDrawing onUserMove={onMove}/>
@@ -226,7 +226,7 @@
 
   </section>
   <section class="side adaptive-context">
-   <header class="context-heading"><h1>Analysis board</h1><details class="context-menu"><summary>Options</summary><div class="panel"><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance analysis mode'}</button><div class="controls"><button onclick={reset}>Reset board</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div><details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details></div></details><details class="context-menu"><summary>Share / Export</summary><div class="panel"><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={()=>annotated(false)}>Copy annotated PGN</button><button onclick={()=>annotated(true)}>Download annotated PGN</button><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={()=>download(pgn(),'analysis-line.pgn')} disabled={path.length<2}>Download line</button></div></details></header>
+   <header class="context-heading"><h1>Analysis board</h1><details class="context-menu"><summary>Options</summary><div class="panel"><button aria-pressed={distance} onclick={e=>{distance=!distance;e.currentTarget.closest('details')?.removeAttribute('open');}}>{distance?'Exit distance mode':'Distance analysis mode'}</button><div class="controls"><button onclick={reset}>Reset board</button><button onclick={train} disabled={position.isGameOver()}>Practice from here</button></div><details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details></div></details><details class="context-menu"><summary>Share / Export</summary><div class="panel"><button onclick={()=>copy(fen)}>Copy FEN</button><button onclick={()=>annotated(false)}>Copy annotated PGN</button><button onclick={()=>annotated(true)}>Download annotated PGN</button><button onclick={()=>copy(pgn())} disabled={path.length<2}>Copy line PGN</button><button onclick={()=>download(pgn(),'analysis-line.pgn')} disabled={path.length<2}>Download line</button></div></details></header>
    <div class="workspace-switch" role="group" aria-label="Analysis workspace panels">{#each panels as p}<button aria-pressed={panel===p} onclick={()=>switchPanel(p)}>{p}</button>{/each}</div>
    <div class="workspace-content">
    <div class="workspace-section" hidden={!showPanel('Moves')}><div class="panel"><h2>Move notation</h2><LineBrowser {tree} onselect={select}/>
@@ -323,17 +323,19 @@
 /* Keep the board's primary controls together; secondary tools live in context. */
 .wrap.adaptive-board-workspace{--workspace-reserve:180px}
 .wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr) minmax(230px,min(var(--workspace-panel),35%))}
-.wrap .context-heading{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.wrap .context-heading{position:relative;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .context-heading h1{font-size:18px;flex:1 1 110px;margin:0}
-.context-menu{position:relative;flex:0 0 auto}
+.context-menu{position:static;flex:0 0 auto}
 .context-menu summary{cursor:pointer;font-size:12px;padding:7px 9px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised)}
-.context-menu>.panel{position:absolute;right:0;top:calc(100% + 5px);z-index:12;width:min(280px,calc(100vw - 40px));display:grid;gap:7px;box-shadow:0 6px 20px #0007}
+.context-menu>.panel{position:absolute;right:0;top:calc(100% + 5px);z-index:12;width:min(280px,100%);display:grid;gap:7px;box-shadow:0 6px 20px #0007}
 .context-menu:not([open])>.panel{display:none}
 .context-menu .controls{display:grid}
 .notes-panel>.panel{margin-top:10px}
 .wrap .move-controls{gap:6px}
 .wrap .move-controls button{min-width:38px;min-height:40px}
 .wrap .workspace-switch button{flex:1 1 27%;min-height:36px}
+.wrap .feedback:not(:empty){margin:6px 0}
+.wrap .move-controls span{font-variant-numeric:tabular-nums}
 .wrap .workspace-content{max-height:max(160px,calc(100dvh - 205px))}
 @media(max-width:780px){
  .wrap.adaptive-board-workspace{--workspace-reserve:210px}
