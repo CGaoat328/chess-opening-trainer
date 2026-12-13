@@ -555,3 +555,21 @@ test('bot resignation records final result and cannot resume or undo as unfinish
  await expect(page.getByRole('button',{name:'Resign game'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Undo turn'})).toBeDisabled();
 });
+
+
+test('home presents primary activities and keeps the full tool directory discoverable',async({page})=>{
+ await go(page);
+ const activities=page.locator('[aria-label="Main activities"]');
+ for(const [name,path] of [['Train today','dashboard'],['Play a game','play'],['Analyze a position','analysis'],['Connect a TV or phone','rooms']]){
+  const link=activities.getByRole('link',{name:new RegExp(name)});
+  await expect(link).toBeVisible();await expect(link).toHaveAttribute('href','/chess-opening-trainer/'+path);
+ }
+ const directory=page.locator('details.directory');
+ await expect(directory).not.toHaveAttribute('open','');
+ await expect(directory.getByText('Board settings',{exact:true})).toBeHidden();
+ await directory.locator('summary').click();
+ await expect(directory.getByRole('link',{name:/Board settings/})).toBeVisible();
+ await expect(directory.getByRole('link',{name:/Personal explorer/})).toBeVisible();
+ await directory.locator('summary').click();
+ await expect(directory.getByText('Board settings',{exact:true})).toBeHidden();
+});
