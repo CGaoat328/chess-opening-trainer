@@ -1,10 +1,10 @@
 <script lang="ts">
- import {onMount,onDestroy} from 'svelte';
+ import {onMount,onDestroy,untrack} from 'svelte';
  import Board from './Board.svelte';
  import {preferences} from './preferences';
  import {cardPosition,renderPositionCard,type CardSource,type CardOptions} from './position-card';
  let {source,onclose}:{source:CardSource;onclose:()=>void}=$props();
- const snapshot:CardSource={...source,moves:source.moves?[...source.moves]:undefined};
+ const snapshot:CardSource=untrack(()=>({...source,moves:source.moves?[...source.moves]:undefined}));
  let info=(()=>{try{return cardPosition(snapshot);}catch{return null;}})();
  let mode=$state<CardOptions['mode']>(info?.terminal?'diagram':'challenge');
  let orientation=$state<CardOptions['orientation']>(info?.terminal?snapshot.orientation:info?.parsed.turn==='b'?'black':'white');
