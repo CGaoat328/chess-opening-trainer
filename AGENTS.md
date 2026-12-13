@@ -2,6 +2,12 @@
 
 Read [the roadmap](docs/roadmap.md) for current work and [architecture decisions](docs/architecture.md) for constraints. Check branch, status, recent commits and relevant tests before editing. Keep unrelated changes intact.
 
+## Product experience and scope
+
+Before adding a feature or substantially redesigning a screen, read [the owner review register](docs/product-requirements.md), [foundation audit](docs/foundation-audit.md), [workflow acceptance plan](docs/workflow-acceptance.md) and [product UX](docs/product-ux.md). The register is a draft, not permission to implement every proposal. Preserve the upstream trainer and current working functionality; prefer integrating into an existing workflow over adding destinations. Prioritize the agreed user journeys, board stability, clear hierarchy, comfortable play, actionable statistics and contextual position cards. Separate setup, active activity, results and maintenance. Keep game rules, original records, session authority and recovery independent of presentation.
+
+For material UX work, compare current rendered behavior and references before editing. Use a reversible prototype or integration branch, capture representative desktop/mobile screenshots, test the whole journey and record what remains unverified. Do not mark a milestone complete just because CI passes. Distinguish owner-stated needs, proposed priorities and owner acceptance; obtain owner review for material scope decisions. Do not add speculative features or new dependencies merely to continue a numbered phase. Release and sync remain separately gated.
+
 ## Development
 
 - Use Node 24 and npm with the committed lockfile. Run `npm ci` in a fresh checkout. The postinstall script copies the local Stockfish worker and WASM. Run `npm run dev` for interactive work.
