@@ -206,7 +206,7 @@
     {/if}</div>{/key}
    </div>
    <div class="controls center"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
-   <details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details>
+   <p class="feedback" role="status">{notice}</p><details class="board-help"><summary>Board controls &amp; keyboard shortcuts</summary><p class="muted">Right-click or right-drag to annotate. Green by default, Ctrl or Shift for red, Alt for blue, Ctrl+Alt for amber. Left/Right browse moves; Up/Down choose sibling variations; Home/End jump to line ends.</p></details>
    {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)playUci(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
    {#if distance}<DistanceControls {fen} {orientation} contextKey={tree.current+':'+fen+':'+tree.nodes.length} enabled={!promotion&&!tapping&&!position.isGameOver()} message={notice||turn+' to move'} onMove={playUci} actions={[
  {id:'start',label:'Start of line',enabled:tree.current!==0&&!promotion&&!tapping,run:()=>select(0)},
@@ -265,7 +265,7 @@
     <div class="controls"><button disabled={workspaceBusy||!workspaceName.trim()} onclick={()=>storeWorkspace(false)}>Save new workspace</button>{#if activeWorkspace}<button disabled={workspaceBusy||!workspaceName.trim()} onclick={()=>storeWorkspace(true)}>Update workspace</button>{/if}</div>
     <div class="workspace-list">{#each workspaces as w (w.id)}<div class="controls"><button class="workspace-pick" disabled={workspaceBusy} onclick={()=>openWorkspace(w)}>{w.name} · {w.tree.nodes.length-1} moves</button><button disabled={workspaceBusy} aria-label={'Delete workspace '+w.name} onclick={()=>deleteWorkspace(w)}>Delete</button></div>{:else}<p>No saved workspaces yet.</p>{/each}</div><p class="feedback" role="status">{workspaceMessage}</p>
    </div>
-   <div class="panel"><h2>Load PGN or FEN</h2><textarea bind:value={input} placeholder="Paste a game or position…" rows="4" aria-label="PGN or FEN"></textarea><div class="controls"><button onclick={paste}>Paste from clipboard</button><button onclick={load}>Load position / game</button><a href={base+'/my-games'}>My games</a></div><p class="feedback" role="status">{notice}</p></div></div></div>
+   <div class="panel"><h2>Load PGN or FEN</h2><textarea bind:value={input} placeholder="Paste a game or position…" rows="4" aria-label="PGN or FEN"></textarea><div class="controls"><button onclick={paste}>Paste from clipboard</button><button onclick={load}>Load position / game</button><a href={base+'/my-games'}>My games</a></div></div></div></div>
   </section>
  </div>
 </section>
