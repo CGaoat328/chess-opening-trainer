@@ -2,45 +2,49 @@
  import {onDestroy} from 'svelte';
  import {base} from '$lib/base';
  import {readGame} from '$lib/personal-history/storage';
- import {reports} from '$lib/bulk-analysis/storage';
+ import {readReportsForGames} from '$lib/bulk-analysis/storage';
  import {verifiedReports} from '$lib/bulk-analysis/verified';
  import type {SavedReport,Quality} from '$lib/bulk-analysis/model';
  import type {LibraryRow} from '$lib/personal-history/library';
  import {engineMetrics,type MoveMetrics} from './engine-metrics';
  let {rows,libraryRows,revision}:{rows:LibraryRow[];libraryRows:LibraryRow[];revision:number}=$props();
- let saved=$state.raw<SavedReport[]>([]),loadedRevision=$state(-1),loading=$state(false),message=$state(''),quality=$state<Quality>(100),dimension=$state<'phases'|'openings'|'numbers'|'months'>('phases');
+ let saved=$state.raw<SavedReport[]>([]),loadedRevision=$state(-1),loadedQuality=$state<Quality|null>(null),loading=$state(false),message=$state(''),quality=$state<Quality>(100),dimension=$state<'phases'|'openings'|'numbers'|'months'>('phases');
  let selected=$state(''),alive=true,token=0;
- let summary=$derived(engineMetrics(rows,loadedRevision===revision?saved:[],quality));
+ let summary=$derived(engineMetrics(rows,loadedRevision===revision&&loadedQuality===quality?saved:[],quality));
  let groups=$derived(summary[dimension]);
  let chosen=$derived(groups.find(g=>g.key===selected));
  function pct(n:number,d:number){return d?(100*n/d).toFixed(1)+'%':'—';}
  function avg(n:number,d:number){return d?(n/d).toFixed(1):'—';}
  function cp(g:MoveMetrics){return avg(g.cpLoss,g.cpPairs);}
  async function load(){
-  const job=++token,version=revision;loading=true;message='';saved=[];loadedRevision=-1;
+  const job=++token,version=revision,budget=quality;loading=true;message='';saved=[];loadedRevision=-1;loadedQuality=null;
   try{
-   const eligible=new Set(libraryRows.map(r=>r.game.id)),stored=(await reports()).filter(r=>eligible.has(r.gameId));
-   const ids=[...new Set(stored.map(r=>r.gameId))],byId=new Map<string,SavedReport[]>();
-   for(const r of stored){const bucket=byId.get(r.gameId)??[];bucket.push(r);byId.set(r.gameId,bucket);}
-   const valid:SavedReport[]=[];
-   for(let i=0;i<ids.length;i+=16){
-    if(!alive||job!==token)return;
-    const batch=ids.slice(i,i+16),games=(await Promise.all(batch.map(readGame))).filter(g=>g!==undefined);
-    valid.push(...await verifiedReports(games,batch.flatMap(id=>byId.get(id)??[]),()=>!alive||job!==token));
-    if(alive&&job===token)message='Checking saved reports · '+Math.min(i+16,ids.length)+' / '+ids.length+' games';
+   const ids=[...new Set(libraryRows.map(r=>r.game.id))],valid:SavedReport[]=[];
+   for(let i=0;i<ids.length;i+=64){
+    if(!alive||job!==token||version!==revision||budget!==quality)return;
+    const batch=ids.slice(i,i+64),stored=await readReportsForGames(batch,budget);
+    const present=[...new Set(stored.map(r=>r.gameId))];
+    for(let j=0;j<present.length;j+=16){
+     if(!alive||job!==token||version!==revision||budget!==quality)return;
+     const subset=present.slice(j,j+16),keys=new Set(subset),games=(await Promise.all(subset.map(readGame))).filter(g=>g!==undefined);
+     valid.push(...await verifiedReports(games,stored.filter(r=>keys.has(r.gameId)),()=>!alive||job!==token||version!==revision||budget!==quality));
+    }
+    if(alive&&job===token)message='Checking saved reports · '+Math.min(i+64,ids.length)+' / '+ids.length+' games';
    }
-   if(alive&&job===token){if(version!==revision){message='Library refreshed. Load analysis again.';return;}saved=valid;loadedRevision=version;message='Saved analysis verified against original game records.';}
+   if(alive&&job===token){if(version!==revision||budget!==quality){message='Library or search budget changed. Load analysis again.';return;}saved=valid;loadedRevision=version;loadedQuality=budget;message='Saved analysis verified against original game records.';}
   }catch(e){if(alive&&job===token)message='Could not load analysis: '+String(e);}
-  finally{if(alive&&job===token)loading=false;}
+  finally{if(alive&&job===token){loading=false;if(version!==revision||budget!==quality)message='Library or search budget changed. Load analysis again.';}}
  }
+ function cancel(){token++;loading=false;message='Report check cancelled. No data changed.';}
+ function changeQuality(){cancel();saved=[];loadedRevision=-1;loadedQuality=null;selected='';message='Load saved analysis for this search budget.';}
  onDestroy(()=>{alive=false;token++;});
 </script>
 <section class="panel">
- <div class="row"><h2>Engine performance</h2><button onclick={load} disabled={loading}>{loading?'Checking reports…':'Load saved analysis'}</button></div>
+ <div class="row"><h2>Engine performance</h2><button onclick={load} disabled={loading}>{loading?'Checking reports…':'Load saved analysis'}</button>{#if loading}<button onclick={cancel}>Cancel report check</button>{/if}</div>
  <p class="muted">Uses existing Stockfish reports only. No new engine searches. Results follow the Statistics filters. <a href={base+'/bulk-analysis'}>Analyze more games</a> or <a href={base+'/personal-puzzles'}>practise recorded mistakes</a>.</p>
  <p role="status">{message}</p>
- {#if loadedRevision===revision}
-  <label>Search budget per position <select bind:value={quality} onchange={()=>selected=''}><option value={100}>Quick (100 ms)</option><option value={300}>Standard (300 ms)</option><option value={800}>Deep (800 ms)</option></select></label>
+ <label>Search budget per position <select bind:value={quality} onchange={changeQuality}><option value={100}>Quick (100 ms)</option><option value={300}>Standard (300 ms)</option><option value={800}>Deep (800 ms)</option></select></label>
+ {#if loadedRevision===revision&&loadedQuality===quality}
   <div class="metrics"><div><span>Verified coverage</span><strong>{summary.covered}/{summary.eligible}</strong></div><div><span>Graded own moves</span><strong>{summary.total.moves}</strong></div><div><span>Serious error rate</span><strong>{pct(summary.total.errors,summary.total.moves)}</strong></div><div><span>Mean centipawn loss</span><strong>{cp(summary.total)}</strong></div><div><span>Mean move accuracy</span><strong>{avg(summary.total.accuracySum,summary.total.moves)}</strong></div><div><span>Misses</span><strong>{summary.total.misses}</strong></div></div>
   <p class="muted">{summary.book} book moves and {summary.ungraded} unavailable/invalid own move evaluations excluded. Centipawn loss uses {summary.total.cpPairs} finite non-mate evaluation pairs only; improvements count as zero loss. Mean move accuracy is not the app's weighted game accuracy. Search budget and position classification affect results.</p>
   {#if summary.total.moves}
