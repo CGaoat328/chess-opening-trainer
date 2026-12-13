@@ -45,11 +45,11 @@ test('settings persist and repertoire drills can be created',async({page})=>{
  await go(page,'repertoire');await page.getByLabel('Name',{exact:true}).fill('Test line');await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await saveLine(page);await page.getByRole('button',{name:'Practise this line'}).click();await move(page,'e2','e4');await expect(page.getByText(/Correct. Opponent reply played/)).toBeVisible();await move(page,'g1','f3');await expect(page.getByText(/Line completed/)).toBeVisible();
 });
 test('local chess is saved and resumes after reload',async({page})=>{
- await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
+ await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();
 });
 test('offline app reload after service worker activation',async({page,context},info)=>{
  test.skip(info.project.name==='mobile-webkit','WebKit offline emulation rejects service worker navigations: microsoft/playwright#42775. Origin loss tested separately.');
- await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);try{await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();}finally{await context.setOffline(false);}
+ await go(page,'play');await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});await expect(page.locator('cg-board')).toBeVisible();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);try{await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();await expect(page.getByText('Offline mode',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();}finally{await context.setOffline(false);}
 });
 test('shared accounts persist across personal analysis pages',async({page})=>{
  await go(page,'accounts');await page.getByLabel('Username or player name').fill('TestWhite');await page.getByRole('button',{name:'Add account'}).click();await expect(page.getByText('Account list saved on this device.')).toBeVisible();
@@ -192,10 +192,10 @@ test('cached app survives disconnected origin and retains offline moves',async({
   const response=await page.reload({waitUntil:'domcontentloaded'});
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading',{name:'Local play & recording'})).toBeVisible();
-  await move(page,'e2','e4');await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
+  await move(page,'e2','e4');await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await page.reload({waitUntil:'domcontentloaded'});
-  await expect(page.getByText('1. e4',{exact:true})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('row').filter({has:page.getByRole('cell',{name:'e4',exact:true})})).toBeVisible();
  }finally{await request.post(control,{headers:{'x-test-offline':'false'}});}
 });
 
@@ -572,4 +572,25 @@ test('home presents primary activities and keeps the full tool directory discove
  await expect(directory.getByRole('link',{name:/Personal explorer/})).toBeVisible();
  await directory.locator('summary').click();
  await expect(directory.getByText('Board settings',{exact:true})).toBeHidden();
+});
+
+
+test('teaching coordinates follow orientation and survive settings reload',async({page})=>{
+ await go(page,'settings');
+ const style=page.getByLabel('Coordinate labels',{exact:true});
+ await style.selectOption('outside');
+ const frame=page.locator('.board-frame.outside');
+ await expect(frame.locator('.files.bottom span')).toHaveText(['a','b','c','d','e','f','g','h']);
+ await expect(frame.locator('.ranks.left span')).toHaveText(['8','7','6','5','4','3','2','1']);
+ await expect(frame.locator('coords')).toHaveCount(0);
+ await page.getByRole('button',{name:'Flip preview',exact:true}).click();
+ await expect(frame.locator('.files.top span')).toHaveText(['h','g','f','e','d','c','b','a']);
+ await expect(frame.locator('.ranks.right span')).toHaveText(['1','2','3','4','5','6','7','8']);
+ await page.getByRole('button',{name:'Save settings',exact:true}).click();
+ await page.reload();await expect(style).toHaveValue('outside');
+ await go(page,'analysis');await expect(page.locator('.board-frame.outside')).toBeVisible();
+ await page.getByRole('button',{name:'Tap to mark',exact:true}).click();
+ const board=await page.locator('cg-board').boundingBox(),overlay=await page.locator('.tap-grid').boundingBox();
+ expect(Math.abs(board.x-overlay.x)).toBeLessThan(2);expect(Math.abs(board.y-overlay.y)).toBeLessThan(2);
+ expect(Math.abs(board.width-overlay.width)).toBeLessThan(2);expect(Math.abs(board.height-overlay.height)).toBeLessThan(2);
 });
