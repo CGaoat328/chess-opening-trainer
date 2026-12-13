@@ -1,6 +1,6 @@
 import {cardPosition,type CardSource,type CardOptions} from './position-card';
 
-import type {Progress} from '$lib/personal-puzzles/schedule';
+import {review,type Grade,type Progress} from '$lib/personal-puzzles/schedule';
 
 export type SavedCard={id:string;createdAt:number;updatedAt:number;title:string;collection:string;source:CardSource;options:CardOptions;answer?:{uci:string;continuation?:string[];explanation:string};progress?:Progress};
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -31,7 +31,7 @@ export function cardAt(card:SavedCard,count:number):CardSource{
 function validProgress(p:unknown,id:string):p is Progress{
  if(!object(p)||p.id!==id)return false;
  const keys=['due','interval','streak','reviews','solved','wrong','hints','lastReviewed'] as const;
- return keys.every(k=>time(p[k]))&&Number(p.interval)<=180&&Number(p.solved)<=Number(p.reviews)&&Number(p.streak)<=Number(p.reviews)&&Number(p.due)>=Number(p.lastReviewed);
+ return keys.every(k=>time(p[k]))&&Number(p.interval)<=180&&Number(p.solved)<=Number(p.reviews)&&Number(p.streak)<=Number(p.reviews)&&Number(p.due)>=Number(p.lastReviewed)&&Number(p.due)<=8640000000000000;
 }
 export function sameExercise(a:SavedCard,b:SavedCard){
  return JSON.stringify([a.source.fen,a.source.root,a.source.moves??[],a.options.mode,a.options.question,answerMoves(a)])===JSON.stringify([b.source.fen,b.source.root,b.source.moves??[],b.options.mode,b.options.question,answerMoves(b)]);
@@ -59,7 +59,7 @@ export function validateCard(raw:unknown):SavedCard{
 export function decodeCardCollection(raw:string){
  if(raw.length>8*1024*1024)throw Error('Card collection exceeds 8 MiB.');
  const value:unknown=JSON.parse(raw.replace(/^\uFEFF/,''));
- if(!object(value)||value.format!=='oct-position-cards'||![1,2].includes(Number(value.version))||!Array.isArray(value.cards)||value.cards.length>2000)throw Error('Invalid or unsupported card collection.');
+ if(!object(value)||value.format!=='oct-position-cards'||(value.version!==1&&value.version!==2)||!Array.isArray(value.cards)||value.cards.length>2000)throw Error('Invalid or unsupported card collection.');
  if(value.version===1&&value.cards.some(c=>object(c)&&(c.progress!==undefined||object(c.answer)&&c.answer.continuation!==undefined)))throw Error('Extended cards require version 2.');
  const cards=value.cards.map(validateCard);
  if(new Set(cards.map(c=>c.id)).size!==cards.length)throw Error('Duplicate card IDs.');
@@ -74,4 +74,9 @@ export function answerCard(card:SavedCard):{source:CardSource;options:CardOption
  if(!card.answer)throw Error('No saved answer.');
  const line=resolveCardLine(card.source,answerMoves(card)).steps;
  return {source:cardAt(card,line.length),options:{...card.options,mode:'diagram',question:'Answer: '+line.map(m=>m.san).join(' ')+(card.answer.explanation?' — '+card.answer.explanation:''),includeMoves:false}};
+}
+
+export function recordCardReview(card:SavedCard,grade:Grade,stats:{solved:boolean;wrong:number;hints:number},now=Date.now()){
+ if(!card.answer||!['again','hard','good','easy'].includes(grade)||typeof stats.solved!=='boolean'||!time(stats.wrong)||!time(stats.hints))throw Error('Invalid card review.');
+ return validateCard({...card,updatedAt:Math.max(now,card.updatedAt+1),progress:review(card.id,card.progress,grade,stats,Math.max(now,card.progress?.lastReviewed??0))});
 }
