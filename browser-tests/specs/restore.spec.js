@@ -1,11 +1,14 @@
 import {test,expect} from '@playwright/test';
 
+async function preview(page){await page.getByRole('button',{name:'Preview merge',exact:true}).click();await expect(page.getByRole('region',{name:'Merge preview'})).toBeVisible();}
 const file={name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
  format:'personal-chess-backup',version:1,createdAt:'2026-12-12',accounts:'Alice',repertoire:[],progress:[],reports:[],
  games:[{id:'pgn:original',source:'pgn',white:'Alice',black:'Bob',date:'',result:'*',url:'',eco:'',opening:'',importedAt:1,pgn:'1. e4 *'}]
 }))};
 for(const interrupt of [false,true])test(interrupt?'interrupted restore rolls back on startup':'quota failure rolls back game inserts and allows retry',async({page})=>{
  await page.goto('./backup');
+ await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  await page.evaluate(interrupt=>{
   const original=Storage.prototype.setItem;
   Storage.prototype.setItem=function(key,value){
@@ -19,7 +22,6 @@ for(const interrupt of [false,true])test(interrupt?'interrupted restore rolls ba
    return original.call(this,key,value);
   };
  },interrupt);
- await page.locator('input[type=file]').setInputFiles(file);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(interrupt?/Recovery pending/:/Free device space/)).toBeVisible();
  if(interrupt){
@@ -34,6 +36,7 @@ for(const interrupt of [false,true])test(interrupt?'interrupted restore rolls ba
  expect(await page.evaluate(()=>localStorage.getItem('oct-restore-pending-v1'))).toBeNull();
  await page.goto('./backup');
  await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(/Restored 1 games/)).toBeVisible();
 });
@@ -49,6 +52,7 @@ test('history v1 upgrades its source index and preserves a colliding original',a
   });
  },JSON.parse(file.buffer.toString()).games[0]);
  await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(/Restored 0 games/)).toBeVisible();
  await page.goto('./my-games');
@@ -60,6 +64,8 @@ test('closing the restore owner releases its lock and recovers committed inserts
  await observer.goto('./backup');
  await expect(observer.getByRole('button',{name:'Download JSON backup'})).toBeVisible();
  await page.goto('./backup');
+ await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  await page.evaluate(()=>{
   // Stall just before journal deletion, after all target stores committed.
   const open=IDBFactory.prototype.open;
@@ -69,7 +75,6 @@ test('closing the restore owner releases its lock and recovers committed inserts
    return open.call(this,name,...args);
   };
  });
- await page.locator('input[type=file]').setInputFiles(file);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await page.waitForFunction(()=>window.stalled);
  await expect(observer.getByText(/Restore in another tab/)).toBeVisible();
@@ -86,6 +91,7 @@ test('fallback requires single-tab confirmation before publishing',async({page})
  await page.addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined}));
  await page.goto('./backup');
  await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  page.once('dialog',d=>d.dismiss());
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(/Restore cancelled/)).toBeVisible();
@@ -105,6 +111,7 @@ test('repeated restores preserve IDs, reports, training and repertoire',async({p
  await page.goto('./backup');
  for(const count of [1,0]){
   await page.locator('input[type=file]').setInputFiles({...file,buffer:Buffer.from(JSON.stringify(data))});
+ await preview(page);
   await page.getByRole('button',{name:'Merge into this device'}).click();
   await expect(page.getByText(new RegExp('Restored '+count+' games'))).toBeVisible();
  }
@@ -143,6 +150,7 @@ test('plain LAN backup export is explicit and never bypasses a supplied checksum
  await expect(page.getByLabel('Encrypt exported backup')).toBeDisabled();
  const button=page.getByRole('button',{name:'Download JSON backup (without checksum)',exact:true});
  await page.locator('input[type=file]').setInputFiles(file);
+ await preview(page);
  await page.getByRole('button',{name:'Merge into this device'}).click();
  await expect(page.getByText(/Restored 1 games/)).toBeVisible();
  page.once('dialog',d=>d.dismiss());await button.click();
