@@ -51,6 +51,7 @@
 	let el: HTMLElement;
 	let cg: Api | undefined;
 	let previousFen: string | undefined;
+	let previousCoordinates: boolean | undefined;
 	let outside=$derived($preferences.coordinates&&$preferences.coordinateStyle==='outside');
 	let files=$derived((orientation==='white'?'abcdefgh':'hgfedcba').split(''));
 	let ranks=$derived((orientation==='white'?'87654321':'12345678').split(''));
@@ -86,6 +87,7 @@
 	$effect(() => {
 		cg = Chessground(el, untrack(config));
 		previousFen = untrack(() => fen);
+		previousCoordinates = untrack(() => config().coordinates);
 		// Chessground 9.x resolves the drawing square in requestAnimationFrame.
 		// A right click released before that frame can otherwise lose a circle.
 		// Use the release square when a fast drag ends before its first frame.
@@ -113,6 +115,10 @@
    previousFen = fen;
   }
 		cg?.set(next);
+		if (previousCoordinates !== next.coordinates) {
+			previousCoordinates = next.coordinates;
+			cg?.redrawAll();
+		}
 		if(userShapes!==undefined&&cg){const current=cg.state.drawable.shapes;const signature=(rows:DrawShape[])=>JSON.stringify(rows.map(m=>[m.orig,m.dest??null,m.brush]));if(signature(current)!==signature(userShapes))cg.setShapes(userShapes.map(m=>({...m})));}
 	});
 </script>
