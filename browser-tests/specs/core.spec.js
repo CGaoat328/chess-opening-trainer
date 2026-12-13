@@ -633,3 +633,36 @@ test('analysis workspace panels reveal only relevant tools and retain current br
  await panels.getByRole('button',{name:'Library',exact:true}).click();
  await expect(page.getByLabel('Workspace name',{exact:true})).toHaveValue('Panel switch fixture');
 });
+
+
+test('play layout experiment preserves game, orientation and setup disclosure',async({page})=>{
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'e2','e4');
+ const score=page.getByRole('table',{name:'Game scoresheet'});
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const workspace=page.getByRole('button',{name:'A · Workspace',exact:true});
+ const focus=page.getByRole('button',{name:'B · Board first',exact:true});
+ await workspace.click();await expect(workspace).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByLabel('Mode',{exact:true})).toBeHidden();
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Game setup',exact:true}).click();
+ await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Game setup',exact:true}).click();
+ await expect(page.getByLabel('Mode',{exact:true})).toBeHidden();
+ await page.getByRole('button',{name:'Flip board',exact:true}).click();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await focus.click();await expect(focus).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Saved local games'})).toBeHidden();
+ await page.getByRole('button',{name:'Saved games',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Saved local games'})).toBeVisible();
+ await page.getByRole('button',{name:'Current',exact:true}).click();
+ await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+ await page.reload();
+ await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+});
