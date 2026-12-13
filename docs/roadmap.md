@@ -5,6 +5,10 @@
 See [contributor guidance](../AGENTS.md) and [architecture decisions](architecture.md).
 
 
+## Assignment 04 training and organization
+
+Active Train recovery restores legal move history and resumes only an unfinished computer turn. My Games, Review and Analysis share organization actions. Collections, favourites, tags, archives and exact bookmarks use an optional backup extension. Narrow Home uses two columns and Train keeps immediate controls by the board. See the [checkpoint and next task](development-status.md), [organization data contract](game-organization.md), and [physical acceptance targets](physical-acceptance.md).
+
 ## Assignment 03 core workflows
 
 Library, saved-game Review, Analysis and repertoire practice preserve their supported history state. The narrow replay opens at the board and uses the shared notation and coordinate preferences. Statistics can open verified positions immediately before or after a graded move. Account-specific evidence and CSV use the same population. Puzzle coverage includes a legal alternate mate, interrupted persistence, a revealed attempt and exactly one event per attempt.

@@ -3,9 +3,16 @@
 | Field | Current checkpoint |
 |---|---|
 | Branch | `stabilization/local-first-rc` → [single draft #21](https://github.com/CGaoat328/chess-opening-trainer/pull/21), base main 2bd7da2 |
-| Latest implementation | `f0f974d` (training and puzzle recovery), following `f504533` (review and statistics) |
+| Latest implementation | `46f36f9` (compact controls), following `44fcd2a` (organization) and `9c6594f` (live Train recovery) |
 | Current revision | `git log -1 --format='%H %s'` gives the exact tip including this ledger. Use [PR checks](https://github.com/CGaoat328/chess-opening-trainer/pull/21/checks) for that SHA. A documentation commit cannot embed its own hash. |
-| Active package | Assignment 03 integration on draft #21. See PR checks for the current SHA. |
+| Active package | Assignment 04 integration on draft #21. See PR checks for the current SHA. |
+
+## Assignment 04 checkpoint
+
+- **9c6594f · 04A.** Store one active Train checkpoint per tab, outside backups and synchronization. Restore a validated legal history including the practice prelude and undoable moves. Restore the opening, pin, side, hint, feedback, takebacks and viewed ply. Schedule a computer reply only for a restored computer turn and invalidate async work on route disposal. Recovery writes no training log, puzzle or repertoire completion events. White London and Black Caro-Kann Back, Forward and reload checks, plus the injected interrupted reply, passed 6/6 in Chromium and WebKit. Earlier WebKit crashed on immediate reload after history traversal. Separate reload and history assertions passed. Retain trace SHA-256 `6950bec5cbdd5879ad9339965c836b355c640b153c35be594801723afe516fde` and the previously documented incidents.
+- **44fcd2a · 04B.** Collections, favourites, tags, exact chess and checkers bookmarks, archiving, search and bulk updates use separate, bounded metadata. Read ordinary backups v1 and v2 and restore the optional extension through the existing backup journal. Local metadata wins and a repeat merge adds zero. A compatibility check ran the actual 33d89ac decoder against an extended v2 backup and verified the original game still decoded. An old app has no organization export. Twelve targeted unit assertions passed across merge, organization and compatibility, including this one-off prior-decoder check. Four browser cases passed across both engines with original PGN/PDN checks, account statistics, contextual actions, double transfer, archived filters and bulk restoration. [Data contract](game-organization.md)
+- **46f36f9 · 04C.** Home shows a 2×2 shortcut grid at narrow widths. Active Train puts Hint and Take back immediately below the narrow board. Four browser cases passed with simulated 1440, 720, 425 and 360 CSS pixel widths. Actual full, half, quarter and phone configurations remain pending. [Physical checklist](physical-acceptance.md)
+- Pages build and Svelte diagnostics passed during development. Use the draft for the final integration result to avoid a documentation-only CI run.
 
 ## Assignment 03 checkpoint
 
@@ -18,7 +25,7 @@
 
 ## Exact next task
 
-Add a recoverable checkpoint for an active session on `src/routes/train/+page.svelte`. Use `Trainer` and its existing move history to rebuild the selected opening, legal position, assistant feedback and viewed ply. Preserve an in-flight bot turn without replaying a completed move. Verify Back and Forward from a started opening with one hint and one takeback, including a Black-side opening. Keep the saved repertoire recall and personal puzzle event formats intact. Then check actual short landscape and assistive input using D1/D2/D5.
+Run D1 at the owner's actual full, half and quarter desktop widths at 100% zoom. In Train open the London System and Caro-Kann, request a hint, take back, browse one ply and reload at quarter width. Confirm board and active controls stay reachable. Repeat the 360-pixel mobile check, then use the D4/D7 private library and rollback checklist to confirm organization backup transport on the owner's browser profiles. Preserve the three existing WebKit incident records and the Assignment 04 trace.
 
 ## Earlier completed and verified
 
