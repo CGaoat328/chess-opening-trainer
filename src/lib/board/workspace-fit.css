@@ -45,3 +45,15 @@
 @media (max-height: 480px) {
  .adaptive-board-workspace { --workspace-reserve: 190px; }
 }
+
+/* Opt-in bounded tools panel: board and game feedback stay outside this scroll area.
+   Narrow/mobile and short layouts keep ordinary page scrolling. */
+@media(min-width: 950px) and (min-height: 540px){
+ .adaptive-board-workspace .workspace-scroll-panel{
+  max-height: max(320px,calc(100dvh - 136px));
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  align-self:start;
+ }
+}
