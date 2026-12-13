@@ -138,3 +138,34 @@ test('disconnected app imports a local PGN and preserves it on reload',async({pa
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('.game').filter({hasText:'Local A'})).toBeVisible();
 });
+
+test('an incomplete local game index after reload never creates a replacement game',async({page})=>{
+ await page.goto('./play#start=checkers');
+ const click=name=>page.getByRole('button',{name,exact:true}).click();
+ await click('Square 9, Black man');
+ await click('Square 13');
+ await expect(page.getByText('1 recorded turns')).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.addInitScript(()=>{
+  const getAll=IDBIndex.prototype.getAll;
+  IDBIndex.prototype.getAll=function(key,...args){
+   const count=Number(sessionStorage.getItem('test.missing'));
+   if(this.name==='source'&&key==='local'&&count>0){
+    sessionStorage.setItem('test.missing',String(count-1));
+    return getAll.call(this,'no-matches',...args);
+   }
+   return getAll.call(this,key,...args);
+  };
+ });
+ await page.evaluate(()=>sessionStorage.setItem('test.missing','1'));
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ await page.evaluate(()=>sessionStorage.setItem('test.missing','10'));
+ await page.reload();
+ await expect(page.getByRole('alert')).toContainText('No new game was created');
+ await page.evaluate(()=>sessionStorage.removeItem('test.missing'));
+ await click('Retry saved games');
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ await page.goto('./my-games');
+ await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+});
