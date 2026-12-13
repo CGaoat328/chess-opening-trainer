@@ -28,6 +28,7 @@
  let canPractice=$derived(!!selected?.answer&&!revealed&&!promotion&&!graded&&!busy&&step<line.length);
  let remoteActions=$derived<ControlAction[]>([
  {id:'hint',label:'Card hint',enabled:canPractice,run:hint},
+ {id:'reveal',label:'Reveal saved answer',enabled:canPractice,run:reveal},
  {id:'start',label:'Restart card',enabled:!!selected?.answer&&!graded&&!busy,run:()=>reset()},
  {id:'next',label:'Next card',enabled:!busy&&!!filtered.length&&filtered.at(-1)?.id!==selectedId,run:nextCard},
  {id:'grade-again',label:'Review again',enabled:!!selected?.answer&&revealed&&!graded&&!busy,run:()=>grade('again')},
@@ -53,7 +54,7 @@
  function hint(){if(revealed||graded||!line[step])return;hints++;feedback='Hint: move the piece on '+line[step].uci.slice(0,2)+'.';}
  async function grade(value:Grade){
   if(!selected?.answer||!revealed||graded||busy||value!=='again'&&!solved||['good','easy'].includes(value)&&(wrong>0||hints>0))return;
-  const card=selected;busy=true;try{const updated=await reviewCard(card.id,card.updatedAt,value,{solved,wrong,hints});cards=cards.map(c=>c.id===updated.id?updated:c);graded=true;now=Date.now();message='Review saved. Next due: '+new Date(updated.progress!.due).toLocaleString();if(distance&&autoNext){const next=filtered.find(c=>c.id!==card.id);if(next)choose(next.id);}}catch(e){message=String(e);}finally{busy=false;}
+  const card=selected;busy=true;try{const updated=await reviewCard(card.id,card.updatedAt,value,{solved,wrong,hints});cards=cards.map(c=>c.id===updated.id?updated:c);graded=true;now=Date.now();message='Review saved. Next due: '+new Date(updated.progress!.due).toLocaleString();if(distance&&autoNext){const i=filtered.findIndex(c=>c.id===card.id),next=i<0?filtered[0]:filtered[i+1];if(next)choose(next.id);}}catch(e){message=String(e);}finally{busy=false;}
  }
  async function erase(){if(!selected||busy||!confirm('Delete this card from this device?'))return;busy=true;try{await removeCard(selected.id,selected.updatedAt);message='Card deleted.';await refresh();}catch(e){message=String(e);}finally{busy=false;}}
  async function download(){try{const raw=encodeCardCollection(await listCards());const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='chess-cards-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message='Card collection exported. Keep it private; it contains answers.';}catch(e){message=String(e);}}
