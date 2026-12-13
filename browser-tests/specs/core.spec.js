@@ -26,7 +26,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards']){
+ for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards','players']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
@@ -905,4 +905,42 @@ test('save a position card with a legal answer, practise it, reload and merge it
  await page.getByLabel('Import cards JSON',{exact:true}).setInputFiles(file);
  await page.getByRole('button',{name:'Merge cards',exact:true}).click();
  await expect(page.getByRole('status')).toContainText('Added 0 cards; kept 1 matching IDs.');
+});
+
+
+test('saved player match retains stable identity through game completion, rename and rematch',async({page})=>{
+ await go(page,'players');
+ for(const name of ['Alex','Morgan']){
+  await page.getByLabel('Player name',{exact:true}).fill(name);
+  await page.getByRole('button',{name:'Add player',exact:true}).click();
+  await expect(page.locator('.players')).toContainText(name);
+ }
+ await page.getByLabel('First player',{exact:true}).selectOption({label:await page.getByLabel('First player',{exact:true}).locator('option').filter({hasText:'Alex'}).textContent()});
+ await page.getByLabel('Second player',{exact:true}).selectOption({label:await page.getByLabel('Second player',{exact:true}).locator('option').filter({hasText:'Morgan'}).textContent()});
+ await page.getByRole('link',{name:'Set up a new match',exact:true}).click();
+ await expect(page.getByLabel('White player',{exact:true})).toBeVisible();
+ const white=await page.getByLabel('White player',{exact:true}).inputValue(),black=await page.getByLabel('Black player',{exact:true}).inputValue();
+ expect(white).not.toBe(black);expect(white).not.toBe('');
+ await page.getByLabel('Black player',{exact:true}).selectOption(white);
+ await expect(page.getByRole('button',{name:'New chess game',exact:true})).toBeDisabled();
+ await page.getByLabel('Black player',{exact:true}).selectOption(black);
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'f2','f3');await move(page,'e7','e5');await move(page,'g2','g4');await move(page,'d8','h4');
+ await expect(page.getByText('Game ended: 0-1',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Rematch',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Rematch',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await go(page,'players');
+ await page.getByLabel('First player',{exact:true}).selectOption(white);
+ await page.getByLabel('Second player',{exact:true}).selectOption(black);
+ await expect(page.locator('.history .match')).toHaveCount(2);
+ await expect(page.locator('.metrics > div').filter({hasText:'Losses'})).toContainText('1');
+ await expect(page.locator('.metrics > div').filter({hasText:'Unfinished / unknown'})).toContainText('1');
+ await page.locator('.player').filter({hasText:'Alex'}).getByRole('button',{name:'Edit',exact:true}).click();
+ await page.getByLabel('Player name',{exact:true}).fill('Alex renamed');
+ await page.getByRole('button',{name:'Save changes',exact:true}).click();
+ await expect(page.locator('.players')).toContainText('Alex renamed');
+ await expect(page.locator('.history .match')).toHaveCount(2);
+ await expect(page.locator('.history')).toContainText('Alex vs Morgan');
 });
