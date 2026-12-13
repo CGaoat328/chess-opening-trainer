@@ -5,6 +5,7 @@ import {replay} from '$lib/local-play/checkers';
 import {validateLine,type Line} from '$lib/repertoire/model';
 import type {Game} from '$lib/personal-history/history';
 import {validPlayerRefs,type PlayerRefs} from '$lib/players/model';
+import {validClock,validEnd} from '$lib/local-play/clock';
 import {validSeriesGame} from '$lib/players/series';
 import {VERSION,reportId,validReport,signature,type SavedReport} from '$lib/bulk-analysis/model';
 import type {Progress} from '$lib/personal-puzzles/schedule';
@@ -32,6 +33,8 @@ export function decode(raw:string):Backup{
  require(!!g.id&&['1-0','0-1','1/2-1/2','*'].includes(String(g.result)),'Invalid game ID or result');
  require(validPlayerRefs(g as PlayerRefs)&&((g.whitePlayerId===undefined&&g.blackPlayerId===undefined)||g.source==='local'),'Invalid recreational player references');
  require(validSeriesGame(g as unknown as Game),'Invalid match series metadata');
+ require(g.clock===undefined||(g.source==='local'&&g.variant!=='checkers'&&g.mode!=='computer'&&validClock(g.clock)),'Invalid local chess clock');
+ require(g.recordedEnd===undefined||(g.source==='local'&&validEnd(g.recordedEnd)&&g.recordedEnd.result===g.result&&(!['time','time-draw'].includes(g.recordedEnd.reason)||g.clock!==undefined)),'Invalid recorded game result');
  require(g.variant===undefined||g.variant==='chess'||g.variant==='checkers','Unsupported game type');
  require(g.mode===undefined||['local','computer','record'].includes(String(g.mode)),'Invalid mode');
  require(g.humanColor===undefined||['white','black'].includes(String(g.humanColor)),'Invalid color');
