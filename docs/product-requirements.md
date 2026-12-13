@@ -107,7 +107,7 @@ See [position card design](product-ux.md#position-cards-and-puzzle-image-sharing
 | U13 | Separate host/player/presenter/spectator permissions and hidden answers, reconnect without stale moves | S | E if rooms used | C |
 | U14 | Group teaching, private guesses, advanced queues, durable room checkpoint recovery | P | O | Partial |
 | U15 | Electronic-board support, native packaging, global search/command palette and advanced workspace profiles | P | D | New |
-| U16 | First-class narrow desktop split-window play/study/puzzles at normal browser zoom: all 64 squares and edge coordinates visible, no horizontal clipping behind scrollbar or chrome, compact navigation and reachable essential actions | U | E | Partial |
+| U16 | First-class desktop full-screen, 50/50 split and narrow side-by-side split-window play/study/puzzles at normal browser zoom: all 64 squares and edge coordinates visible, no horizontal clipping behind scrollbar or chrome, compact navigation and reachable essential actions; preserve state during resizing | U | E | Partial |
 
 ## 7. Engineering and data constraints
 
