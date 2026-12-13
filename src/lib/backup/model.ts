@@ -15,7 +15,10 @@ import {decodeEvents,type DrillEvent} from '$lib/repertoire/mastery';
 import {validPreferences,type Preferences} from '$lib/board/preferences';
 import {validReviewEvent,type ReviewEvent} from '$lib/personal-puzzles/events';
 import {decodeWorkspaces,type Workspace} from '$lib/analysis/workspace';
-export type Backup={format:'personal-chess-backup';version:1;createdAt:string;games:Game[];repertoire:Line[];reports:SavedReport[];progress:Progress[];accounts:string;trainingLog?:TrainingLog;drillEvents?:DrillEvent[];reviewEvents?:ReviewEvent[];boardPreferences?:Preferences;workspaces?:Workspace[]};
+import {decodeProfiles,type PlayerProfile} from '$lib/players/model';
+import {decodeCardCollection,type SavedCard} from '$lib/board/card-collection';
+import {decodeLearning} from '$lib/lessons/learning';
+export type Backup={format:'personal-chess-backup';version:1|2;createdAt:string;games:Game[];repertoire:Line[];reports:SavedReport[];progress:Progress[];accounts:string;trainingLog?:TrainingLog;drillEvents?:DrillEvent[];reviewEvents?:ReviewEvent[];boardPreferences?:Preferences;workspaces?:Workspace[];players?:PlayerProfile[];cards?:SavedCard[];learning?:string[]};
 const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const text=(x:unknown):x is string=>typeof x==='string';
 const number=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
@@ -26,7 +29,7 @@ export function decode(raw:string):Backup{
  try{b=JSON.parse(raw.replace(/^\uFEFF/,''));}
  catch{throw Error('Damaged JSON. Select an intact backup or export a fresh copy.');}
  require(object(b)&&b.format==='personal-chess-backup', 'Unrecognized backup. Choose a trainer backup file.');
- require(b.version===1,'Unsupported backup version. Open it with a compatible trainer or update the app.');
+ require(b.version===1||b.version===2,'Unsupported backup version. Open it with a compatible trainer or update the app.');
  require(text(b.createdAt)&&text(b.accounts)&&Array.isArray(b.games)&&Array.isArray(b.repertoire)&&Array.isArray(b.reports)&&Array.isArray(b.progress),'Incomplete backup');
  require(Number.isFinite(Date.parse(b.createdAt)),'Invalid backup date');
  parseAccounts(b.accounts);
@@ -67,6 +70,10 @@ export function decode(raw:string):Backup{
  if(b.boardPreferences!==undefined)require(validPreferences(b.boardPreferences),'Invalid board preferences');
  if(b.reviewEvents!==undefined){require(Array.isArray(b.reviewEvents)&&b.reviewEvents.every(validReviewEvent),'Invalid review events');unique(b.reviewEvents,'review event');}
  if(b.workspaces!==undefined)b.workspaces=decodeWorkspaces(JSON.stringify(b.workspaces));
+ if(b.version===1)require(b.players===undefined&&b.cards===undefined&&b.learning===undefined,'Extended backup requires version 2');
+ if(b.players!==undefined)b.players=decodeProfiles(JSON.stringify({format:'oct-player-profiles',version:1,players:b.players}));
+ if(b.cards!==undefined)b.cards=decodeCardCollection(JSON.stringify({format:'oct-position-cards',version:2,cards:b.cards}));
+ if(b.learning!==undefined)b.learning=decodeLearning(JSON.stringify(b.learning));
  const backup=b as unknown as Backup;unique(backup.games,'game');unique(backup.repertoire,'repertoire');unique(backup.reports,'report');unique(backup.progress,'progress');return backup;
 }
 export function missing<T extends {id:string}>(incoming:T[],existing:T[]){const ids=new Set(existing.map(r=>r.id));return incoming.filter(r=>!ids.has(r.id));}
