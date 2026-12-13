@@ -5,7 +5,11 @@ See [contributor guidance](../AGENTS.md) and [architecture decisions](architectu
 
 ## Product consolidation — next delivery gate
 
-The [product requirements register](product-requirements.md) is open for owner review. The [foundation audit](foundation-audit.md) confirms upstream reuse and maps overlapping routes; it is source-level only. Follow [workflow-led delivery and acceptance](workflow-acceptance.md) for the next work: scope review, rendered baseline comparison and reversible reference prototype before broad refactoring or speculative feature expansion. Existing numbered phases below remain implementation history and release evidence; their technical constraints and unresolved acceptance are not waived. The position-card requirement is recorded, not implemented. No production deployment or sync activation.
+The [product requirements register](product-requirements.md) is open for owner review. The [foundation audit](foundation-audit.md) confirms upstream reuse and maps overlapping routes; it is source-level only. Follow [workflow-led delivery and acceptance](workflow-acceptance.md) for the next work: scope review, rendered baseline comparison and reversible reference prototype before broad refactoring or speculative feature expansion. Existing numbered phases below remain implementation history and release evidence; their technical constraints and unresolved acceptance are not waived. The stacked candidate includes position cards with PNG export, a single authored answer line and review progress. Alternative answers and physical sharing acceptance remain open. No production deployment or sync activation.
+
+## Stabilization on 13 December 2026
+
+The [engineering handover](local-first-handover.md) records the actual PR ancestry, failing runs, fixes and remaining work. Use the refined Analysis workspace as the reference across desktop, split and narrow windows. Prioritize the [release gates](release-acceptance.md) before extending the prototype. Keep the hosted sync branch separate.
 
 ## Baseline on 12 December 2026
 

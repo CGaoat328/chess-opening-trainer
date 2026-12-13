@@ -1,5 +1,7 @@
 # Release acceptance — local-first candidate
 
+See the [13 December engineering handover](local-first-handover.md) for the consolidated candidate and subsequent evidence. Earlier results apply only to their recorded revisions.
+
 This is an evidence register, not a declaration of release readiness. Record the exact commit and result for each check. Historical successful runs do not certify a different build. Use synthetic data for testing; do not put private game histories, backups, credentials, room tokens or personal screenshots in Git.
 
 ## Scope and release decision

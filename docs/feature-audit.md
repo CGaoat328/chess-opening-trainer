@@ -1,5 +1,7 @@
 # Phase 114 — feature coverage audit (12 December 2026)
 
+See the [13 December engineering handover](local-first-handover.md) for the consolidated candidate and subsequent evidence. Earlier results apply only to their recorded revisions.
+
 Reviewed the candidate through de86c0d and its subsequent secure-context backup fix against the project requirements. This is an implementation/evidence inventory, not a declaration of completed product acceptance. The local-first release, optional hosted room service and automatic synchronization are different scopes.
 
 | Requirement | Implemented path and evidence | Remaining boundary |
