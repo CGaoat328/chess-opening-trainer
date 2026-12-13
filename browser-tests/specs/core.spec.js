@@ -1097,6 +1097,10 @@ test('round-robin tournament saves a pairing and derives standings from the reco
  await expect(page.getByLabel('White player',{exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Player names',exact:true}).click();
+ await expect(page.getByLabel('White',{exact:true})).toBeDisabled();
+ await expect(page.getByLabel('Black',{exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Player names',exact:true}).click();
  await move(page,'e2','e4');
  await page.getByText('Finish game',{exact:true}).click();
  page.once('dialog',d=>d.accept());
@@ -1226,4 +1230,28 @@ test('home tool finder exposes direct navigation without expanding every menu',a
  await expect(finder.getByRole('status')).toHaveText('1 matching tools');
  await finder.getByRole('link',{name:/Checkers editor/}).click();
  await expect(page.getByRole('heading',{name:'Checkers editor',exact:true})).toBeVisible();
+});
+
+
+test('large opponent breakdown paginates and searches without dropping games',async({page})=>{
+ const records=Array.from({length:121},(_,i)=>'[Event "Scale fixture '+i+'"]\n[Date "2025.01.01"]\n[White "ScalePlayer"]\n[Black "Opponent'+String(i).padStart(3,'0')+'"]\n[Result "1-0"]\n\n1. e4 e5 1-0').join('\n\n');
+ await go(page,'my-games');
+ await page.locator('input[type=file]').setInputFiles({name:'scale-groups.pgn',mimeType:'text/plain',buffer:Buffer.from(records)});
+ await expect(page.getByText(/Finished: 121 new games/)).toBeVisible();
+ await page.evaluate(()=>localStorage.setItem('personal-explorer-accounts','pgn:ScalePlayer'));
+ await go(page,'statistics');
+ await expect(page.getByText(/121 unique matching standard chess games/)).toBeVisible();
+ await page.getByLabel('Group by',{exact:true}).selectOption('opponent');
+ await expect(page.getByText('121 / 121 groups · CSV exports all groups',{exact:true})).toBeVisible();
+ await expect(page.locator('button.group-link')).toHaveCount(50);
+ await page.getByRole('button',{name:'Next groups',exact:true}).click();
+ await expect(page.locator('button.group-link')).toHaveCount(50);
+ await page.getByRole('button',{name:'Next groups',exact:true}).click();
+ await expect(page.locator('button.group-link')).toHaveCount(21);
+ await expect(page.getByRole('button',{name:'Next groups',exact:true})).toBeDisabled();
+ await page.getByLabel('Find a group',{exact:true}).fill('Opponent120');
+ await expect(page.locator('button.group-link')).toHaveCount(1);
+ await page.getByRole('button',{name:'Opponent120',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Games · Opponent120',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Analyze',exact:true})).toHaveCount(1);
 });
