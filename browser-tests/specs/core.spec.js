@@ -499,7 +499,10 @@ test('branch practice accepts an alternative saved move without writing exact re
  await expect(page.getByRole('heading',{name:'Branch repertoire practice'})).toBeVisible();
  await move(page,'e2','e4');await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Show hint',exact:true}).click();
  await page.getByRole('link',{name:'OpenChessTrainer home'}).click();
+ await expect(page).toHaveURL(/\/chess-opening-trainer\/$/);
+ await expect(page.getByRole('heading',{name:'OpenChessTrainer',exact:true})).toBeVisible();
  await page.goBack();
+ await expect(page).toHaveURL(/\/repertoire$/);
  await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();
  await expect(page.getByText('Incorrect moves: 0 · Hints: 1 · Backtracks: 0')).toBeVisible();
  await move(page,'g1','f3');
