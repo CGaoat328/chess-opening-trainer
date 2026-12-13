@@ -21,7 +21,7 @@ describe('board editor',()=>{
  it('requires missing pawns for additional queens and same-colour bishops',()=>{
   expect(validateEditorPosition(parseEditorFen('7k/8/8/8/8/QQ6/PPPPPPPP/K7 w - - 0 1')).valid).toBe(false);
   expect(validateEditorPosition(parseEditorFen('7k/8/8/8/8/QQ6/1PPPPPPP/K7 w - - 0 1')).valid).toBe(true);
-  expect(validateEditorPosition(parseEditorFen('7k/8/8/8/8/B1B5/PPPPPPPP/K7 w - - 0 1')).valid).toBe(false);
+  expect(validateEditorPosition(parseEditorFen('8/7k/8/8/8/B1B5/PPPPPPPP/K7 w - - 0 1')).valid).toBe(false);
  });
  it('accepts an ordinary composed position with side to move in check',()=>{
   expect(validateEditorPosition(parseEditorFen('4r2k/8/8/8/8/8/8/4K3 w - - 0 1')).valid).toBe(true);
