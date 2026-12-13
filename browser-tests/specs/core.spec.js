@@ -31,7 +31,7 @@ test('navigation and responsive route layout',async({page})=>{
  }
 });
 test('analysis legal moves and branching variation tree',async({page})=>{
- await go(page,'analysis');await move(page,'e2','e4');await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Previous move',exact:true}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'c7','c5');await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
+ await go(page,'analysis');await move(page,'e2','e4');await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Previous move',exact:true}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'c7','c5');await page.getByText('Full move tree',{exact:true}).click();await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
 });
 test('PGN import, duplicate protection and backup restore',async({page,context})=>{
  await go(page,'my-games');const file={name:'fixture.pgn',mimeType:'text/plain',buffer:Buffer.from(fixture)};
@@ -215,12 +215,12 @@ test('portable board preferences preserve local settings unless explicitly repla
 
 test('saved analysis workspace retains branches and transfers through backup',async({page,context})=>{
  await go(page,'analysis');await move(page,'e2','e4');await expect(page.getByText('1 plies',{exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Previous move',exact:true}).click();await move(page,'c7','c5');await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Previous move',exact:true}).click();await move(page,'c7','c5');await page.getByText('Full move tree',{exact:true}).click();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByLabel('Workspace name',{exact:true}).fill('Opening branches');await page.getByLabel('Workspace notes',{exact:true}).fill('Compare replies');await page.getByRole('button',{name:'Flip',exact:true}).click();
  await page.getByRole('button',{name:'Save new workspace'}).click();await expect(page.getByText('Workspace saved.',{exact:true})).toBeVisible();
- await page.reload();await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByLabel('Workspace notes',{exact:true})).toHaveValue('Compare replies');await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);
+ await page.reload();await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await page.getByText('Full move tree',{exact:true}).click();await expect(page.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();await expect(page.getByText('2 plies',{exact:true})).toBeVisible();await expect(page.getByLabel('Workspace notes',{exact:true})).toHaveValue('Compare replies');await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);
  await go(page,'backup');const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup'}).click();const file=await (await pending).path();
- const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');for(const n of [1,0]){await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(new RegExp('Added '+n+' analysis workspaces'))).toBeVisible();}await go(p,'analysis');await p.getByRole('button',{name:'All tools',exact:true}).click();await p.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await expect(p.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(p.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();}finally{await other.close();}
+ const other=await context.browser().newContext({acceptDownloads:true});try{const p=await other.newPage();await go(p,'backup');for(const n of [1,0]){await p.locator('input[type=file]').setInputFiles(file);await p.getByRole('button',{name:'Merge into this device'}).click();await expect(p.getByText(new RegExp('Added '+n+' analysis workspaces'))).toBeVisible();}await go(p,'analysis');await p.getByRole('button',{name:'All tools',exact:true}).click();await p.getByRole('button',{name:'Opening branches · 3 moves',exact:true}).click();await p.getByText('Full move tree',{exact:true}).click();await expect(p.getByRole('button',{name:'1… e5',exact:true})).toBeVisible();await expect(p.getByRole('button',{name:'1… c5',exact:true})).toBeVisible();}finally{await other.close();}
 });
 test('device name persists without cloud configuration',async({page})=>{
  await go(page,'settings');await expect(page.getByText('Cloud sign-in is not configured.',{exact:false})).toBeVisible();await page.getByLabel('Device name',{exact:true}).fill('My laptop');await page.getByRole('button',{name:'Save device name'}).click();await expect(page.getByText('Device name saved locally.')).toBeVisible();await page.reload();await expect(page.getByLabel('Device name',{exact:true})).toHaveValue('My laptop');
@@ -259,7 +259,7 @@ test('shared local chess board retains saved games and orientation controls',asy
 });
 
 test('analysis notation branches and position annotations survive workspace and backup',async({page,context})=>{
- await go(page,'analysis');await page.getByText('Position annotations (0)',{exact:true}).click();
+ await go(page,'analysis');await page.getByRole('button',{name:'All tools',exact:true}).click();await page.getByText('Position annotations (0)',{exact:true}).click();
  await page.getByLabel('Annotation from').fill('e2');await page.getByLabel('Annotation to').fill('e4');await page.getByRole('button',{name:'Toggle annotation'}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  await move(page,'e2','e4');await expect(page.getByText('Position annotations (0)',{exact:true})).toBeVisible();await page.getByLabel('Annotation from').fill('e4');await page.getByRole('button',{name:'Toggle annotation'}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  await move(page,'e7','e5');await expect(page.getByRole('button',{name:'Go to 1... e5',exact:true})).toHaveAttribute('aria-current','step');await page.getByRole('button',{name:'Go to 1. e4',exact:true}).click();await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
@@ -270,7 +270,7 @@ test('analysis notation branches and position annotations survive workspace and 
 });
 test('desktop analysis right-click circle stays with its position',async({page})=>{
  test.skip(test.info().project.name!=='desktop-chromium','Physical mouse drawing requires desktop');
- await go(page,'analysis');const board=page.locator('cg-board').first();await expect(board).toBeVisible();await board.scrollIntoViewIfNeeded();const b=await board.boundingBox();if(!b)throw Error('Missing board');
+ await go(page,'analysis');await page.getByRole('button',{name:'All tools',exact:true}).click();const board=page.locator('cg-board').first();await expect(board).toBeVisible();await board.scrollIntoViewIfNeeded();const b=await board.boundingBox();if(!b)throw Error('Missing board');
  await board.evaluate(el=>{const r=el.getBoundingClientRect(),y=r.top+r.height*6.5/8;if(y<12||y>innerHeight-12)window.scrollBy(0,y-innerHeight/2);});const rect=await board.boundingBox();if(!rect)throw Error('Missing board after scroll');await page.mouse.move(rect.x+rect.width*4.5/8,rect.y+rect.height*6.5/8);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));await page.mouse.down({button:'right'});await page.mouse.up({button:'right'});await expect(page.getByText('Position annotations (1)',{exact:true})).toBeVisible();
  // Same-task down/up deliberately happens before an animation frame. Repeat to toggle off and on.
  for(const count of [0,1]){await board.evaluate(el=>{const r=el.getBoundingClientRect(),clientX=r.left+r.width*4.5/8,clientY=r.top+r.height*6.5/8;el.dispatchEvent(new MouseEvent('mousedown',{button:2,buttons:2,clientX,clientY,bubbles:true,cancelable:true}));el.dispatchEvent(new MouseEvent('mouseup',{button:2,buttons:0,clientX,clientY,bubbles:true,cancelable:true}));});await expect(page.getByText('Position annotations ('+count+')',{exact:true})).toBeVisible();}
@@ -318,7 +318,7 @@ test('PDN files validate before saving, replay and round trip without duplicates
 });
 
 test('position notes and tap arrows follow the selected move',async({page})=>{
- await go(page,'analysis');
+ await go(page,'analysis');await page.getByRole('button',{name:'Notes',exact:true}).click();
  const note=page.getByLabel('Position note',{exact:true});
  await note.fill('Root');
  await move(page,'e2','e4');
@@ -483,7 +483,7 @@ test('branch practice accepts an alternative saved move without writing exact re
 
 
 test('navigation menus stay inside narrow viewport and Escape restores focus',async({page})=>{
- await go(page,'dashboard');const nav=page.getByRole('navigation',{name:'Main navigation'});const settings=nav.getByText('Settings',{exact:true});await settings.click();const link=nav.getByRole('link',{name:'Backup & restore'});await expect(link).toBeVisible();const box=await link.boundingBox();const viewport=page.viewportSize();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(viewport.width+1);await page.keyboard.press('Escape');await expect(link).toBeHidden();await expect(settings).toBeFocused();await settings.click();await link.click();await expect(nav.getByRole('link',{name:'Backup & restore'})).toBeHidden();});
+ await go(page,'dashboard');const menu=page.getByRole('button',{name:'Main menu',exact:true});if(await menu.isVisible())await menu.click();const nav=page.getByRole('navigation',{name:'Main navigation'});const settings=nav.getByText('Settings',{exact:true});await settings.click();const link=nav.getByRole('link',{name:'Backup & restore'});await expect(link).toBeVisible();const box=await link.boundingBox();const viewport=page.viewportSize();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(viewport.width+1);await page.keyboard.press('Escape');await expect(link).toBeHidden();await expect(settings).toBeFocused();await settings.click();await link.click();await expect(nav.getByRole('link',{name:'Backup & restore'})).toBeHidden();});
 
 
 test('distance puzzle controls reject illegal input and confirm a legal dictated move',async({page})=>{
@@ -497,7 +497,7 @@ test('distance puzzle controls reject illegal input and confirm a legal dictated
 
 
 test('shared distance analysis commands create and navigate a legal variation',async({page})=>{
- await go(page,'analysis');await page.getByRole('button',{name:'Distance analysis mode'}).click();const region=page.getByRole('region',{name:'Distance practice controls'});
+ await go(page,'analysis');await page.getByText('Options',{exact:true}).click();await page.getByRole('button',{name:'Distance analysis mode'}).click();const region=page.getByRole('region',{name:'Distance practice controls'});
  await region.getByLabel('Enter or dictate move').fill('e2 e4');await region.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
  await region.getByLabel('Enter or dictate move').fill('previous move');await region.getByRole('button',{name:'Confirm command'}).click();await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
  await region.getByLabel('Enter or dictate move').fill('hint');await expect(region.getByText('Unavailable: hint',{exact:true})).toBeVisible();await expect(region.getByRole('button',{name:'Confirm move'})).toBeDisabled();
@@ -588,7 +588,7 @@ test('teaching coordinates follow orientation and survive settings reload',async
  await expect(frame.locator('.ranks.right span')).toHaveText(['1','2','3','4','5','6','7','8']);
  await page.getByRole('button',{name:'Save settings',exact:true}).click();
  await page.reload();await expect(style).toHaveValue('outside');
- await go(page,'analysis');await expect(page.locator('.board-frame.outside')).toBeVisible();
+ await go(page,'analysis');await page.getByRole('button',{name:'Notes',exact:true}).click();await expect(page.locator('.board-frame.outside')).toBeVisible();
  await page.getByRole('button',{name:'Tap to mark',exact:true}).click();
  const board=await page.locator('cg-board').boundingBox(),overlay=await page.locator('.tap-grid').boundingBox();
  expect(Math.abs(board.x-overlay.x)).toBeLessThan(2);expect(Math.abs(board.y-overlay.y)).toBeLessThan(2);
@@ -616,6 +616,8 @@ test('analysis workspace panels reveal only relevant tools and retain current br
  await expect(page.getByRole('heading',{name:'Move notation',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Stockfish',exact:true})).toBeHidden();
  await expect(page.getByLabel('Workspace name',{exact:true})).toBeHidden();
+ await expect(page.getByLabel('Position note',{exact:true})).toBeHidden();
+ await expect(page.locator('details').filter({has:page.getByText('Full move tree',{exact:true})})).not.toHaveAttribute('open','');
  await move(page,'e2','e4');await move(page,'e7','e5');
  await page.getByRole('button',{name:'Previous move',exact:true}).click();await move(page,'c7','c5');
  await panels.getByRole('button',{name:'Explorer',exact:true}).click();
@@ -624,6 +626,8 @@ test('analysis workspace panels reveal only relevant tools and retain current br
  await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
  await panels.getByRole('button',{name:'Engine',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Stockfish',exact:true})).toBeVisible();
+ await panels.getByRole('button',{name:'Notes',exact:true}).click();
+ await page.getByLabel('Position note',{exact:true}).fill('Panel note fixture');
  await panels.getByRole('button',{name:'Library',exact:true}).click();
  await expect(page.getByLabel('Workspace name',{exact:true})).toBeVisible();
  await page.getByLabel('Workspace name',{exact:true}).fill('Panel switch fixture');
@@ -632,6 +636,8 @@ test('analysis workspace panels reveal only relevant tools and retain current br
  await expect(page.getByRole('button',{name:'Select alternative e5'})).toBeVisible();
  await panels.getByRole('button',{name:'Library',exact:true}).click();
  await expect(page.getByLabel('Workspace name',{exact:true})).toHaveValue('Panel switch fixture');
+ await panels.getByRole('button',{name:'Notes',exact:true}).click();
+ await expect(page.getByLabel('Position note',{exact:true})).toHaveValue('Panel note fixture');
 });
 
 
