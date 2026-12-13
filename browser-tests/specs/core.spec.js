@@ -966,3 +966,33 @@ test('custom chess position is explicitly started, saved, and rematched with swa
  await expect(page.getByLabel('White',{exact:true})).toHaveValue('Black');
  await expect(page.getByLabel('Black',{exact:true})).toHaveValue('White');
 });
+
+
+test('fixed match series alternates colours and restores the latest round from match history',async({page})=>{
+ await go(page,'players');
+ for(const name of ['Series A','Series B']){
+  await page.getByLabel('Player name',{exact:true}).fill(name);
+  await page.getByRole('button',{name:'Add player',exact:true}).click();
+  await expect(page.locator('.players')).toContainText(name);
+ }
+ await page.getByRole('link',{name:'Set up a new match',exact:true}).click();
+ await expect(page.getByLabel('White player',{exact:true})).toBeVisible();
+ const first=await page.getByLabel('White player',{exact:true}).inputValue(),second=await page.getByLabel('Black player',{exact:true}).inputValue();
+ await page.getByLabel('Match length',{exact:true}).selectOption('3');
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.locator('.series-score')).toContainText('Round 1');
+ await move(page,'f2','f3');await move(page,'e7','e5');await move(page,'g2','g4');await move(page,'d8','h4');
+ await expect(page.getByRole('button',{name:'Start next round',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Start next round',exact:true}).click();
+ await expect(page.locator('.series-score')).toContainText('Round 2');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Player names',exact:true}).click();
+ await expect(page.getByLabel('White',{exact:true})).toHaveValue('Series B');
+ await expect(page.getByLabel('Black',{exact:true})).toHaveValue('Series A');
+ await go(page,'players');
+ await page.getByLabel('First player',{exact:true}).selectOption(first);
+ await page.getByLabel('Second player',{exact:true}).selectOption(second);
+ await page.getByRole('link',{name:'Resume series',exact:true}).click();
+ await expect(page.locator('.series-score')).toContainText('Round 2');
+ await expect(page.locator('.series-score')).toContainText('Series A 0 – 1 Series B');
+});
