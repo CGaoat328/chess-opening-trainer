@@ -165,3 +165,29 @@ test('plain LAN backup export is explicit and never bypasses a supplied checksum
  await expect(page.getByText(/SHA-256 requires a secure browser context/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Merge into this device'})).toHaveCount(0);
 });
+
+
+test('consolidated restore rolls back new collections on quota failure and retries without duplication',async({page})=>{
+ const legacy=JSON.parse(file.buffer.toString());
+ const data={...legacy,version:2,players:[{id:'00000000-0000-4000-8000-000000000001',name:'Restore fixture',createdAt:1,updatedAt:1,archived:false}],cards:[{id:'restore-card',createdAt:1,updatedAt:2,title:'Restore fixture card',collection:'Acceptance',source:{fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',orientation:'white'},options:{mode:'challenge',orientation:'white',question:'Find a central move',includeMoves:false,theme:'green'},answer:{uci:'e2e4',continuation:['e7e5','g1f3'],explanation:'Synthetic fixture'},progress:{id:'restore-card',due:86400001,interval:1,streak:1,reviews:1,solved:1,wrong:0,hints:0,lastReviewed:1}}],learning:['pawn','white-e4']};
+ const extended={...file,name:'consolidated.json',buffer:Buffer.from(JSON.stringify(data))};
+ await page.goto('./backup');
+ await page.locator('input[type=file]').setInputFiles(extended);await preview(page);
+ await expect(page.getByRole('button',{name:'Merge into this device'})).toBeEnabled();
+ await page.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='oct.learning.v1')throw new DOMException('Simulated lesson quota','QuotaExceededError');return original.call(this,key,value);};});
+ await page.getByRole('button',{name:'Merge into this device'}).click();
+ await expect(page.getByText(/Free device space/)).toBeVisible();
+ expect(await page.evaluate(()=>localStorage.getItem('oct-restore-pending-v1'))).toBeNull();
+ const readExport=async()=>{const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup',exact:true}).click();const {readFile}=await import('node:fs/promises');return JSON.parse(await readFile(await(await pending).path(),'utf8'));};
+ const rolledBack=await readExport();
+ for(const key of ['games','players','cards','learning'])expect(rolledBack[key]).toEqual([]);
+ expect(rolledBack.accounts).toBe('');
+ await page.reload();
+ for(const count of [1,0]){
+  await page.locator('input[type=file]').setInputFiles(extended);await preview(page);
+  await page.getByRole('button',{name:'Merge into this device'}).click();
+  await expect(page.getByText(new RegExp('Restored '+count+' games'))).toBeVisible();
+ }
+ const recovered=await readExport();
+ for(const key of ['games','players','cards','learning','accounts'])expect(recovered[key]).toEqual(data[key]);
+});
