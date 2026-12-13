@@ -21,7 +21,7 @@ export function cardPosition(source:CardSource){
  }
  if(replay.fen()!==final.fen())throw Error('Position differs from its move history.');
  const terminal=replay.isGameOver();
- return {parsed,final,history,terminal,status:replay.isCheckmate()?'Checkmate':replay.isStalemate()?'Stalemate':terminal?'Draw':(parsed.turn==='w'?'White':'Black')+' to move',proven:hasPath&&new Chess(source.root).fen()===DEFAULT_POSITION};
+ return {parsed,final,replay,history,terminal,status:replay.isCheckmate()?'Checkmate':replay.isStalemate()?'Stalemate':terminal?'Draw':(parsed.turn==='w'?'White':'Black')+' to move',proven:source.root!==undefined&&new Chess(source.root).fen()===DEFAULT_POSITION};
 }
 export function cardSquares(orientation:'white'|'black'){
  const files=(orientation==='white'?'abcdefgh':'hgfedcba').split('');
