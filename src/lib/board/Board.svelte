@@ -51,6 +51,9 @@
 	let el: HTMLElement;
 	let cg: Api | undefined;
 	let previousFen: string | undefined;
+	let outside=$derived($preferences.coordinates&&$preferences.coordinateStyle==='outside');
+	let files=$derived((orientation==='white'?'abcdefgh':'hgfedcba').split(''));
+	let ranks=$derived((orientation==='white'?'87654321':'12345678').split(''));
 
 	function config(): Config {
 		return {
@@ -114,7 +117,17 @@
 	});
 </script>
 
-<div class="board" class:interactive={!!movableColor||allowDrawing} bind:this={el}></div>
+<div class="board-frame" class:outside>
+ {#if outside}
+  <div class="files top" aria-hidden="true">{#each files as file}<span>{file}</span>{/each}</div>
+  <div class="ranks left" aria-hidden="true">{#each ranks as rank}<span>{rank}</span>{/each}</div>
+ {/if}
+ <div class="board" class:interactive={!!movableColor||allowDrawing} class:largeCoordinates={$preferences.coordinates&&$preferences.coordinateStyle==='large'} bind:this={el}></div>
+ {#if outside}
+  <div class="ranks right" aria-hidden="true">{#each ranks as rank}<span>{rank}</span>{/each}</div>
+  <div class="files bottom" aria-hidden="true">{#each files as file}<span>{file}</span>{/each}</div>
+ {/if}
+</div>
 
 <style>
 	.board {
@@ -122,4 +135,13 @@
 		aspect-ratio: 1;
 	}
 	.board.interactive { touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
+ .board-frame{width:100%;aspect-ratio:1;min-width:0}
+ .board-frame.outside{display:grid;grid-template-columns:var(--gutter) minmax(0,1fr) var(--gutter);grid-template-rows:var(--gutter) minmax(0,1fr) var(--gutter);--gutter:clamp(16px,3.3vw,24px);background:var(--panel);border-radius:4px;overflow:hidden}
+ .outside .board{grid-area:2/2;min-width:0;min-height:0;align-self:stretch}
+ .files,.ranks{display:grid;text-align:center;align-items:center;color:var(--text);font-weight:700;font-size:clamp(12px,2.8vw,18px);line-height:1;user-select:none;pointer-events:none;font-variant-numeric:tabular-nums}
+ .files{grid-template-columns:repeat(8,minmax(0,1fr))}.ranks{grid-template-rows:repeat(8,minmax(0,1fr))}
+ .files.top{grid-area:1/2}.files.bottom{grid-area:3/2}.ranks.left{grid-area:2/1}.ranks.right{grid-area:2/3}
+ .board.largeCoordinates :global(.cg-wrap coords){font-size:clamp(12px,2.3vw,18px)}
+ .board.largeCoordinates :global(.cg-wrap coords.files){height:20px;grid-template-rows:20px}
+ .board.largeCoordinates :global(.cg-wrap coords.ranks){width:20px}
 </style>
