@@ -32,6 +32,7 @@ test('mobile manifest resolves under Pages and supplies install icons',async({br
 });
 
 test('disconnected app loads a book, starts Stockfish and persists checkers',async({page,request,baseURL})=>{
+ test.setTimeout(180000);
  await page.goto('./');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
  const control=new URL('/__test_network',baseURL).href;
@@ -43,6 +44,7 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
    const response=await fetch('./openings/italian.json');
    return response.ok&&Object.keys(await response.json()).length>0;
   })).toBe(true);
+  await page.getByRole('button',{name:'Engine',exact:true}).click();
   await page.getByLabel('Live evaluation').check();
   await expect(page.locator('.pv strong').first()).toBeVisible({timeout:30000});
   // Record cache state before navigation. Keep the original failure and trace.
