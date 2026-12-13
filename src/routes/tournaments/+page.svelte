@@ -11,8 +11,8 @@
  let saved=$derived(listTournaments(games)),plan=$derived(draft?.id===selected?draft:saved.find(s=>s.plan.id===selected)?.plan),info=$derived(plan?tournamentStatus(plan,games):null);
  function name(id:string){const p=profiles.find(p=>p.id===id);return p?p.name+' · '+id.slice(0,4):'Missing profile · '+id.slice(0,8);}
  function toggle(id:string){roster=roster.includes(id)?roster.filter(x=>x!==id):[...roster,id];}
- async function refresh(){busy=true;try{[profiles,games]=await Promise.all([listProfiles(),readLibraryIndex()]);if(draft&&games.some(g=>g.tournament?.plan.id===draft?.id))draft=null;if(!selected)selected=saved[0]?.plan.id??'';}catch(e){message=String(e);}finally{busy=false;}}
- onMount(()=>{void refresh();});
+ async function refresh(){busy=true;try{[profiles,games]=await Promise.all([listProfiles(),readLibraryIndex()]);if(draft&&games.some(g=>g.tournament?.plan.id===draft?.id))draft=null;if(!selected||(!saved.some(s=>s.plan.id===selected)&&draft?.id!==selected))selected=saved[0]?.plan.id??'';}catch(e){message=String(e);}finally{busy=false;}}
+ onMount(()=>{selected=new URLSearchParams(location.search).get('id')??'';void refresh();});
  function create(){
   const t:Tournament={id:randomId(),title:title.trim(),players:[...roster],kind,legs};
   if(!validTournament(t)){message='Enter a title and choose 3–12 different players.';return;}
