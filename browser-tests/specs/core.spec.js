@@ -845,6 +845,9 @@ test('statistics uses identified completed games and keeps unknown outcomes sepa
  await expect(page.getByText(/1 unknown or incomplete results/)).toBeVisible();
  await expect(page.locator('.metric').filter({hasText:'Score'})).toContainText('100.0%');
  await page.getByLabel('Group by',{exact:true}).selectOption('opponent');
+ await page.getByLabel('Find a group',{exact:true}).fill('missing opponent');
+ await expect(page.getByText('No matching groups.',{exact:true})).toBeVisible();
+ await page.getByLabel('Find a group',{exact:true}).fill('testblack');
  await page.getByRole('button',{name:'TestBlack',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Games · TestBlack',exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Analyze',exact:true})).toHaveCount(2);
@@ -853,6 +856,10 @@ test('statistics uses identified completed games and keeps unknown outcomes sepa
  await page.getByRole('button',{name:'Load saved analysis',exact:true}).click();
  await expect(page.getByText('Saved analysis verified against original game records.',{exact:true})).toBeVisible();
  await expect(page.getByText('No graded own moves at this search budget. Select another budget or run bulk analysis.',{exact:true})).toBeVisible();
+ await page.getByLabel('Search budget per position',{exact:true}).selectOption('300');
+ await expect(page.getByText('Load saved analysis for this search budget.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Load saved analysis',exact:true}).click();
+ await expect(page.getByText('Saved analysis verified against original game records.',{exact:true})).toBeVisible();
 
 });
 
