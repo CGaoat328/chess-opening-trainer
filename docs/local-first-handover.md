@@ -60,3 +60,39 @@ Linux x64, Node 24.22.3, npm 11.19.1, Playwright 1.56.1 with Chromium 141 and We
 | Integrated lockfile | npm audit --package-lock-only with and without --omit=dev | Both found zero vulnerabilities. The lockfile was unchanged throughout stabilization. |
 
 Run the [browser commands](browser-testing.md) on separate root and Pages builds. Use the complete Playwright default suite for all core specs. The [browser workflow](../.github/workflows/browser.yml) describes the previous-beta checkout and the UX comparison. Keep the pilot disabled during ordinary builds. For the separate scale run set RUN_STORAGE_BENCHMARK=1 and pass scale.spec.js to Playwright.
+
+### Additional findings during the combined run
+
+The first LAN suite on 32ec10f passed 30/32. Besides the timed draw failure, WebKit completed compact focus navigation but the Close room button disappeared during cleanup. An independent Chromium probe on 6990f0c opened Room management and navigated back one study position. On receipt of revision 1, the native disclosure closed. The compiled update block assigned the global expansion preference whenever it refreshed the button state. This also affected users who needed to interact with controls between polls.
+
+Commit ae0723b isolates the expansion preference from those updates. Individual native toggles persist across room snapshots. Explicit group changes still update the controls and a new challenge still requests expansion. The same probe stayed open after revision 1. The added compact test checks that the Close room button remains visible across a confirmed revision without exposing the pairing section.
+
+| Revision | Check | Result |
+| --- | --- | --- |
+| 6990f0c | Checkers draw, both checkpoint paths and timed chess draw on Chromium and WebKit | 8/8 passed using the revision checks from 0112234 |
+| bce8bd1 | Full default Pages suite | 180 passed, 13 skipped, 1 failed. Chromium 93 passed, WebKit 87 passed. Both offline-proxy scenarios, navigation and strict coordinate coverage passed where enabled. WebKit remained on Round 1 after clicking Start next round. |
+| ae0723b | Fixed series rerun, unmodified assertion and three fresh WebKit runs on a separate loopback proxy | 3/3 passed. No confirmed cause for the single missed transition. Retain the original failure and monitor CI. No match rules or save guards changed. |
+| ae0723b | Room unit tests, npm run check, npm ci, npm test, root and Pages builds | 101 room tests passed. 0 Svelte errors and warnings. Full unit suite 653 passed, 2 skipped. Both builds passed. |
+| ae0723b | npm --prefix browser-tests test -- --config lan.config.js | 32/32 passed (16 per browser), including focus, manual disclosure, controller and spectator links, stale command handling and checkpoint recovery |
+| ae0723b | npm --prefix browser-tests test -- --config release.config.js | 2/2 passed against previous beta 2bd7da2. No storage clearing. |
+
+The preliminary standalone scale invocation hit a stale Vite preview lock. A redundant sample run also found the test port occupied. Neither started any scenarios. Use one Pages runner at a time with the disconnected proxy and enable scale in that suite.
+
+## Final local candidate · ae0723b
+
+The full Pages rerun used `BASE_PATH=/chess-opening-trainer npm run build` and `RUN_STORAGE_BENCHMARK=1 npm --prefix browser-tests test` on ae0723b61336fdb9035e633922e5aee653615eea. **185 passed, 9 skipped, 0 failed** in 13.4 minutes. Chromium passed 95 and WebKit passed 90. Both passed the fixed match series, strict turn and history checks, menu navigation, restore recovery, disconnected-origin checkers and Stockfish, and scale profiles. Chromium also passed the Analysis split-window sweep. Five skips are existing WebKit exclusions for direct offline emulation and desktop input or resizing. Four were the separate pilot cases.
+
+A second checkout at ae0723b used only the synthetic build values and request interception from [the pilot workflow](../.github/workflows/sync-pilot.yml). `RUN_SYNC_PILOT=1 npm --prefix browser-tests test -- sync-pilot.spec.js` passed 4/4. This exercises the local repertoire pilot. It provides no hosted-service evidence or verification of the separate #15 implementation.
+
+| Synthetic operation at 50,000 games | Chromium ms | WebKit ms |
+| --- | ---: | ---: |
+| Reload My Games | 1166 | 1407 |
+| Replay 200 plies | 207 | 208 |
+| Load statistics | 3596 | 2954 |
+| Group opponents | 167 | 169 |
+| Search and drill down | 80 | 259 |
+| Export CSV | 203 | 250 |
+| Separate 40-ply Stockfish analysis | 6261 | 7309 |
+| Reopen cached analysis | 198 | 339 |
+
+Both browsers verified 50 rendered group links, all matching groups and 50,001 CSV lines including the header. These are single-run local observations without an approved latency threshold. Remote branch tips matched the original inventory at recheck. The subsequent documentation commit changes no executable files. The review branch has no GitHub Actions results of its own. Windows, physical-device, owner UX, real account, service and production gates remain open. Preserve the transient match failure above in future triage.

@@ -4,6 +4,10 @@ See the [13 December engineering handover](local-first-handover.md) for the cons
 
 This is an evidence register, not a declaration of release readiness. Record the exact commit and result for each check. Historical successful runs do not certify a different build. Use synthetic data for testing; do not put private game histories, backups, credentials, room tokens or personal screenshots in Git.
 
+## Local stabilization evidence · ae0723b
+
+[Verification ledger](local-first-handover.md#final-local-candidate--ae0723b) records the combined branch. Local Node 24 checks passed, including 653 standard unit tests, two opt-in benchmarks, 185 Pages tests with scale enabled, 32 LAN tests, two upgrade and rollback scenarios and four simulated pilot cases. One WebKit fixed series failure on the earlier build passed three isolated reruns and the full candidate run. Its cause remains undetermined. Keep the hosted, physical, workflow and authorization gates below open.
+
 ## Scope and release decision
 
 The local-first product includes imports, study, analysis, personalized training, offline play, backups, and trusted-network shared rooms. Optional hosted rooms and production account synchronization are independent service releases; keep them disabled until their own security, privacy, cost and operational checks pass. Do not advertise physical device compatibility from emulation. A failure affecting data loss, illegal moves, authorization, or core workflows blocks release. Explicitly document other known limitations, their workarounds and owner acceptance.
