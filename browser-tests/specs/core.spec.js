@@ -26,7 +26,7 @@ async function move(page,from,to){
 }
 test('navigation and responsive route layout',async({page})=>{
  await go(page);await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
- for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics']){
+ for(const path of ['analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards']){
   await go(page,path);await expect(page.locator('main')).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+path}).toBeLessThanOrEqual(2).catch(async error=>{console.log('Overflow elements:',await page.evaluate(()=>[...document.querySelectorAll('main *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2;}).slice(0,15).map(el=>({tag:el.tagName,className:el.getAttribute('class'),right:el.getBoundingClientRect().right}))));throw error;});
  }
 });
@@ -869,4 +869,40 @@ test('library position opens a card and independent analysis without losing the 
  await page.getByRole('link',{name:'Explore variations',exact:true}).click();
  await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
  await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
+});
+
+
+test('save a position card with a legal answer, practise it, reload and merge its backup',async({page})=>{
+ await go(page,'editor');
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await dialog.getByText('Save to my cards / add answer',{exact:true}).click();
+ await dialog.getByLabel('Card title',{exact:true}).fill('Centre control');
+ await dialog.getByLabel('Collection',{exact:true}).fill('First moves');
+ await dialog.getByLabel('Answer move (optional, SAN or coordinates)',{exact:true}).fill('e2e5');
+ await dialog.getByRole('button',{name:'Save card',exact:true}).click();
+ await expect(dialog.getByRole('status')).toContainText('Could not save card');
+ await dialog.getByLabel('Answer move (optional, SAN or coordinates)',{exact:true}).fill('e4');
+ await dialog.getByLabel('Explanation',{exact:true}).fill('Control the centre.');
+ await dialog.getByRole('button',{name:'Save card',exact:true}).click();
+ await expect(dialog.getByRole('status')).toContainText('Card saved on this device.');
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ await go(page,'cards');
+ await expect(page.getByRole('heading',{name:'Centre control',exact:true})).toBeVisible();
+ await expect(page.getByText('Control the centre.',{exact:true})).toBeHidden();
+ await move(page,'d2','d4');
+ await expect(page.getByText(/different from the saved answer/)).toBeVisible();
+ await move(page,'e2','e4');
+ await expect(page.getByText('Answer: e4',{exact:true})).toBeVisible();
+ await expect(page.getByText('Control the centre.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'Centre control',exact:true})).toBeVisible();
+ await expect(page.getByText('Answer: e4',{exact:true})).toBeHidden();
+ await page.getByText('Card collection backup',{exact:true}).click();
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export all cards JSON',exact:true}).click();
+ const file=await(await pending).path();
+ await page.getByLabel('Import cards JSON',{exact:true}).setInputFiles(file);
+ await page.getByRole('button',{name:'Merge cards',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Added 0 cards; kept 1 matching IDs.');
 });
