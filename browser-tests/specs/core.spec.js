@@ -545,7 +545,7 @@ test('bot resignation records final result and cannot resume or undo as unfinish
  await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByLabel('Mode',{exact:true}).selectOption('computer');
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
- await expect(page.getByText('Computer · medium · You play white',{exact:true})).toBeVisible();
+ await expect(page.locator('.fit-mode:visible, .mode-description:visible')).toContainText('Computer · medium · You play white');
  page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Resign game'}).click();
  await expect(page.getByRole('button',{name:'Resign game'})).toBeVisible();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Resign game'}).click();
@@ -594,9 +594,7 @@ test('teaching coordinates follow orientation and survive settings reload',async
  await page.reload();await expect(style).toHaveValue('outside');
  await go(page,'analysis');await page.getByRole('button',{name:'Notes',exact:true}).click();await expect(page.locator('.board-frame.outside')).toBeVisible();
  await page.getByRole('button',{name:'Tap to mark',exact:true}).click();
- const board=await page.locator('cg-board').boundingBox(),overlay=await page.locator('.tap-grid').boundingBox();
- expect(Math.abs(board.x-overlay.x)).toBeLessThan(2);expect(Math.abs(board.y-overlay.y)).toBeLessThan(2);
- expect(Math.abs(board.width-overlay.width)).toBeLessThan(2);expect(Math.abs(board.height-overlay.height)).toBeLessThan(2);
+ await expect.poll(async()=>{const board=await page.locator('cg-board').boundingBox(),overlay=await page.locator('.tap-grid').boundingBox();return board&&overlay?Math.max(Math.abs(board.x-overlay.x),Math.abs(board.y-overlay.y),Math.abs(board.width-overlay.width),Math.abs(board.height-overlay.height)):Infinity;}).toBeLessThan(2);
  await go(page,'editor');
  await page.getByRole('button',{name:'Flip board',exact:true}).click();
  const check=async()=>page.evaluate(()=>{
@@ -750,7 +748,7 @@ test('quick board settings are shared without resetting the game',async({page})=
  await move(page,'e2','e4');
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByText('Options',{exact:true}).click();
- await page.getByText('Board settings',{exact:true}).click();
+ await page.locator('summary').filter({hasText:/^Board settings$/}).click();
  await page.getByLabel('Coordinates',{exact:true}).selectOption('outside');
  await expect(page.locator('.board-frame.outside')).toBeVisible();
  await page.getByLabel('Notation size',{exact:true}).selectOption('extra-large');
@@ -758,7 +756,7 @@ test('quick board settings are shared without resetting the game',async({page})=
  await go(page,'analysis');
  await expect(page.locator('.board-frame.outside')).toBeVisible();
  await page.getByText('Options',{exact:true}).click();
- await page.getByText('Board settings',{exact:true}).click();
+ await page.locator('summary').filter({hasText:/^Board settings$/}).click();
  await expect(page.getByLabel('Notation size',{exact:true})).toHaveValue('extra-large');
  await go(page,'play');
  await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'e4',exact:true})).toBeVisible();
@@ -957,7 +955,7 @@ test('saved player match retains stable identity through game completion, rename
  await page.getByRole('button',{name:'Save changes',exact:true}).click();
  await expect(page.locator('.players')).toContainText('Alex renamed');
  await expect(page.locator('.history .match')).toHaveCount(2);
- await expect(page.locator('.history')).toContainText('Alex vs Morgan');
+ await expect(page.locator('.history .match').filter({hasText:'Alex vs Morgan'})).toHaveCount(1);
 });
 
 
@@ -1078,7 +1076,7 @@ test('completed guest game can be explicitly linked to existing players',async({
  await go(page,'players');
  await expect(page.locator('.history .match')).toHaveCount(1);
  await expect(page.locator('.metrics > div').filter({hasText:'Losses'})).toContainText('1');
- await expect(page.locator('.history')).toContainText('White vs Black');
+ await expect(page.locator('.history .match').filter({hasText:'White vs Black'})).toHaveCount(1);
 });
 
 
