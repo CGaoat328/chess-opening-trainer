@@ -57,7 +57,15 @@ async function switchBuild(page,context,request,version){
  // any site data. The waiting worker activates when the old client closes.
  await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update();});
  await expect.poll(()=>page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting),{timeout:90000}).toBe(true);
- await page.close();
+ // Use an out-of-scope same-origin page to observe activation without creating
+ // another client controlled by the retiring worker. No forced activation.
+ const probe=await context.newPage();
+ try{
+  await probe.goto(origin+'/__release_health');
+  expect(await probe.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(false);
+  await page.close();
+  await expect.poll(()=>probe.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration('/chess-opening-trainer/');return !!r?.active&&r.active.state==='activated'&&!r.waiting&&!r.installing;}),{timeout:90000}).toBe(true);
+ }finally{await probe.close();}
  const next=await context.newPage();
  await next.goto('./backup');
  // Allow asynchronous activation after the last old client closes.
