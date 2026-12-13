@@ -89,3 +89,52 @@ jobs:
             browser-tests/release-report
             browser-tests/release-results
           retention-days: 14
+
+  ux-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_PATH: /chess-opening-trainer
+      VITE_CHESS_SYNC_PILOT: '0'
+      VITE_CHESS_CLOUD_URL: ''
+      VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Checkout exact original upstream baseline
+        uses: actions/checkout@v7
+        with:
+          repository: maximevince/OpenChessTrainer
+          ref: d8785a78adeafa84f798b29a59eab490a4aaca71
+          path: .ux-upstream
+          persist-credentials: false
+      - name: Build upstream from its own lockfile
+        working-directory: .ux-upstream
+        run: |
+          npm ci
+          npm run build
+      - run: npm install --prefix browser-tests --no-package-lock --ignore-scripts
+      - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
+      - name: Record comparison build identity
+        run: |
+          mkdir -p browser-tests/ux-evidence
+          git rev-parse HEAD > browser-tests/ux-evidence/candidate-sha.txt
+          git -C .ux-upstream rev-parse HEAD > browser-tests/ux-evidence/upstream-sha.txt
+      - name: Capture rendered UX comparison
+        run: npm --prefix browser-tests test -- --config ux.config.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ux-baseline-comparison
+          path: |
+            browser-tests/ux-evidence
+            browser-tests/ux-report
+            browser-tests/ux-results
+          retention-days: 14
