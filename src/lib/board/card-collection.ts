@@ -11,7 +11,7 @@ export function resolveCardAnswer(source:CardSource,input:string){
  if(info.terminal)throw Error('This position has already ended.');
  const value=input.trim();
  const move=info.replay.move(uci.test(value)?{from:value.slice(0,2),to:value.slice(2,4),promotion:value[4]}:value,{strict:true});
- if(!move)throw Error('Enter a legal move in SAN or coordinate notation, for example Nf3 or g1f3.');
+ if(!move||(uci.test(value)&&move.lan!==value))throw Error('Enter a legal move in SAN or coordinate notation, for example Nf3 or g1f3.');
  return {uci:move.lan,san:move.san,fen:info.replay.fen()};
 }
 export function validateCard(raw:unknown):SavedCard{
@@ -47,5 +47,5 @@ export function encodeCardCollection(cards:SavedCard[]){
 export function answerCard(card:SavedCard):{source:CardSource;options:CardOptions}{
  if(!card.answer)throw Error('No saved answer.');
  const a=resolveCardAnswer(card.source,card.answer.uci);
- return {source:{fen:a.fen,orientation:card.options.orientation},options:{...card.options,mode:'diagram',question:'Answer: '+a.san+(card.answer.explanation?' — '+card.answer.explanation:''),includeMoves:false}};
+ return {source:{fen:a.fen,orientation:card.options.orientation,root:card.source.root??card.source.fen,moves:[...(card.source.moves??[]),a.uci]},options:{...card.options,mode:'diagram',question:'Answer: '+a.san+(card.answer.explanation?' — '+card.answer.explanation:''),includeMoves:false}};
 }
