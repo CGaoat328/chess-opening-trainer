@@ -8,8 +8,9 @@ async function saveLine(page){
 async function move(page,from,to){
  const board=page.locator('cg-board').first();await expect(board).toBeVisible();
  for(const sq of [from,to]){
-  const size=await board.evaluate(e=>({width:e.clientWidth,height:e.clientHeight}));
-  const position={x:('abcdefgh'.indexOf(sq[0])+.5)*size.width/8,y:(8-Number(sq[1])+.5)*size.height/8};
+  const size=await board.evaluate(e=>({width:e.clientWidth,height:e.clientHeight,flipped:!!e.closest('.orientation-black')}));
+  const file='abcdefgh'.indexOf(sq[0]),rank=Number(sq[1]);
+  const position={x:((size.flipped?7-file:file)+.5)*size.width/8,y:((size.flipped?rank-1:8-rank)+.5)*size.height/8};
   if(test.info().project.name==='mobile-webkit')await board.tap({position});else{
    await board.scrollIntoViewIfNeeded();
    // A previous action may have scrolled the move controls into view; keep the target square visible.
