@@ -55,7 +55,8 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
   await test.info().attach('offline navigation',{body:JSON.stringify(evidence),contentType:'application/json'});
   expect(evidence.controlled).toBe(true);
   await page.goto('./play',{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'New checkers game'}).click();
+  await page.getByRole('button',{name:'New game',exact:true}).click();
+ await page.getByRole('button',{name:'New checkers game'}).click();
   await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
   await page.getByRole('button',{name:'Square 13',exact:true}).click();
   await expect(page.getByText('1 recorded turns')).toBeVisible();
@@ -67,6 +68,7 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
 
 test('temporary database disconnect retries once and a lasting outage remains visible',async({page})=>{
  await page.goto('./play');
+ await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByRole('button',{name:'New checkers game'}).click();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.evaluate(()=>{
