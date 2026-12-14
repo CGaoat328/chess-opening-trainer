@@ -15,7 +15,7 @@ export type BotConfig={rating:number;style:BotStyle};
 export type Candidate={score:EvalScore;pv:string[];depth?:number};
 export function readBotConfig(headers:Record<string,string|undefined>):BotConfig|undefined{
  const rating=Number(headers.BotTarget),style=headers.BotStyle;
- if(!Number.isInteger(rating)||rating<400||rating>2800||rating%100!==0||!BOT_STYLES.some(s=>s.id===style))return undefined;
+ if(!Number.isInteger(rating)||rating<400||rating>2800||!BOT_STYLES.some(s=>s.id===style))return undefined;
  return {rating,style:style as BotStyle};
 }
 export function legacyRating(difficulty:'easy'|'medium'|'hard'){return {easy:600,medium:1200,hard:1800}[difficulty];}
