@@ -82,8 +82,6 @@
  function setupPlayers(){if(setupMode==='computer')return undefined;const w=availableProfiles.find(p=>p.id===setupWhite),b=availableProfiles.find(p=>p.id===setupBlack);return {white:w?.name??'White',black:b?.name??'Black',whitePlayerId:w?.id,blackPlayerId:b?.id};}
  function renamePlayer(side:'white'|'black'){if(series||tournament)return;if(side==='white')whitePlayerId=undefined;else blackPlayerId=undefined;persist();}
  let contactBusy=$state(false),contactMessage=$state('');
- const whiteMatches=$derived(nameMatches(profiles,white).filter(p=>p.id!==blackPlayerId));
- const blackMatches=$derived(nameMatches(profiles,black).filter(p=>p.id!==whitePlayerId));
  function linkContact(side:'white'|'black',p:PlayerProfile){
   if(series||tournament||mode==='computer'||busy||saveFailed||p.archived||p.id===(side==='white'?blackPlayerId:whitePlayerId))return;
   if(side==='white')whitePlayerId=p.id;else blackPlayerId=p.id;
@@ -99,11 +97,13 @@
    if(nameMatches(current,name).length){profiles=current;throw Error('A matching contact exists. Select it instead.');}
    const now=Date.now(),p:PlayerProfile={id:randomId(),name,createdAt:now,updatedAt:now,archived:false};
    await saveProfile(p);await refreshProfiles();
-   if(id===gameId&&(side==='white'?white:black).trim()===name&&!busy&&!saveFailed&&!series&&!tournament&&mode!=='computer')linkContact(side,p);
-   else contactMessage='Contact saved. Select it in the relevant game.';
+   contactMessage='Contact saved. Select it in the relevant game.';
+   if(id===gameId&&(side==='white'?white:black).trim()===name)linkContact(side,p);
   }catch(e){contactMessage=String(e);}finally{contactBusy=false;}
  }
  let variant=$state<'chess'|'checkers'>('chess'),white=$state('White'),black=$state('Black'),id=$state(''),date=$state(''),status=$state(''),message=$state(''),ready=$state(false),busy=$state(false),games=$state<Game[]>([]);
+ const whiteMatches=$derived(nameMatches(profiles,white).filter(p=>p.id!==blackPlayerId));
+ const blackMatches=$derived(nameMatches(profiles,black).filter(p=>p.id!==whitePlayerId));
  const activeSeries=$derived(series?seriesStatus(games,series.id):null);
  type Mode='local'|'computer'|'record';
  type Color='white'|'black';

@@ -1995,3 +1995,35 @@ test('library account actions validate the username at its field',async({page})=
  await expect(username).toHaveAttribute('aria-invalid','false');
  await expect(page.getByText('Enter a valid public username.',{exact:true})).toHaveCount(0);
 });
+
+test('contact aliases resolve explicitly during local play and survive a consolidated backup',async({page})=>{
+ await go(page,'players');
+ await page.getByLabel('Player name',{exact:true}).fill('Jordan');
+ await page.getByLabel('Aliases (one per line)',{exact:true}).fill('Jo\nJord');
+ await page.getByLabel('Online accounts (one per line)',{exact:true}).fill('chess.com:JordanOne\nchess.com:JordanTwo\nlichess:JordanL');
+ await page.getByRole('button',{name:'Add player',exact:true}).click();
+ await expect(page.locator('.players')).toContainText('JordanTwo');
+ await go(page,'play');
+ await page.getByRole('button',{name:'Player names',exact:true}).click();
+ await page.getByLabel('White',{exact:true}).fill('Jo');
+ await page.getByLabel('White',{exact:true}).blur();
+ const link=page.getByRole('button',{name:/Link white to Jordan/});
+ await expect(link).toBeEnabled();
+ await link.click();
+ await expect(page.getByText('Linked Jordan; typed game name retained.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByLabel('Black',{exact:true}).fill('Taylor');
+ await page.getByLabel('Black',{exact:true}).blur();
+ const create=page.getByRole('button',{name:'Create black contact',exact:true});
+ await expect(create).toBeEnabled();await create.click();
+ await expect(page.getByText('Linked Taylor; typed game name retained.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await go(page,'backup');
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download JSON backup',exact:true}).click();
+ const exported=JSON.parse(await readFile(await(await pending).path(),'utf8'));
+ const jordan=exported.players.find(p=>p.name==='Jordan'),taylor=exported.players.find(p=>p.name==='Taylor');
+ expect(jordan.aliases).toEqual(['Jo','Jord']);
+ expect(jordan.accounts).toHaveLength(3);
+ expect(exported.games.some(g=>g.white==='Jo'&&g.black==='Taylor'&&g.whitePlayerId===jordan.id&&g.blackPlayerId===taylor.id)).toBe(true);
+});
