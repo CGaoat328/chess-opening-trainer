@@ -1,9 +1,11 @@
 <script lang="ts">
  import {base} from '$lib/base';
  import CheckersBoard from '$lib/local-play/CheckersBoard.svelte';
+ import {preferences} from '$lib/board/preferences';
  import {initial,startPosition,positionFen,legal,number,type Piece,type Position,type Side} from '$lib/local-play/checkers';
  import '$lib/board/workspace-fit.css';
- let position=$state.raw<Position>(initial()),piece=$state<Piece>(1),flipped=$state(false),showNumbers=$state(true),history=$state.raw<Position[]>([]),raw=$state(''),message=$state('');
+ let position=$state.raw<Position>(initial()),piece=$state<Piece>(1),flipped=$state(false),numberOverride=$state<boolean|undefined>(undefined),history=$state.raw<Position[]>([]),raw=$state(''),message=$state('');
+ const showNumbers=$derived(numberOverride??$preferences.checkersNumbers??true);
  const palette:{value:Piece;label:string;symbol:string}[]=[{value:1,label:'Black man',symbol:'●'},{value:2,label:'Black king',symbol:'♛'},{value:-1,label:'White man',symbol:'●'},{value:-2,label:'White king',symbol:'♛'},{value:0,label:'Erase',symbol:'×'}];
  let validation=$derived.by(()=>{try{return {fen:positionFen(position),error:''};}catch(e){return {fen:'',error:(e as Error).message};}});
  function replace(next:Position){history=[...history.slice(-49),position];position=next;message='';}
@@ -19,7 +21,7 @@
  <div class="adaptive-columns">
   <section class="adaptive-board-column"><div class="adaptive-board-group">
    <CheckersBoard {position} {flipped} {showNumbers} onclick={square}/>
-   <div class="controls"><button onclick={undo} disabled={!history.length}>Undo edit</button><button onclick={()=>flipped=!flipped}>Flip board</button><label><input type="checkbox" bind:checked={showNumbers}/> Square numbers</label></div>
+   <div class="controls"><button onclick={undo} disabled={!history.length}>Undo edit</button><button onclick={()=>flipped=!flipped}>Flip board</button><label><input type="checkbox" checked={showNumbers} onchange={e=>numberOverride=e.currentTarget.checked}/> Square numbers</label></div>
    <p>{position.turn===1?'Black':'White'} to move · {position.board.filter(p=>p>0).length} Black · {position.board.filter(p=>p<0).length} White</p>
   </div></section>
   <section class="panel adaptive-context">

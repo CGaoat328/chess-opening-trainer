@@ -17,3 +17,12 @@ it('validates optional notation text size and preserves the legacy default',()=>
  const extra=normalize({...defaults,notationSize:'extra-large'});expect(notationPixels(extra)).toBe(22);expect(validPreferences(extra)).toBe(true);
  expect(normalize({notationSize:'invalid'})).toEqual(defaults);expect(validPreferences({...defaults,notationSize:'invalid'})).toBe(false);
 });
+
+it('accepts optional checkers numbering without changing legacy defaults',()=>{
+ expect(normalize({})).toEqual(defaults);
+ expect(normalize({checkersNumbers:true}).checkersNumbers).toBe(true);
+ expect(normalize({checkersNumbers:false}).checkersNumbers).toBe(false);
+ expect(normalize({checkersNumbers:'yes'})).toEqual(defaults);
+ expect(validPreferences({...defaults,checkersNumbers:true})).toBe(true);
+ expect(validPreferences({...defaults,checkersNumbers:'yes'})).toBe(false);
+});

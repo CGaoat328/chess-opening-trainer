@@ -5,6 +5,10 @@
 See [contributor guidance](../AGENTS.md) and [architecture decisions](architecture.md).
 
 
+## Assignment 06 owner usability
+
+Library titles, event metadata and page-bounded catalogue lookup improve game discovery. One-destination navigation opens directly, fresh Statistics entry selects all identities, and organization controls no longer precede the replay board. Inline validation, checkers square-number preferences and replay highlights address owner feedback. Comparison tools are collapsible. Review the [current checkpoint](development-status.md) and exact-head CI; physical accessibility and device acceptance remain separate.
+
 ## Assignment 05 position cards
 
 Play and active Train now use the shared position-card editor. A saved exercise can include alternative lines, each available as a separate answer PNG. See the [checkpoint and backup compatibility notes](development-status.md) and [AC14 coverage](requirements-traceability.md).

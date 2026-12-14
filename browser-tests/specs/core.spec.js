@@ -338,6 +338,12 @@ test('PDN files validate before saving, replay and round trip without duplicates
  await page.locator('.game').filter({hasText:'Hill'}).click();
  await page.getByRole('button',{name:'3. 9x18'}).click();
  await expect(page.locator('.nav span')).toHaveText('5 / 5');
+ await expect(page.getByText('White to move · Last turn: 9x18',{exact:true})).toBeVisible();
+ await expect(page.locator('[aria-label="Checkers board"] button.played')).toHaveCount(2);
+ await page.getByLabel('Show checkers square numbers',{exact:true}).check();
+ await expect(page.locator('[aria-label="Checkers board"] small')).toHaveCount(32);
+ await page.getByLabel('Show checkers square numbers',{exact:true}).uncheck();
+ await expect(page.locator('[aria-label="Checkers board"] small')).toHaveCount(0);
  await page.getByText('Organize game',{exact:true}).click();
  await page.getByRole('button',{name:'Bookmark this position',exact:true}).click();
  await expect(page.getByRole('link',{name:'Turn 5 · white',exact:true})).toBeVisible();

@@ -9,6 +9,8 @@
 
 ## Assignment 06 · owner usability checkpoint (integration checks pending)
 
+- Follow-up: optional device preference for numbered checkers squares, temporary replay/review overrides, previous-turn path highlights and visible side to move in library replay. The automatic setting retains previous play/review defaults. Statistics exposes the incomplete-result count and keeps date comparison collapsed until needed. New focused unit and PDN browser assertions. The feature does not alter saved moves, scoring or original records.
+
 - `5216e9d`: all seven GitHub workflows passed on the final Assignment 05 application revision before owner UX changes. Additional training card access and exact opening evidence are present. Interoperability and native sharing still require D3/D4.
 - Added optional bounded custom game titles to existing organization metadata; no original game writes, no change to format version, local-wins merge. Older builds should not be used to re-export a sole backup. Retained PDN event headers in library projections. Added on-demand, page-bounded opening lookup using the existing catalogue, with explicit derived labels; no changes to original opening tags, statistical populations, or persistent data. Unit and browser coverage authored; review exact-head CI before acceptance.
 
