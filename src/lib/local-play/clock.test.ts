@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {makeClock,charge,remaining,displayTime,resignation,validClock,validEnd} from './clock';
+import {makeClock,charge,remaining,displayTime,resignation,validClock,validEnd,timeControl,creditClock} from './clock';
 describe('local casual chess clock',()=>{
  it('charges elapsed time only to the active player and adds increment on a completed move',()=>{
   const c=makeClock(300,2),next=charge(c,'white',1234,true);
@@ -24,4 +24,10 @@ describe('local casual chess clock',()=>{
   expect(validEnd({result:'1/2-1/2',reason:'agreement'})).toBe(true);
   expect(validEnd({result:'1-0',reason:'agreement'})).toBe(false);
  });
+});
+describe('two-period chess clock',()=>{
+ it('adds the second period independently after each player completes the required moves',()=>{const c=makeClock(90,2,{moves:2,seconds:30});const a=charge(c,'white',1000,true);const b=charge(a,'white',1000,true);expect(b.whiteMs).toBe(122000);expect(b.blackMs).toBe(90000);expect(b.period?.whiteMoves).toBe(2);expect(b.period?.blackMoves).toBe(0);expect(charge(b,'white',1000,true).whiteMs).toBe(123000);expect(charge(charge(b,'black',1000,true),'black',1000,true).blackMs).toBe(122000);expect(c.period?.whiteMoves).toBe(0);});
+ it('does not advance a period for pause or flag fall',()=>{const c=makeClock(1,2,{moves:1,seconds:30});expect(charge(c,'white',500).period?.whiteMoves).toBe(0);const next=charge(c,'white',1000,true);expect(next.whiteMs).toBe(0);expect(next.period?.whiteMoves).toBe(0);});
+ it('validates optional periods and formats PGN controls',()=>{const c=makeClock(5400,30,{moves:40,seconds:1800});expect(validClock(c)).toBe(true);expect(timeControl(c)).toBe('40/5400+30:1800+30');expect(timeControl(makeClock(300,2))).toBe('300+2');expect(validClock({...c,period:{...c.period!,whiteMoves:41}})).toBe(false);expect(()=>makeClock(60,0,{moves:0,seconds:30})).toThrow();});
+ it('credits only the selected player without advancing the move counter',()=>{const c=makeClock(60,0,{moves:2,seconds:30});const n=creditClock(c,'black',120000);expect(n.blackMs).toBe(180000);expect(n.whiteMs).toBe(60000);expect(n.period?.blackMoves).toBe(0);expect(()=>creditClock(c,'white',-1)).toThrow();});
 });
