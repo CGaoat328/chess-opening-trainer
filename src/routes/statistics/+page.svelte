@@ -60,8 +60,8 @@
  function pct(c:Counts,metric=score){const n=metric(c);return n===null?'—':(n*100).toFixed(1)+'%';}
  function csvCell(v:unknown){let s=String(v??'');if(/^[\s]*[=+@\-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
  function exportCsv(search=false){
-  const population=identity||JSON.stringify(accounts.map(a=>[a.source,a.username]));
-  const scope=[dimension,population,filters.kind,filters.source,filters.speed,filters.side,filters.year,from,to,filters.mode,search?groupQuery.trim():'',population];
+  const accountScope=identity||JSON.stringify(accounts.map(a=>[a.source,a.username]));
+  const scope=[dimension,accountScope,filters.kind,filters.source,filters.speed,filters.side,filters.year,from,to,filters.mode,search?groupQuery.trim():'',population];
   const lines=[
    ['Group','Games','Wins','Draws','Losses','Unknown','Score %','Completed','Win rate %','Group by','Accounts','Type','Source','Speed','Colour','Year','From','Through','Play mode','Group search','Population'],
    ...(search?visibleGroups:groups).map(({key,counts:c})=>[key,c.games,c.wins,c.draws,c.losses,c.unknown,pct(c),completed(c),pct(c,winRate),...scope])

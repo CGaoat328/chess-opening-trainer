@@ -9,3 +9,7 @@ No user history, credentials, production sync or deployment touched. Synthetic t
 ## Opponent classification shortcuts and portable transfer
 
 On a saved chess replay with one recognized owner, expand Opponent classification to mark the opposing platform username as friend or bot, or remove the manual mark. Community supports a separate validated opponent JSON import with read-only preview and merge; existing choices win conflicts and repeat import adds nothing. Neither action modifies original games or local engine reports. The consolidated backup still does not include these settings. New synthetic tests cover direct marking and conflict retention.
+
+## Validation checkpoint
+
+Candidate a6d0a8c: five of seven workflows green, 122 Chromium and 117 WebKit core passes, 32 LAN passes, both Lichess handoff/retrieval tests passed in both browsers. Community platform-label lookup and updated CSV trailing-column expectations failed in both engines. The CSV implementation also shadowed the population selector with the account scope string. Explicit select labels and separate accountScope variable fix the observed issues; updated tests assert both group-search scope and actual population, not merely the existence of an export. WebKit scale benchmark timed out waiting for the 40-ply Stockfish report; cause unverified, no relaxation to the benchmark. Prior disconnected PWA test passed this time. New candidate requires fresh validation.

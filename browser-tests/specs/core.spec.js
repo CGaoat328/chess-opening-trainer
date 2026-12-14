@@ -1541,7 +1541,8 @@ test('large opponent breakdown paginates and searches without dropping games',as
   const row=rows.find(r=>r.startsWith('"Opponent120",'));
   expect(row).toContain('"1","100.0%","opponent"');
   expect(row).toContain('ScalePlayer');
-  expect(row.endsWith(count===1?',"Opponent120"':',""')).toBe(true);
+  expect(header.endsWith(',"Group search","Population"')).toBe(true);
+  expect(row.endsWith(count===1?',"Opponent120","personal"':',"","personal"')).toBe(true);
  }
  await page.getByLabel('Play mode',{exact:true}).selectOption('computer');
  await expect(page.locator('button.group-link')).toHaveCount(0);

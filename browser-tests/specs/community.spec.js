@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 test('mark online friend and bot without deleting games; population can be changed',async({page})=>{
  const make=(name,event,black,extra='')=>'[Event "'+event+'"]\n[White "Me"]\n[Black "'+black+'"]\n[Result "1-0"]\n'+extra+'\n1. e4 e5 1-0';
  const pgn=[make('rated','Rated blitz game','Human'),make('friend','Rated rapid game','Friend'),make('bot','Rated blitz game','Robot','[BlackTitle "BOT"]\n'),make('casual','Casual blitz game','Other'),make('unknown','Live Chess','Legacy')].join('\n\n');
@@ -23,6 +24,13 @@ test('mark online friend and bot without deleting games; population can be chang
  await expect(metric).toHaveText('1');
  await page.getByLabel('Game population').selectOption('all');
  await expect(metric).toHaveText('5');
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export CSV',exact:true}).click();
+ const csv=await readFile(await(await pending).path(),'utf8');
+ const [header,...rows]=csv.split('\r\n');
+ expect(header.endsWith(',"Group search","Population"')).toBe(true);
+ expect(rows.length).toBeGreaterThan(0);
+ expect(rows.every(row=>row.endsWith(',"","all"'))).toBe(true);
  await page.getByRole('button',{name:'Reset filters'}).click();
  await expect(metric).toHaveText('2');
  await page.goto('./my-games');
