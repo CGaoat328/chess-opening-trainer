@@ -27,4 +27,18 @@ test('mark online friend and bot without deleting games; population can be chang
  await expect(metric).toHaveText('2');
  await page.goto('./my-games');
  await expect(page.getByText('5 games saved',{exact:true})).toBeVisible();
+ await page.locator('button.game').filter({hasText:'Legacy'}).click();
+ await page.getByText('Opponent classification · unknown',{exact:true}).click();
+ await page.getByRole('button',{name:'Mark as friend',exact:true}).click();
+ await expect(page.getByText('Opponent marked as friend. Personal statistics will update on refresh.',{exact:true})).toBeVisible();
+ await page.goto('./statistics');
+ await expect(metric).toHaveText('1');
+ await page.goto('./community');
+ const imported=JSON.stringify([{source:'pgn',username:'Friend',kind:'bot'},{source:'pgn',username:'Human',kind:'friend'}]);
+ await page.getByLabel('Import opponent list').setInputFiles({name:'opponents.json',mimeType:'application/json',buffer:Buffer.from(imported)});
+ await expect(page.getByText('Preview: 1 new · 1 existing · 1 conflicting local choices retained.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Merge opponent list'}).click();
+ await expect(page.getByText('Added 1 classifications; kept 1 existing (1 conflicts).',{exact:true})).toBeVisible();
+ await page.goto('./statistics');
+ await expect(metric).toHaveText('0');
 });

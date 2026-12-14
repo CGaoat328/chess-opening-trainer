@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {classifyGame,scopedGames,communityLeaderboard,friendResults,validateOpponents} from './population';
+import {classifyGame,scopedGames,communityLeaderboard,friendResults,validateOpponents,mergeOpponentLists,decodeOpponentFile,changeOpponent} from './population';
 import type {Game} from './history';
 import type {PlayerProfile} from '$lib/players/model';
 const accounts=[{source:'any' as const,username:'Me'}];
@@ -22,4 +22,16 @@ it('leaderboards separate variants and exclude computer or unlinked records',()=
 });
 it('validates manual opponent classifications without ambiguous duplicate names on the same platform',()=>{
  expect(()=>validateOpponents([{source:'lichess',username:'Friend',kind:'friend'},{source:'lichess',username:'FRIEND',kind:'bot'}])).toThrow('Duplicate');
+});
+
+it('merges portable classifications idempotently, retaining conflicting device choices',()=>{
+ const incoming=decodeOpponentFile(JSON.stringify([{source:'chess.com',username:'FRIEND',kind:'bot'},{source:'lichess',username:'NewFriend',kind:'friend'}]));
+ const first=mergeOpponentLists(opponents,incoming);
+ expect([first.added,first.retained,first.conflicts]).toEqual([1,1,1]);
+ expect(first.list.find(o=>o.username==='Friend')?.kind).toBe('friend');
+ const repeat=mergeOpponentLists(first.list,incoming);
+ expect([repeat.added,repeat.retained,repeat.conflicts]).toEqual([0,2,1]);
+ expect(()=>decodeOpponentFile('{"invalid":true}')).toThrow();
+ expect(changeOpponent(first.list,{source:'lichess',username:'newfriend',kind:'bot'}).find(o=>o.username==='newfriend')?.kind).toBe('bot');
+ expect(changeOpponent(first.list,{source:'lichess',username:'NEWFRIEND',kind:'friend'},true)).toHaveLength(2);
 });

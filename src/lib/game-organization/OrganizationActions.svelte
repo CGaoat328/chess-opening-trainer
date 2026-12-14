@@ -9,7 +9,8 @@
  let name=$state(''),tag=$state(''),collectionId=$state(''),busy=$state(false),message=$state('');
  const fieldId=$props.id();
  let nameError=$state(''),tagError=$state('');
- let nameInput:HTMLInputElement,tagInput:HTMLInputElement,titleInput:HTMLInputElement;
+ let nameInput:HTMLInputElement,tagInput:HTMLInputElement;
+ let titleInput=$state<HTMLInputElement>();
  let titleError=$state<{id:string;message:string}|null>(null);
  function fieldError(field:'name'|'tag',error:string){
   if(field==='name'){nameError=error;nameInput?.focus();}

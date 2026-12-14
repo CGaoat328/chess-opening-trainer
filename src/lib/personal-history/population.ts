@@ -27,6 +27,27 @@ export function readOpponents(store:Pick<Storage,'getItem'>=localStorage){
 export function saveOpponentList(list:Opponent[],store:Pick<Storage,'setItem'>=localStorage){
  store.setItem(opponentKey,JSON.stringify(validateOpponents(list)));
 }
+/** Keep the receiving device's explicit choices on conflicts. Never silently change a classification. */
+export function mergeOpponentLists(current:Opponent[],incoming:Opponent[]){
+ const existing=validateOpponents(current),next=validateOpponents(incoming);
+ const rows=new Map(existing.map(o=>[key(o),o]));
+ let added=0,retained=0,conflicts=0;
+ for(const o of next){
+  const old=rows.get(key(o));
+  if(old){retained++;if(old.kind!==o.kind)conflicts++;}
+  else{rows.set(key(o),o);added++;}
+ }
+ return {list:validateOpponents([...rows.values()]),added,retained,conflicts};
+}
+export function decodeOpponentFile(text:string){
+ if(text.length>500000)throw Error('Opponent file exceeds size limit.');
+ return validateOpponents(JSON.parse(text.replace(/^\uFEFF/,'')));
+}
+export function changeOpponent(current:Opponent[],entry:Opponent,remove=false){
+ const [valid]=validateOpponents([entry]),list=current.filter(o=>key(o)!==key(valid));
+ if(!remove)list.push(valid);
+ return validateOpponents(list);
+}
 export function opponentName(g:Game,accounts:Account[]){
  const side=owner(g,accounts);
  return side==='white'?g.black:side==='black'?g.white:'';
