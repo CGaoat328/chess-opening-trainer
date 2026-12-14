@@ -66,7 +66,7 @@ test('visual audit: opening trainer setup and active session',async({page},info)
   await expect(page.getByRole('heading',{name:'Configure opening practice'})).toBeInViewport();
  }
  await capture(page,info,'trainer-configured',{top:false});
- await page.getByLabel('Opening',{exact:true}).selectOption('london');
+ await page.locator('select').filter({has:page.locator('option[value="london"]')}).selectOption('london');
  await page.getByRole('button',{name:'Learn to play it',exact:true}).click();
  await expect(page.getByRole('button',{name:'Learn to play it',exact:true})).toHaveAttribute('aria-pressed','true');
  await start.click();
