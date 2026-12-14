@@ -13,6 +13,11 @@ export function automaticResult(chess:Chess):ChessResult{
  return '*';
 }
 // Validate without changing the game or suggesting eligible moves.
+export function legalIntendedMove(chess:Chess,intended:string){
+ const move=intended.trim().toLowerCase();
+ if(!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move))return undefined;
+ return chess.moves({verbose:true}).find(m=>m.lan===move);
+}
 export function validateClaim(chess:Chess,claim:DrawClaim,intended=''){
  if(automaticResult(chess)!=='*')return false;
  let keys=priorKeys(chess),fen=chess.fen();

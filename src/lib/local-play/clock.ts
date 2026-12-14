@@ -33,3 +33,14 @@ export function validEnd(v:unknown):v is RecordedEnd{
 
 export function timeControl(c:ClockState){const first=c.initialMs/1000,inc=c.incrementMs/1000;return c.period?c.period.moves+'/'+first+'+'+inc+':'+c.period.bonusMs/1000+'+'+inc:first+'+'+inc;}
 export function creditClock(c:ClockState,side:ClockSide,ms:number):ClockState{if(!Number.isSafeInteger(ms)||ms<0||ms>600000)throw Error('Invalid time credit.');return {...c,[side==='white'?'whiteMs':'blackMs']:Math.min(86400000,remaining(c,side)+ms)};}
+
+// Persist a wall-clock checkpoint for tournament practice. Legacy records have none.
+export function restoreElapsed(checkpoint:unknown,now:number):number|null{
+ if(typeof checkpoint!=='string'||!/^[0-9]{10,16}$/.test(checkpoint))return null;
+ const saved=Number(checkpoint);
+ return Number.isSafeInteger(saved)&&Number.isSafeInteger(now)&&saved<=now?now-saved:null;
+}
+export function claimPenaltyMs(c:ClockState):number{
+ const estimated=c.initialMs+60*c.incrementMs+(c.period&&c.period.moves<=60?c.period.bonusMs:0);
+ return estimated<3600000?60000:120000;
+}
