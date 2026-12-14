@@ -33,3 +33,20 @@ describe('verified engine performance',()=>{
   expect(engineMetrics([],[],100).recommendation).toBeUndefined();
  });
 });
+ describe('move grades and outcome evidence',()=>{
+ it('counts only the selected identity and links unique comeback and lost-advantage games',()=>{
+  const rows=indexLibrary([game('win'),game('loss',{result:'0-1'}),game('win')],accounts);
+  const m=engineMetrics(rows,[sample('win'),sample('loss')],100);
+  expect(m.qualityCounts).toMatchObject({miss:2,best:2,blunder:0,mistake:0});
+  expect(Object.values(m.qualityCounts).reduce((a,b)=>a+b,0)).toBe(m.total.moves);
+  expect(m.comebackGames).toEqual([expect.objectContaining({gameId:'win',ply:2,side:'white',result:'win',fen:moves[2].fenBefore})]);
+  expect(m.lostAdvantageGames).toEqual([expect.objectContaining({gameId:'loss',ply:0,side:'white',result:'loss',fen:moves[0].fenBefore})]);
+ });
+ it('uses the Black perspective for comeback evidence and excludes unknown outcomes',()=>{
+  const rows=indexLibrary([game('black',{white:'Other',black:'Me',result:'0-1'}),game('unknown',{result:'*'})],accounts);
+  const r=sample('black');r.report.evals[1]={cp:250,bestUci:'e7e5',pv:[]};
+  const m=engineMetrics(rows,[r,sample('unknown')],100);
+  expect(m.comebackGames).toEqual([expect.objectContaining({gameId:'black',ply:1,side:'black'})]);
+  expect(m.lostAdvantageGames).toHaveLength(0);
+ });
+});
