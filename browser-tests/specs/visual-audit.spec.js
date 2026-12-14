@@ -119,14 +119,17 @@ test('visual audit: game workspace history and info',async({page},info)=>{
 });
 
 const journeys=[
+ {name:'play-computer',steps:[{name:'Play computer',role:'link'},{name:'Start game',role:'button'}],destination:'/play',board:true},
+ {name:'learn-chess',steps:[{name:'Learn chess',role:'link',region:'Everyday activities'}],destination:'/learn'},
+ {name:'all-tools',steps:[{name:'All tools',selector:'details.directory > summary'}],destination:'/',expanded:true},
  {name:'start-chess',steps:[{name:'Play a game',region:'Quick play',role:'link'},{name:'Start game',role:'button'}],destination:'/play',board:true},
  {name:'practice-openings',steps:[{name:'Practice openings',role:'link'}],destination:'/train'},
  {name:'solve-puzzles',steps:[{name:'Solve puzzles',role:'link'}],destination:'/personal-puzzles'},
  {name:'analyze-position',steps:[{name:'Analyze a position',role:'link',region:'Main activities',partial:true}],destination:'/analysis',board:true},
  {name:'daily-training',steps:[{name:'Train today',role:'link',region:'Main activities',partial:true}],destination:'/dashboard'},
- {name:'game-library',steps:[{name:'My games',role:'link',region:'Your chess library',partial:true}],destination:'/my-games'},
- {name:'tournaments',steps:[{name:'Tournaments',role:'link',region:'Main activities',partial:true}],destination:'/tournaments'},
- {name:'chess-clock',steps:[{name:'Chess clock',role:'link',region:'Main activities',partial:true}],destination:'/clock'},
+ {name:'game-library',steps:[{name:'All tools',selector:'details.directory > summary'},{name:'My games',role:'link',region:'Your chess library',partial:true}],destination:'/my-games'},
+ {name:'tournaments',steps:[{name:'All tools',selector:'details.directory > summary'},{name:'Tournaments',role:'link',region:'Play tools',partial:true}],destination:'/tournaments'},
+ {name:'chess-clock',steps:[{name:'All tools',selector:'details.directory > summary'},{name:'Chess clock',role:'link',region:'Play tools',partial:true}],destination:'/clock'},
  {name:'settings',steps:[{name:'Settings',role:'link'}],destination:'/settings'},
 ];
 for(const journey of journeys)test('visual audit: navigation '+journey.name,async({page},info)=>{
@@ -137,7 +140,7 @@ for(const journey of journeys)test('visual audit: navigation '+journey.name,asyn
   await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
   for(const step of journey.steps){
    const scope=step.region?page.locator('[aria-label="'+step.region+'"]'):page;
-   const target=scope.getByRole(step.role,{name:step.name,exact:!step.partial}).first();
+   const target=step.selector?page.locator(step.selector):scope.getByRole(step.role,{name:step.name,exact:!step.partial}).first();
    await expect(target).toBeVisible();
    const before=await target.evaluate(el=>{const r=el.getBoundingClientRect();return {viewportHeight:innerHeight,viewportWidth:innerWidth,top:Math.round(r.top),bottom:Math.round(r.bottom),width:Math.round(r.width),height:Math.round(r.height),scrollY:Math.round(scrollY),fullyVisible:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth};});
    await target.scrollIntoViewIfNeeded();
@@ -146,6 +149,7 @@ for(const journey of journeys)test('visual audit: navigation '+journey.name,asyn
    await target.click();
   }
   await expect(page).toHaveURL(new RegExp(journey.destination+'(?:[#?]|$)'));
+  if(journey.expanded)await expect(page.locator('details.directory')).toHaveAttribute('open','');
   await expect(page.locator('main')).toBeVisible();
   if(journey.board)await expect(page.locator('cg-board').first()).toBeVisible();
   report.success=true;

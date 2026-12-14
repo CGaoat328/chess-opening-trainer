@@ -669,16 +669,22 @@ test('bot resignation records final result and cannot resume or undo as unfinish
 test('home presents primary activities and keeps the full tool directory discoverable',async({page})=>{
  await go(page);
  const activities=page.locator('[aria-label="Main activities"]');
- for(const [name,path] of [['Train today','dashboard'],['Play a game','play'],['Analyze a position','analysis'],['Connect a TV or phone','rooms']]){
+ for(const [name,path] of [['Train today','dashboard'],['Analyze a position','analysis']]){
   const link=activities.getByRole('link',{name:new RegExp(name)});
   await expect(link).toBeVisible();await expect(link).toHaveAttribute('href','/chess-opening-trainer/'+path+(path==='play'?'#confirm=chess':''));
  }
+ const everyday=page.locator('[aria-label="Everyday activities"]');
+ await expect(everyday.getByRole('link')).toHaveCount(4);
+ for(const name of ['Play computer','Learn chess','Solve puzzles','Practice openings'])await expect(everyday.getByRole('link',{name,exact:true})).toBeVisible();
+ await expect(page.getByRole('region',{name:'Quick play'}).getByRole('link',{name:'Play a game',exact:true})).toBeVisible();
  const directory=page.locator('details.directory');
  await expect(directory).not.toHaveAttribute('open','');
  await expect(directory.getByText('Board settings',{exact:true})).toBeHidden();
  await directory.locator('summary').click();
  await expect(directory.getByRole('link',{name:/Board settings/})).toBeVisible();
  await expect(directory.getByRole('link',{name:/Personal explorer/})).toBeVisible();
+ await expect(directory.getByRole('link',{name:/Shared TV rooms/})).toBeVisible();
+ await expect(directory.getByRole('link',{name:'Play checkers',exact:true})).toBeVisible();
  await directory.locator('summary').click();
  await expect(directory.getByText('Board settings',{exact:true})).toBeHidden();
 });
@@ -1511,6 +1517,7 @@ test('TV spectator and compact editor invitation presets keep roles and moves sy
 
 test('home tool finder exposes direct navigation without expanding every menu',async({page})=>{
  await go(page);
+ await page.locator('details.directory summary').click();
  const finder=page.getByRole('region',{name:'Find tools',exact:true});
  await finder.getByLabel('Find a tool').fill('checkers editor');
  await expect(finder.getByRole('link',{name:/Checkers editor/})).toBeVisible();
@@ -1623,13 +1630,9 @@ test('fresh Home to local Stockfish, saved review and independent rematch',async
   }));
  }
  await go(page);
- await page.getByRole('link',{name:'Play chess',exact:true}).click();
+ await page.getByRole('link',{name:'Play computer',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Start game',exact:true}).click();
- await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'New game',exact:true}).click();
- await page.getByRole('group',{name:'Choose opponent'}).getByText('Computer',{exact:true}).click();
- await page.getByRole('button',{name:'New chess game',exact:true}).click();
  await expect(page.getByRole('button',{name:'Resign game'})).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await move(page,'e2','e4');
