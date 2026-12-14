@@ -131,3 +131,13 @@ it('withdraws a previously committed cursor on late out-of-order data',async()=>
  await expect(importLichess(user,async()=>{if(++batches===2)throw Error('offline');},signal)).rejects.toThrow('offline');
  expect(readCheckpoint('lichess',user).resumeSince).toBeUndefined();
 });
+
+it('captures explicit rated and bot evidence in both provider imports',async()=>{
+ const archive='https://api.chess.com/pub/player/player/games/2025/01';
+ vi.stubGlobal('fetch',async(url:string)=>Response.json(url.endsWith('archives')?{archives:[archive]}:{games:[{url:'https://www.chess.com/game/live/123',pgn:games[0].pgn,rated:false}]}));
+ const chess:Game[]=[];await importChessCom(user,async batch=>{chess.push(...batch);},signal);
+ expect(chess[0].providerFacts).toEqual({rated:false});
+ vi.stubGlobal('fetch',async()=>stream([{...games[0],rated:true,players:{black:{user:{name:'B0',title:'BOT'}}}}]));
+ const lichess:Game[]=[];await importLichess(user,async batch=>{lichess.push(...batch);},signal);
+ expect(lichess[0].providerFacts).toEqual({rated:true,blackBot:true});
+});

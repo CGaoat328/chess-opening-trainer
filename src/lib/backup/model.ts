@@ -4,6 +4,7 @@ import {parsePdn} from '$lib/personal-history/pdn';
 import {replay} from '$lib/local-play/checkers';
 import {validateLine,type Line} from '$lib/repertoire/model';
 import type {Game} from '$lib/personal-history/history';
+import {validProviderFacts} from '$lib/personal-history/provider-facts';
 import {validPlayerRefs,type PlayerRefs} from '$lib/players/model';
 import {validClock,validEnd} from '$lib/local-play/clock';
 import {validTournamentGame} from '$lib/players/tournament';
@@ -37,6 +38,7 @@ export function decode(raw:string):Backup{
  parseAccounts(b.accounts);
  for(const g of b.games){require(object(g)&&['id','source','pgn','white','black','result','date','opening','eco','url'].every(k=>text(g[k]))&&number(g.importedAt)&&(['chess.com','lichess','pgn','local'].includes(String(g.source))||(g.source==='pdn'&&g.variant==='checkers')),'Invalid game record');
  require(!!g.id&&['1-0','0-1','1/2-1/2','*'].includes(String(g.result)),'Invalid game ID or result');
+ require(g.providerFacts===undefined||validProviderFacts(g.providerFacts,g as unknown as Game),'Invalid provider classification metadata');
  require(validPlayerRefs(g as PlayerRefs)&&((g.whitePlayerId===undefined&&g.blackPlayerId===undefined)||g.source==='local'),'Invalid recreational player references');
  require(validTournamentGame(g as unknown as Game),'Invalid tournament pairing metadata');
  require(validSeriesGame(g as unknown as Game),'Invalid match series metadata');

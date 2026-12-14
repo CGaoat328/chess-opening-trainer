@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {makeGame,sha256,splitPgn,type Game,type Source} from './history';
+import {attachProviderFacts} from './provider-facts';
 import {readCheckpoint,writeCheckpoint,archivePlan,earliestLichess,lichessSince} from './checkpoints';
 type Sink=(games:Game[],progress:string)=>Promise<void>;
 export function retryDelay(header:string|null,now=Date.now()){
@@ -78,13 +79,13 @@ async function chessCom(username:string,sink:Sink,signal:AbortSignal,full=true){
  for(const [i,url] of plan.entries()){
   signal.throwIfAborted();
   const priorMissing=missing;
-  const month=await(await request(url,signal)).json() as {games:{pgn?:string;url?:string}[]};
+  const month=await(await request(url,signal)).json() as {games:{pgn?:string;url?:string;rated?:boolean;white?:unknown;black?:unknown}[]};
   if(!Array.isArray(month.games))throw Error('Invalid Chess.com archive');
   for(let j=0;j<month.games.length;j+=batchSize){
    signal.throwIfAborted();
    const games:Game[]=[];
    for(const g of month.games.slice(j,j+batchSize)){
-    if(g.pgn?.trim())games.push(await makeGame(g.pgn,'chess.com',g.url));
+    if(g.pgn?.trim())games.push(attachProviderFacts(await makeGame(g.pgn,'chess.com',g.url),'chess.com',g));
     else missing++;
    }
    signal.throwIfAborted();
@@ -118,7 +119,7 @@ async function streamLichess(username:string,sink:Sink,signal:AbortSignal,extra:
  async function line(raw:string){
   signal.throwIfAborted();
   if(!raw.trim())return;
-  const g=JSON.parse(raw) as {id?:string;pgn?:string;createdAt?:number};
+  const g=JSON.parse(raw) as {id?:string;pgn?:string;createdAt?:number;rated?:boolean;players?:unknown};
   if(!g.pgn?.trim()){missing++;return;}
   const timestamp=g.createdAt;
   if(typeof timestamp!=='number'||!Number.isSafeInteger(timestamp)||timestamp<last||timestamp>Date.now()){
@@ -126,7 +127,7 @@ async function streamLichess(username:string,sink:Sink,signal:AbortSignal,extra:
    ordered=false;
   }
   else last=timestamp;
-  batch.push(await makeGame(g.pgn,'lichess',g.id?'https://lichess.org/'+g.id:''));
+  batch.push(attachProviderFacts(await makeGame(g.pgn,'lichess',g.id?'https://lichess.org/'+g.id:''),'lichess',g));
   count++;
   if(batch.length>=batchSize)await flush();
  }

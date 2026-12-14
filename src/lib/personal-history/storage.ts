@@ -1,13 +1,14 @@
 import {coordinated} from '$lib/backup/journal';
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type {Game} from './history';
+import {enrichProviderFacts} from './provider-facts';
 import {assertTournamentSave} from '$lib/players/tournament';
 import {assertSeriesSave} from '$lib/players/series';
 import {linkHistorical,type PlayerRefs} from '$lib/players/model';
 import {listProfiles} from '$lib/players/storage';
 function openDb():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const req=indexedDB.open('personal-chess-history',2);req.onupgradeneeded=()=>{const store=req.result.objectStoreNames.contains('games')?req.transaction!.objectStore('games'):req.result.createObjectStore('games',{keyPath:'id'});if(!store.indexNames.contains('source'))store.createIndex('source','source');};req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db);};req.onblocked=()=>reject(Error('Game database upgrade blocked: close other app tabs.'));req.onerror=()=>reject(req.error);});}
 export const saveGames=coordinated(saveGamesLocked);
-async function saveGamesLocked(games:Game[]):Promise<number>{if(!games.length)return 0;const db=await openDb();try{return await new Promise<number>((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');let added=0;for(const game of new Map(games.map(g=>[g.id,g])).values()){const req=store.getKey(game.id);req.onsuccess=()=>{if(req.result===undefined){store.add(game);added++;}};}tx.oncomplete=()=>resolve(added);tx.onabort=()=>reject(tx.error||Error('Save aborted'));tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
+async function saveGamesLocked(games:Game[]):Promise<number>{if(!games.length)return 0;const db=await openDb();try{return await new Promise<number>((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');let added=0;for(const game of new Map(games.map(g=>[g.id,g])).values()){if(game.providerFacts){const req=store.get(game.id);req.onsuccess=()=>{const existing:Game|undefined=req.result;if(!existing){store.add(game);added++;}else{const enriched=enrichProviderFacts(existing,game);if(enriched!==existing)store.put(enriched);}};}else{const req=store.getKey(game.id);req.onsuccess=()=>{if(req.result===undefined){store.add(game);added++;}};}}tx.oncomplete=()=>resolve(added);tx.onabort=()=>reject(tx.error||Error('Save aborted'));tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
 export async function readGames():Promise<Game[]>{const db=await openDb();try{return await new Promise<Game[]>((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').getAll();req.onsuccess=()=>resolve((req.result as Game[]).sort((a,b)=>b.date.replaceAll('.','-').localeCompare(a.date.replaceAll('.','-'))||b.importedAt-a.importedAt));req.onerror=()=>reject(req.error);});}finally{db.close();}}
 // Retry only idempotent local-game operations. A transient WebKit server
 // disconnect can happen before or after commit. Reopen under the same lock.

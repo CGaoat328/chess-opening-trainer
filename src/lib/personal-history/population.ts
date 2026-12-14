@@ -56,9 +56,11 @@ export function classifyGame(g:Game,accounts:Account[],opponents:Opponent[]):Cat
  const side=owner(g,accounts),name=opponentName(g,accounts).toLowerCase(),h=tags(g.pgn),event=h.Event??'';
  const marked=opponents.find(o=>o.source===g.source&&o.username.toLowerCase()===name)?.kind;
  const title=side==='white'?h.BlackTitle:side==='black'?h.WhiteTitle:'';
- if(g.mode==='computer'||marked==='bot'||title?.toUpperCase()==='BOT'||/\b(?:vs\.?\s+(?:computer|bot)|computer game|bot game)\b/i.test(event))return 'bot';
+ if(g.mode==='computer'||(side==='white'&&g.providerFacts?.blackBot===true)||(side==='black'&&g.providerFacts?.whiteBot===true)||marked==='bot'||title?.toUpperCase()==='BOT'||/\b(?:vs\.?\s+(?:computer|bot)|computer game|bot game)\b/i.test(event))return 'bot';
  if(g.source==='local')return 'local';
  if(marked==='friend')return 'friend';
+ if(g.providerFacts?.rated===false)return 'casual';
+ if(g.providerFacts?.rated===true)return 'rated';
  if(h.Rated?.toLowerCase()==='false'||/^(?:casual|unrated)\b/i.test(event))return 'casual';
  if(h.Rated?.toLowerCase()==='true'||/^rated\b/i.test(event))return 'rated';
  return 'unknown';
