@@ -15,7 +15,7 @@
  const preview=$derived(incoming?mergeOpponentLists(opponents,incoming):null);
  const board=$derived(communityLeaderboard(games,profiles,variant));
  const friends=$derived(friendResults(selectPersonalGames(games,accounts).eligible,accounts,opponents));
- const links=[['/players','Players & matches'],['/play','Play or record a game'],['/clock','Chess clock'],['/tournaments','Tournaments'],['/rooms','Shared TV rooms'],['/my-games','Game library']];
+ const links=[['/players','Contacts & matches'],['/play','Play or record a game'],['/clock','Chess clock'],['/tournaments','Tournaments'],['/rooms','Shared TV rooms'],['/my-games','Game library']];
  function rate(c:Parameters<typeof score>[0]){const n=score(c);return n===null?'—':(100*n).toFixed(1)+'%';}
  async function refresh(){busy=true;error='';try{opponents=readOpponents();accounts=safeAccounts(readAccounts());[games,profiles]=await Promise.all([readLibraryIndex(),listProfiles()]);}catch(e){error=String(e);}finally{busy=false;}}
  onMount(()=>{void refresh();});
@@ -45,7 +45,7 @@
  <div class="links">{#each links as [path,label]}<a href={base+path}>{label} →</a>{/each}</div>
  {#if error}<p role="alert">{error}</p>{/if}
  {#if busy}<p role="status">Loading community games…</p>{:else}
- <section class="panel"><h2>Online friends &amp; bots</h2><p>Mark opponents by platform and username. This changes default personal statistics, not the saved games. Add a bot manually when the original PGN does not identify it.</p>
+ <section class="panel"><h2>Contacts</h2><p>Manage a person once, with several aliases and Chess.com or Lichess accounts. <a href={base+'/players'}>Manage contacts &amp; combined head-to-head</a>. Contact links do not silently change friend/bot exclusions.</p><p>{profiles.filter(p=>!p.archived).length} active contacts · {profiles.reduce((n,p)=>n+(p.accounts?.length??0),0)} linked online accounts.</p></section><section class="panel"><h2>Online friends &amp; bots</h2><p>Mark opponents by platform and username. This changes default personal statistics, not the saved games. Add a bot manually when the original PGN does not identify it.</p>
  <form onsubmit={e=>{e.preventDefault();change();}}><label>Platform<select aria-label="Platform" bind:value={source}><option value="chess.com">Chess.com</option><option value="lichess">Lichess</option><option value="pgn">Imported PGN</option></select></label><label>Opponent username<input bind:value={username} required maxlength="100" autocomplete="off"/></label><label>Classification<select aria-label="Classification" bind:value={kind}><option value="friend">Friend</option><option value="bot">Bot</option></select></label><button type="submit" disabled={!!error||!username.trim()}>Save opponent</button></form>
  {#each opponents as o (o.source+':'+o.username.toLowerCase())}<div class="row"><span><strong>{o.username}</strong> · {o.source} · {o.kind}</span><button onclick={()=>change(o)} aria-label={'Remove classification '+o.username}>Remove</button></div>{:else}<p>No marked opponents yet.</p>{/each}
  <p role="status">{message}</p><button disabled={!opponents.length} onclick={exportList}>Export opponent list</button><label>Import opponent list<input type="file" accept=".json,application/json" onchange={inspectFile} disabled={!!error}/></label>
