@@ -36,6 +36,22 @@
  let profiles=$state.raw<PlayerProfile[]>([]),linkWhite=$state(''),linkBlack=$state(''),linkBusy=$state(false),linkMessage=$state('');
  import {saveGames,readGame,readLibraryIndex,exportRecords,assignHistoricalPlayers} from '$lib/personal-history/storage';
  import {importChessCom,importLichess,importPgn} from '$lib/personal-history/importers';
+ import {publicAccounts,updateAccounts,type ImportOutcome} from '$lib/personal-history/batch-import';
+ import {readCheckpoint} from '$lib/personal-history/checkpoints';
+ let batchOutcomes=$state<ImportOutcome[]>([]),checkpointRevision=$state(0);
+ const publicIdentities=$derived(publicAccounts(savedIdentities));
+ const importStatuses=$derived.by(()=>{void checkpointRevision;return publicIdentities.map(a=>({...a,checkpoint:readCheckpoint(a.source,a.username)}));});
+ async function updateAll(){
+  if(busy||offline||!publicIdentities.length)return;
+  busy=true;importOpen=true;batchOutcomes=[];message='Starting saved-account updates…';
+  const c=new AbortController();controller=c;
+  try{
+   await updateAccounts(publicIdentities,c.signal,saveGames,p=>message=p,r=>{batchOutcomes=[...batchOutcomes,r];checkpointRevision++;});
+   const successes=batchOutcomes.filter(r=>r.status==='complete').length,failures=batchOutcomes.filter(r=>r.status==='failed').length;
+   message=(c.signal.aborted?'Cancelled. ':'Finished. ')+successes+' accounts completed · '+failures+' failed · '+batchOutcomes.reduce((n,r)=>n+r.added,0)+' new games saved.';
+  }catch(e){message='Account update stopped: '+String(e);}
+  finally{try{games=await readLibraryIndex();page=0;}catch(e){message+=' Storage read failed: '+String(e);}busy=false;controller=undefined;checkpointRevision++;}
+ }
  let games=$state.raw<Game[]>([]),username=$state(''),source=$state('chess.com'),message=$state(''),busy=$state(false),page=$state(0),filters=$state<Filters>({...defaults}),group=$state<Group>('none');
  let selected=$state<Game|null>(null),positions=$state<string[]>([]),moves=$state<string[]>([]),lastMoves=$state<[Key,Key][]>([]),ply=$state(0),orientation=$state<'white'|'black'>('white'),replayError=$state('');
  let checkPositions=$state<Position[]>([]),knownAccounts=$state(readAccounts());
@@ -192,7 +208,7 @@
    if(resumePage!==undefined)page=Math.min(resumePage,Math.max(0,Math.ceil(filtered.length/50)-1));
   }).catch(e=>message=String(e));return ()=>{window.removeEventListener('hashchange',followBookmark);stopOrganization();controller?.abort();};});
  async function run(task:(signal:AbortSignal,sink:(g:Game[],p:string)=>Promise<void>)=>Promise<void>){if(busy)return;importOpen=true;busy=true;message='Starting import…';const c=new AbortController();controller=c;let added=0,received=0;
- try{await task(c.signal,async(batch,progress)=>{added+=await saveGames(batch);received+=batch.length;message=progress+' · '+added+' new · '+(received-added)+' already stored';});message='Finished: '+added+' new games, '+(received-added)+' duplicates skipped.';}catch(e){message=(c.signal.aborted?'Cancelled':String(e))+' · '+added+' new games saved. Retry with Update history or select the same file again.';}finally{try{games=await readLibraryIndex();page=0;}catch(e){message+=' Storage read failed: '+String(e);}busy=false;controller=undefined;}}
+ try{await task(c.signal,async(batch,progress)=>{added+=await saveGames(batch);received+=batch.length;message=progress+' · '+added+' new · '+(received-added)+' already stored';});message='Finished: '+added+' new games, '+(received-added)+' duplicates skipped.';}catch(e){message=(c.signal.aborted?'Cancelled':String(e))+' · '+added+' new games saved. Retry with Update history or select the same file again.';}finally{try{games=await readLibraryIndex();page=0;}catch(e){message+=' Storage read failed: '+String(e);}busy=false;controller=undefined;checkpointRevision++;}}
  function start(full:boolean){if(!validUsername())return;const user=username.trim();void run((signal,sink)=>source==='lichess'?importLichess(user,sink,signal,full):importChessCom(user,sink,signal,full));}
  async function filesChanged(e:Event){const input=e.currentTarget as HTMLInputElement,files=Array.from(input.files||[]);await run(async(signal,sink)=>{for(const file of files){
    signal.throwIfAborted();
@@ -239,7 +255,18 @@
  <header><div><h1>My games</h1><p>Build your personal game library. Original records stay on this device.</p></div><strong>{games.length.toLocaleString()} games saved</strong></header>
  <details class="panel import-panel" bind:open={importOpen}><summary><h2>Import games</h2></summary>
  {#if offline}<p role="status">You appear to be offline. Saved games and PGN or PDN files still work. Reconnect to update public accounts or rescan history.</p>{/if}
- <div class="controls"><select bind:value={source} disabled={busy} aria-label="Platform"><option value="chess.com">Chess.com</option><option value="lichess">Lichess</option><option value="pgn">All sources / PGN</option></select><div class="username-field"><input bind:this={usernameInput} bind:value={username} oninput={()=>usernameError=''} aria-invalid={!!usernameError} aria-describedby={usernameError?'username-error':undefined} placeholder="Your public username" aria-label="Username" disabled={busy} list="known-accounts"/>{#if usernameError}<span id="username-error" class="field-error" role="alert">{usernameError}</span>{/if}</div><datalist id="known-accounts">{#each platformAccounts as a}<option value={a.username}></option>{/each}</datalist><button onclick={remember} disabled={busy||source==='pgn'}>Remember account</button><a href={base+'/accounts'}>Manage accounts</a><button onclick={()=>start(false)} disabled={busy||source==='pgn'}>Update history</button><button onclick={()=>start(true)} disabled={busy||source==='pgn'}>Full rescan</button><label class="file">Import PGN or PDN files<input type="file" accept=".pgn,.txt,.pdn" multiple onchange={filesChanged} disabled={busy}/></label>{#if busy}<button onclick={()=>controller?.abort()}>Cancel</button>{/if}</div><p>Update history resumes interrupted downloads. Full rescan also fills missing rated and bot metadata where the provider supplies it. Existing original PGNs stay unchanged. To resume a PGN, select the same file again. Existing games are preserved.</p></details>{#if message}<p class="action-feedback" role="status">{message}</p>{/if}{#if busy&&!importOpen}<button onclick={()=>controller?.abort()}>Cancel import</button>{/if}
+ <div class="controls"><select bind:value={source} disabled={busy} aria-label="Platform"><option value="chess.com">Chess.com</option><option value="lichess">Lichess</option><option value="pgn">All sources / PGN</option></select><div class="username-field"><input bind:this={usernameInput} bind:value={username} oninput={()=>usernameError=''} aria-invalid={!!usernameError} aria-describedby={usernameError?'username-error':undefined} placeholder="Your public username" aria-label="Username" disabled={busy} list="known-accounts"/>{#if usernameError}<span id="username-error" class="field-error" role="alert">{usernameError}</span>{/if}</div><datalist id="known-accounts">{#each platformAccounts as a}<option value={a.username}></option>{/each}</datalist><button onclick={remember} disabled={busy||source==='pgn'}>Remember account</button><a href={base+'/accounts'}>Manage accounts</a><button onclick={()=>start(false)} disabled={busy||offline||source==='pgn'}>Update history</button><button onclick={()=>start(true)} disabled={busy||offline||source==='pgn'}>Full rescan</button><label class="file">Import PGN or PDN files<input type="file" accept=".pgn,.txt,.pdn" multiple onchange={filesChanged} disabled={busy}/></label>{#if busy}<button onclick={()=>controller?.abort()}>Cancel</button>{/if}</div><p>Update history resumes interrupted downloads. Full rescan also fills missing rated and bot metadata where the provider supplies it. Existing original PGNs stay unchanged. To resume a PGN, select the same file again. Existing games are preserved.</p>
+ <section class="account-imports" aria-label="Saved account updates"><h3>Update all saved online accounts</h3>
+ <p>Update explicit Chess.com and Lichess usernames sequentially. Local identities and “all sources” names are not guessed. Existing games are not replaced.</p>
+ {#if publicIdentities.length}
+ <button onclick={()=>void updateAll()} disabled={busy||offline}>Update {publicIdentities.length} saved accounts</button>
+ <div class="account-import-list">{#each importStatuses as a (a.source+':'+a.username.toLowerCase())}
+ <div><strong>{a.source} · {a.username}</strong><small>{a.checkpoint.lastCompleted?'Last completed: '+new Date(a.checkpoint.lastCompleted).toLocaleString():'No completed scan recorded'}{a.checkpoint.resumeSince?' · Resume available':''}{a.source==='chess.com'?' · '+a.checkpoint.archives.length+' completed archives':''}</small></div>
+ {/each}</div>
+ {:else}<p><a href={base+'/accounts'}>Add your Chess.com and Lichess usernames</a> first.</p>{/if}
+ {#if batchOutcomes.length}<h4>Latest batch results</h4><div class="account-import-list">{#each batchOutcomes as r (r.source+':'+r.username.toLowerCase())}<div><strong>{r.source} · {r.username} — {r.status}</strong><small>{r.added} new · {r.received-r.added} already saved{r.error?' · '+r.error:''}</small></div>{/each}</div>{/if}
+ <p><a href={base+'/dashboard'}>Training dashboard</a> · <a href={base+'/bulk-analysis'}>Analyze imported games</a></p></section>
+ </details>{#if message}<p class="action-feedback" role="status">{message}</p>{/if}{#if busy&&!importOpen}<button onclick={()=>controller?.abort()}>Cancel import</button>{/if}
  <div class="layout"><section class="panel"><h2>Game library</h2>
  {#if savedIdentities.length}<label>Saved identity <select bind:value={identity} onchange={()=>page=0}>
  <option value="">All saved identities and games</option>
@@ -315,4 +342,4 @@
   .replay{padding:10px}
   .replay .nav{gap:4px}
  }
-</style>
+.account-imports{border-top:1px solid var(--border);padding-top:10px;margin-top:12px}.account-imports h3,.account-imports h4{margin:8px 0}.account-import-list{display:grid;gap:6px;margin:10px 0}.account-import-list>div{border:1px solid var(--border);border-radius:6px;padding:8px;overflow-wrap:anywhere}.account-import-list small{display:block;color:var(--text-dim);margin-top:3px}</style>
