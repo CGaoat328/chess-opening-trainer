@@ -1,7 +1,7 @@
 name: Beta preflight
 on:
   push:
-    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2']
+    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       - run: npm run build:phone-preview
 
   competitive-browser:
-    if: github.ref == 'refs/heads/feature/competitive-mobile-v2'
+    if: github.ref == 'refs/heads/feature/competitive-mobile-v2' || github.ref == 'refs/heads/feature/mobile-trainer-usability'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     container:

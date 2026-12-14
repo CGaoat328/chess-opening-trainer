@@ -53,3 +53,34 @@ test('visual audit: narrow phone board',async({page},info)=>{
  await expect(page.getByRole('group',{name:'Choose opponent'})).toBeInViewport({ratio:0.5});
  await capture(page,info,'narrow-phone-setup',{top:false});
 });
+
+test('visual audit: opening trainer setup and active session',async({page},info)=>{
+ await page.goto('/chess-opening-trainer/train');
+ const start=page.getByRole('button',{name:'New Game',exact:true});
+ await expect(start).toBeEnabled();
+ await expect(page.locator('cg-board')).toBeVisible();
+ if(info.project.name==='mobile-webkit'){
+  const configure=page.getByRole('button',{name:'Configure practice',exact:true});
+  await expect(configure).toBeInViewport();
+  await configure.click();
+  await expect(page.getByRole('heading',{name:'Configure opening practice'})).toBeInViewport();
+ }
+ await capture(page,info,'trainer-configured',{top:false});
+ await page.locator('select').filter({has:page.locator('option[value="london"]')}).selectOption('london');
+ await page.getByRole('button',{name:'Learn to play it',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Learn to play it',exact:true})).toHaveAttribute('aria-pressed','true');
+ await start.click();
+ await expect(page.getByText('Your move',{exact:true})).toBeVisible();
+ if(info.project.name==='mobile-webkit')await expect(page.locator('cg-board')).toBeInViewport({ratio:0.8});
+ await capture(page,info,'trainer-active',{top:false});
+});
+
+test('visual audit: populated game library',async({page},info)=>{
+ await page.goto('/chess-opening-trainer/my-games');
+ const pgn='[Event "Practice sample"]\n[White "Sample player"]\n[Black "Practice opponent"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0';
+ await page.locator('input[type=file]').setInputFiles({name:'sample.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await capture(page,info,'library-imported');
+ await page.locator('.game').filter({hasText:'Sample player'}).click();
+ await capture(page,info,'library-game-detail',{top:false});
+});

@@ -6,6 +6,9 @@
  import {decodeTrainCheckpoint,maxTrainCheckpointSize,trainCheckpointKey,type TrainCheckpoint} from '$lib/trainer/checkpoint';
  import DistanceControls from '$lib/board/DistanceControls.svelte';
  let distance=$state(false);
+ let setupPanel=$state<HTMLElement>(),boardColumn=$state<HTMLDivElement>();
+ function jumpToSetup(){setupPanel?.scrollIntoView({block:'start'});}
+ async function startFromSetup(){const pending=trainer.start();await tick();if(window.matchMedia('(max-width: 780px)').matches)boardColumn?.scrollIntoView({block:'start'});await pending;}
  import Explore from '$lib/board/Explore.svelte';
  import {blocksNavigation} from '$lib/browse';
 	import Board from '$lib/board/Board.svelte';
@@ -692,7 +695,10 @@
 {/snippet}
 
 <div class="train adaptive-board-workspace" class:with-rail={showEval} class:distance>
-	<div class="board-col adaptive-board-column">
+	<div class="board-col adaptive-board-column" bind:this={boardColumn}>
+  {#if inSetup}
+   <div class="setup-entry"><div><strong>{trainer.practice?'Practice position':'Opening practice'}</strong><small>{checkpointReady?(trainer.opening?.name??(trainer.practice?'Custom position':'Free play')):'Loading opening choices…'}</small></div><button class="btn btn-secondary" onclick={jumpToSetup}>Configure practice</button></div>
+  {/if}
 		<div class="board-row adaptive-board-group">
 			{#if showEval}
 				<!-- Mounts with the toggle, not with the first eval result, so the
@@ -736,14 +742,10 @@
 				<button class="link" onclick={() => navTo(game.history.length)}>Back to live</button>
 			</div>
 		{/if}
-		{#if trainer.phase === 'idle' && game.history.length === 0}
-			<div class="board-hint">
-				<span>Pick an opening, then press <strong>New Game</strong></span>
-			</div>
-		{/if}
+
 	</div>
 
-	<aside class="panel adaptive-context">
+	<aside class="panel adaptive-context" bind:this={setupPanel}>
  <details class="trainer-options"><summary>Options</summary><QuickBoardSettings/>
  {#if !inSetup}<button class="btn btn-secondary" onclick={()=>cardSource={fen:shownFen,orientation:boardSide,root:game.history[0]?.fenBefore??shownFen,moves:exploration.map(move=>move.uci)}}>Create position card</button>{/if}
  <button class="btn btn-secondary" aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance opening trainer mode'}</button></details>
@@ -760,7 +762,7 @@
 				<input type="range" min={MIN_ELO} max={MAX_ELO} step="50" bind:value={trainer.elo} />
 			</label>
 
-			<button class="btn" onclick={() => trainer.start()}>
+			<button class="btn" disabled={!checkpointReady} onclick={startFromSetup}>
 				{game.history.length > 0 ? 'Retry position' : 'Start'}
 			</button>
 			<button class="btn btn-secondary" onclick={openShare} title="Share this position as a link or PGN">
@@ -768,7 +770,7 @@
 			</button>
 			<button class="btn btn-secondary" onclick={leavePractice}>Leave practice</button>
 		{:else if inSetup}
-			<h2>Trainer</h2>
+			<h2>Configure opening practice</h2>
 
 			<label class="field">
 				<span>Opening</span>
@@ -794,12 +796,12 @@
 					<div class="side-picker">
 						<button
 							class="side"
-							class:selected={trainer.mode === 'play'}
+							class:selected={trainer.mode === 'play'} aria-pressed={trainer.mode === 'play'}
 							onclick={() => (trainer.mode = 'play')}>Learn to play it</button
 						>
 						<button
 							class="side"
-							class:selected={trainer.mode === 'refute'}
+							class:selected={trainer.mode === 'refute'} aria-pressed={trainer.mode === 'refute'}
 							onclick={() => (trainer.mode = 'refute')}>Learn to refute it</button
 						>
 					</div>
@@ -817,12 +819,12 @@
 					<div class="side-picker">
 						<button
 							class="side"
-							class:selected={trainer.userSide === 'white'}
+							class:selected={trainer.userSide === 'white'} aria-pressed={trainer.userSide === 'white'}
 							onclick={() => (trainer.manualSide = 'white')}>White</button
 						>
 						<button
 							class="side"
-							class:selected={trainer.userSide === 'black'}
+							class:selected={trainer.userSide === 'black'} aria-pressed={trainer.userSide === 'black'}
 							onclick={() => (trainer.manualSide = 'black')}>Black</button
 						>
 					</div>
@@ -873,7 +875,7 @@
 				</label>
 			{/if}
 
-			<button class="btn" disabled={!checkpointReady} onclick={() => trainer.start()}>
+			<button class="btn" disabled={!checkpointReady} onclick={startFromSetup}>
 				New Game
 			</button>
 		{:else}
@@ -1066,24 +1068,6 @@
 		font-size: 0.9rem;
 	}
 
-	.board-hint {
-		position: absolute;
-		inset: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		background: rgba(38, 36, 33, 0.55);
-		pointer-events: none;
-	}
-
-	.board-hint span {
-		background: var(--panel);
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		padding: 0.7rem 1.2rem;
-		font-size: 1rem;
-		color: var(--text);
-	}
 
 	.panel {
 		width: 19rem;
@@ -1318,7 +1302,16 @@
  .trainer-options summary{cursor:pointer;font-weight:600;padding:6px 0}
  .trainer-options button{margin-top:8px}
  .train .nav button,.train .actions button{min-height:40px}
- .train .board-hint{inset:0;align-items:flex-start;padding-top:12px}
+ .setup-entry{display:none}
+ .train .side,.train .panel>.btn{min-height:44px}
+ .train .panel,.train .board-col{scroll-margin-top:60px}
+ @media(max-width:780px){
+  .setup-entry{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 0}
+  .setup-entry div{min-width:0;display:grid;gap:3px}
+  .setup-entry strong{font-size:14px}
+  .setup-entry small{font-size:12px;color:var(--text-dim);overflow-wrap:anywhere}
+  .setup-entry button{flex:0 0 auto;min-height:44px;font-size:13px}
+ }
  .train.distance{grid-template-columns:minmax(0,1fr)}
  .train.distance .panel{width:100%}
  .train .compact-actions{display:none}
