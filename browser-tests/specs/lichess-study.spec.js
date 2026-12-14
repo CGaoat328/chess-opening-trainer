@@ -44,3 +44,29 @@ test('prepare and explicitly transfer a bounded private study',async({page})=>{
  await expect(page.getByRole('button',{name:'Create private study'})).toBeDisabled();
  expect(calls).toHaveLength(3);
 });
+
+test('retrieve matching existing public Lichess analysis without replacing original',async({page})=>{
+ const url='https://lichess.org/AbCd1234',header='[Event "Provider fixture"]\n[Site "'+url+'"]\n[White "A"]\n[Black "B"]\n[Result "1-0"]\n\n';
+ const original=header+'1. e4 e5 1-0',annotated=header+'1. e4 {[%eval 0.25]} e5 {[%eval -0.10]} 1-0';
+ let calls=0;
+ await page.route('https://lichess.org/game/export/AbCd1234?**',async route=>{
+  calls++;await route.fulfill({headers:{'access-control-allow-origin':'*','content-type':'application/x-chess-pgn'},body:annotated});
+ });
+ await page.goto('./my-games');
+ await page.locator('input[type=file]').setInputFiles({name:'provider.pgn',mimeType:'text/plain',buffer:Buffer.from(original)});
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.locator('button.game').filter({hasText:'Provider fixture'}).click();
+ await page.getByText('Existing PGN evaluations · 0/3 positions',{exact:true}).click();
+ await page.getByRole('button',{name:'Retrieve existing Lichess analysis'}).click();
+ await expect(page.getByText('Lichess annotations saved separately. Original game unchanged.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Existing PGN evaluations · 2/3 positions',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Next move',exact:true}).click();
+ await expect(page.getByText('+0.25',{exact:true})).toBeVisible();
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export PGN',exact:true}).click();
+ expect(await readFile(await(await download).path(),'utf8')).toBe(original);
+ await page.reload();
+ await page.locator('button.game').filter({hasText:'Provider fixture'}).click();
+ await expect(page.getByText('Existing PGN evaluations · 2/3 positions',{exact:true})).toBeVisible();
+ expect(calls).toBe(1);
+});
