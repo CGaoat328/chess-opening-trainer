@@ -648,9 +648,9 @@ test('opening explorer identifies free moves, named continuations and branches',
 test('bot resignation records final result and cannot resume or undo as unfinished',async({page})=>{
  await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'New game',exact:true}).click();
- await page.getByLabel('Mode',{exact:true}).selectOption('computer');
+ await page.getByRole('group',{name:'Choose opponent'}).getByText('Computer',{exact:true}).click();
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
- await expect(page.locator('.fit-mode:visible, .mode-description:visible')).toContainText('Computer · medium · You play white');
+ await expect(page.locator('.fit-mode:visible, .mode-description:visible')).toContainText('Computer · 1200 target · Balanced · You play white');
  page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Resign game'}).click();
  await expect(page.getByRole('button',{name:'Resign game'})).toBeVisible();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Resign game'}).click();
@@ -773,12 +773,12 @@ test('play layout experiment preserves game, orientation and setup disclosure',a
  const workspace=page.getByRole('button',{name:'A · Workspace',exact:true});
  const focus=page.getByRole('button',{name:'B · Board first',exact:true});
  await workspace.click();await expect(workspace).toHaveAttribute('aria-pressed','true');
- await expect(page.getByLabel('Mode',{exact:true})).toBeHidden();
+ await expect(page.getByRole('group',{name:'Choose opponent'})).toBeHidden();
  await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Game setup',exact:true}).click();
- await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
+ await expect(page.getByRole('group',{name:'Choose opponent'})).toBeVisible();
  await page.getByRole('button',{name:'Game setup',exact:true}).click();
- await expect(page.getByLabel('Mode',{exact:true})).toBeHidden();
+ await expect(page.getByRole('group',{name:'Choose opponent'})).toBeHidden();
  await page.getByRole('button',{name:'Flip board',exact:true}).click();
  await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
  await focus.click();await expect(focus).toHaveAttribute('aria-pressed','true');
@@ -790,7 +790,7 @@ test('play layout experiment preserves game, orientation and setup disclosure',a
  await page.getByRole('button',{name:'C · Fit to screen',exact:true}).click();
  await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
- await expect(page.getByLabel('Mode',{exact:true})).toBeHidden();
+ await expect(page.getByRole('group',{name:'Choose opponent'})).toBeHidden();
  const board=page.locator('cg-board').first();
  await page.evaluate(()=>window.scrollTo(0,0));
  if(test.info().project.name==='desktop-chromium'){
@@ -798,14 +798,14 @@ test('play layout experiment preserves game, orientation and setup disclosure',a
   await expect.poll(async()=>board.evaluate(el=>el.getBoundingClientRect().bottom-innerHeight)).toBeLessThanOrEqual(0);
   const before=await board.boundingBox();
   await page.getByRole('button',{name:'New game',exact:true}).click();
-  await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
+  await expect(page.getByRole('group',{name:'Choose opponent'})).toBeVisible();
   const after=await board.boundingBox();
   expect(after?.y).toBe(before?.y);
   expect(after?.width).toBe(before?.width);
   await page.getByRole('button',{name:'New game',exact:true}).click();
  }
  await page.getByRole('button',{name:'Current',exact:true}).click();
- await expect(page.getByLabel('Mode',{exact:true})).toBeVisible();
+ await expect(page.getByRole('group',{name:'Choose opponent'})).toBeVisible();
  await expect(score.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  await expect(page.locator('.cg-wrap')).toHaveClass(/orientation-black/);
  await page.reload();
@@ -1619,7 +1619,7 @@ test('fresh Home to local Stockfish, saved review and independent rematch',async
  await page.getByRole('link',{name:'Play chess',exact:true}).click();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'New game',exact:true}).click();
- await page.getByLabel('Mode',{exact:true}).selectOption('computer');
+ await page.getByRole('group',{name:'Choose opponent'}).getByText('Computer',{exact:true}).click();
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
  await expect(page.getByRole('button',{name:'Resign game'})).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
