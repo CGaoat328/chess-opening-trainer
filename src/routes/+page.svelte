@@ -28,12 +28,8 @@
  const playEntry=(path:string)=>base+path+(path==='/play'?'#confirm=chess':'');
  let results=$derived(findTools(query));
  const tasks=[
-  {path:'/dashboard',name:'Train today',description:'Your daily plan, due exercises and opening recall.',symbol:'◎'},
-  {path:'/learn',name:'Learn to play chess',description:'New to chess? Learn the pieces, rules and your first moves.',symbol:'♔'},
-  {path:'/play',name:'Play a game',description:'Chess or checkers, against a computer or another player.',symbol:'♟'},
-  {path:'/analysis',name:'Analyze a position',description:'Explore moves, opening theory and Stockfish lines.',symbol:'♞'},
-  {path:'/clock',name:'Chess clock',description:'Standalone clock for physical games.',symbol:'◷'},
-  {path:'/tournaments',name:'Tournaments',description:'Pairings and standings for local events.',symbol:'♜'}
+  {path:'/dashboard',name:'Train today',description:'Your daily practice plan',symbol:'◎'},
+  {path:'/analysis',name:'Analyze a position',description:'Explore moves and review',symbol:'♞'}
  ];
  const library=[
   {path:'/statistics',name:'My statistics',description:'Track results, ratings and performance over time'},
@@ -71,31 +67,35 @@
  {/if}
  {#if recoveryError}<p role="status">Unable to check all saved sessions. Open the relevant tool to retry.</p>{/if}
  <section class="quick-play-home" aria-label="Quick play"><h2>Quick play</h2><p>Local chess · Two players</p><div class="quick-times" role="group" aria-label="Quick play time">{#each [{seconds:300,label:'5 min'},{seconds:600,label:'10 min'},{seconds:900,label:'15 min'},{seconds:0,label:'Untimed'}] as choice}<button aria-pressed={quickSeconds===choice.seconds} onclick={()=>quickSeconds=choice.seconds}>{choice.label}</button>{/each}</div><a class="quick-play-primary" href={base+'/play#confirm=chess&seconds='+quickSeconds}>Play a game</a><small>Review your choices before starting.</small></section>
- <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><span class="game-symbol" aria-hidden="true">♞</span><strong>Chess vs computer</strong><span>Choose side, rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><span class="game-symbol" aria-hidden="true">⛀</span><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div><p>Local bot · No account needed. <a href={base+'/play#confirm=chess&opponent=computer'}>Quick start: White · 1200 target · Balanced</a></p></section>
- <div class="shortcuts" aria-label="Quick starts">
-  <a href={base+'/play#confirm=chess'} aria-label="Play chess"><span class="shortcut-icon" aria-hidden="true">♔</span><strong>Play chess</strong><small>Two players</small></a>
-  <a href={base+'/play#confirm=checkers'} aria-label="Play checkers"><span class="shortcut-icon" aria-hidden="true">⛂</span><strong>Play checkers</strong><small>Two players</small></a>
-  <a href={base+'/personal-puzzles'} aria-label="Solve puzzles"><span class="shortcut-icon" aria-hidden="true">◎</span><strong>Solve puzzles</strong><small>Review mistakes</small></a>
-  <a href={base+'/train'} aria-label="Practice openings"><span class="shortcut-icon" aria-hidden="true">♟︎</span><strong>Practice openings</strong><small>Rehearse lines</small></a>
+ <div class="shortcuts essentials" aria-label="Everyday activities">
+  <a href={base+'/play#confirm=chess&opponent=computer'} aria-label="Play computer"><span class="shortcut-icon" aria-hidden="true">♞</span><strong>Play computer</strong><small>Practise at your level</small></a>
+  <a href={base+'/learn'} aria-label="Learn chess"><span class="shortcut-icon" aria-hidden="true">♔</span><strong>Learn chess</strong><small>Start with the basics</small></a>
+  <a href={base+'/personal-puzzles'} aria-label="Solve puzzles"><span class="shortcut-icon" aria-hidden="true">◎</span><strong>Solve puzzles</strong><small>Improve your tactics</small></a>
+  <a href={base+'/train'} aria-label="Practice openings"><span class="shortcut-icon" aria-hidden="true">♟︎</span><strong>Practice openings</strong><small>Rehearse your lines</small></a>
  </div>
- <h2 class="section-title">Learn, train &amp; play</h2>
  <div class="tasks" aria-label="Main activities">
-  {#each tasks as task,i}
-   <a href={playEntry(task.path)} class="task" class:primary={i===0}>
+  {#each tasks as task}
+   <a href={playEntry(task.path)} class="task">
     <span class="symbol" aria-hidden="true">{task.symbol}</span>
     <span class="task-copy"><strong>{task.name}</strong><span>{task.description}</span></span>
     <span class="chevron" aria-hidden="true">›</span>
    </a>
   {/each}
  </div>
- <section class="library" aria-label="Your chess library">
-  <h2>Your library</h2>
-  <div class="library-links">{#each library as item}<a href={playEntry(item.path)}><strong>{item.name}</strong><span>{item.description}</span></a>{/each}</div>
- </section>
- <section class="tool-search" aria-label="Find tools"><label for="tool-query">Find a tool</label><input id="tool-query" type="search" bind:value={query} placeholder="Try clock, checkers, puzzles, backup…"/>{#if query.trim()}<p role="status">{results.length} matching tools</p><div class="library-links">{#each results as item (item.path)}<a href={base+item.path}><strong>{item.label}</strong><span>{item.group} · {item.description}</span></a>{:else}<p>No matching tool. Try a different word.</p>{/each}</div>{/if}</section>
  <details class="directory">
-  <summary>Browse all tools</summary>
-  <div class="groups">{#each navigation as group}<section><h2>{group.name}</h2>{#each group.links as link}<a href={playEntry(link.path)}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
+  <summary>All tools</summary>
+  <p class="tools-intro">Find any feature, including advanced analysis, game libraries, tournaments, checkers and device connections.</p>
+  <section class="tool-search" aria-label="Find tools"><label for="tool-query">Find a tool</label><input id="tool-query" type="search" bind:value={query} placeholder="Try clock, checkers, puzzles, backup…"/>{#if query.trim()}<p role="status">{results.length} matching tools</p><div class="library-links">{#each results as item (item.path)}<a href={playEntry(item.path)}><strong>{item.label}</strong><span>{item.group} · {item.description}</span></a>{:else}<p>No matching tool. Try a different word.</p>{/each}</div>{/if}</section>
+  <section class="opponent-starts" aria-label="More game choices"><h2>More game choices</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><strong>Chess vs computer</strong><span>Choose rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div></section>
+  <div class="shortcuts" aria-label="Other quick starts">
+   <a href={base+'/play#confirm=chess'} aria-label="Play chess"><span class="shortcut-icon" aria-hidden="true">♔</span><strong>Play chess</strong><small>Two players</small></a>
+   <a href={base+'/play#confirm=checkers'} aria-label="Play checkers"><span class="shortcut-icon" aria-hidden="true">⛂</span><strong>Play checkers</strong><small>Two players</small></a>
+  </div>
+  <section class="library" aria-label="Your chess library">
+   <h2>Your library</h2>
+   <div class="library-links">{#each library as item}<a href={playEntry(item.path)}><strong>{item.name}</strong><span>{item.description}</span></a>{/each}</div>
+  </section>
+  <div class="groups">{#each navigation as group}<section aria-label={group.name+' tools'}><h2>{group.name}</h2>{#each group.links as link}<a href={playEntry(link.path)}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
  </details>
  <p class="local-note">Your library is stored on this device. <a href={base+'/backup'}>Backup &amp; transfer</a></p>
 </section>
@@ -131,4 +131,17 @@
 .quick-times button{min-height:44px}
 .quick-times button[aria-pressed=true]{border-color:var(--accent);font-weight:700}
 .quick-play-primary{min-height:48px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#16200e;font-weight:750;text-decoration:none;border-radius:8px}
+
+.home .essentials{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.home .essentials a{min-width:0;min-height:72px}
+.home .tasks{margin-bottom:12px;gap:8px}
+.home .tasks .task{min-height:56px;padding:10px;flex-direction:row;align-items:center;gap:8px}
+.home .tasks .task-copy strong{font-size:14px}
+.home .tasks .task-copy span{font-size:12px}
+.home .directory summary{min-height:48px;display:flex;align-items:center;gap:8px}
+.home .directory summary::before{content:'▦';font-size:20px;color:var(--accent)}
+.home .directory summary::after{content:'⌄';margin-left:auto;color:var(--text-dim)}
+.home .directory[open] summary::after{content:'⌃'}
+.tools-intro{font-size:13px;color:var(--text-dim);margin:0 0 8px}
+@media(min-width:760px){.home .essentials{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
