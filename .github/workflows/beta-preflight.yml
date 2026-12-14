@@ -48,5 +48,5 @@ jobs:
           BASE_PATH: /chess-opening-trainer
       - run: npm install --no-package-lock --ignore-scripts
         working-directory: browser-tests
-      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play|tournament clock continues|local chess is saved|cached app survives disconnected origin|offline app reload|completed local game opens exact|fresh Home to local Stockfish|setup option card labels"
+      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play|tournament clock continues|local chess is saved|cached app survives disconnected origin|offline app reload|completed local game opens exact|fresh Home to local Stockfish|setup option card labels|mobile pawn promotion"
         working-directory: browser-tests
