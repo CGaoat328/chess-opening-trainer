@@ -10,7 +10,8 @@ export type Filters={mode:keyof typeof playModes;from:string;to:string;query:str
 export const defaults:Filters={mode:'all',from:'',to:'',query:'',kind:'all',source:'all',side:'all',result:'all',speed:'all',year:'all',sort:'newest'};
 export function validDate(raw:string){const d=raw.replaceAll('.','-');if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return '';const time=Date.parse(d+'T00:00:00Z');return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===d?d:'';}
 /** Human-readable identity from existing record metadata, not a guessed opening. */
-export function gameTitle(game:Game){
+export function gameTitle(game:Game,customTitle?:string){
+ if(customTitle)return customTitle;
  const event=tags(game.variant==='checkers'?(game.pdn??game.pgn):game.pgn).Event?.trim();
  if(game.variant==='checkers')return game.startFen?'Custom checkers position':event&&event!=='?'?event:'English checkers game';
  const opening=game.opening.trim();

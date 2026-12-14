@@ -3,11 +3,14 @@
 | Field | Current checkpoint |
 |---|---|
 | Branch | `stabilization/local-first-rc` → [single draft #21](https://github.com/CGaoat328/chess-opening-trainer/pull/21), base main 2bd7da2 |
-| Latest implementation | Position-card checkpoint on top of accepted `d5bea98`. |
+| Latest implementation | Owner library/navigation refinements and title/catalogue lookup, on top of the accepted `5216e9d` integration. |
 | Current revision | `git log -1 --format='%H %s'` gives the exact tip including this ledger. Use [PR checks](https://github.com/CGaoat328/chess-opening-trainer/pull/21/checks) for that SHA. A documentation commit cannot embed its own hash. |
-| Active package | Assignment 05 position cards on draft #21. Owner-device acceptance is tracked separately. |
+| Active package | Assignment 06 usability completion on draft #21. Owner-device acceptance is tracked separately. |
 
 ## Assignment 06 · owner usability checkpoint (integration checks pending)
+
+- `5216e9d`: all seven GitHub workflows passed on the final Assignment 05 application revision before owner UX changes. Additional training card access and exact opening evidence are present. Interoperability and native sharing still require D3/D4.
+- Added optional bounded custom game titles to existing organization metadata; no original game writes, no change to format version, local-wins merge. Older builds should not be used to re-export a sole backup. Retained PDN event headers in library projections. Added on-demand, page-bounded opening lookup using the existing catalogue, with explicit derived labels; no changes to original opening tags, statistical populations, or persistent data. Unit and browser coverage authored; review exact-head CI before acceptance.
 
 - Based on owner laptop testing: half-screen Train appearance accepted; PGN import and repeat deduplication, organization actions, combined synthetic statistics, FixtureB filtering and two PDN imports observed. These observations do not close D1–D8.
 - Single-destination navigation links go directly to Statistics and Connect. Normal Statistics entry starts with all accounts; browser history snapshots retain the selected scope. Library records expose existing Event/Opening metadata and explicit chess/checkers and outcome labels. No guessed opening classifications, changes to original files, storage migration or extra dependencies.

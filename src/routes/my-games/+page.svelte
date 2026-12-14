@@ -17,6 +17,8 @@
  import {base} from '$lib/base';
  import {goto,snapshot} from '$app/navigation';
  import {parsePgn} from '$lib/pgn';
+ import {loadCatalogue} from '$lib/opening-catalogue/load';
+ import {identifyGameOpening,type Opening} from '$lib/opening-catalogue/catalogue';
  import {Chess} from 'chess.js';
  import type {Key} from 'chessground/types';
  import CheckersBoard from '$lib/local-play/CheckersBoard.svelte';
@@ -56,14 +58,35 @@
   return true;
  }));
  const collectionNames=$derived(new Map($organization.collections.map(collection=>[collection.id,collection.name])));
+ let detectedOpenings=$state.raw(new Map<string,Opening[]>()),scanning=$state(false),scanMessage=$state('');
  const searchable=$derived(filters.query.trim()?organized.map(row=>{
   const data=metadata.get(row.game.id);
-  if(!data)return row;
-  const extra=[...data.tags,...data.collections.map(id=>collectionNames.get(id)??'')].join(' ').toLowerCase();
+  const matches=detectedOpenings.get(row.game.id)??[];
+  const extra=[data?.title??'',...(data?.tags??[]),...(data?.collections??[]).map(id=>collectionNames.get(id)??''),...matches.flatMap(match=>[match.name,match.eco])].join(' ').toLowerCase();
   return {...row,search:row.search+' '+extra};
  }):organized);
  const filtered=$derived(groupedOrder(filterLibrary(searchable,filters),group));
  const pageRows=$derived(filtered.slice(page*50,(page+1)*50));
+ const untaggedPage=$derived(pageRows.filter(row=>row.game.variant!=='checkers'&&!row.game.opening&&!detectedOpenings.has(row.game.id)));
+ function displayTitle(game:Game){return gameTitle(game,metadata.get(game.id)?.title);}
+ async function identifyVisibleOpenings(){
+  if(scanning||!untaggedPage.length)return;
+  const targets=untaggedPage.map(row=>row.game.id),results=new Map(detectedOpenings);
+  scanning=true;scanMessage='Loading opening catalogue…';
+  let checked=0,matched=0;
+  try{
+   const catalogue=await loadCatalogue();
+   for(const id of targets){
+    const original=await readGame(id);
+    if(!original)continue;
+    const matches=identifyGameOpening(catalogue,original.pgn);
+    results.set(id,matches);checked++;if(matches.length)matched++;
+    scanMessage='Checked '+checked+' / '+targets.length+' games…';
+   }
+   scanMessage=matched+' catalogue matches across '+checked+' checked games. Other games remain unclassified.';
+  }catch(e){scanMessage='Opening lookup stopped: '+String(e)+'. Retry remaining games.';}
+  finally{detectedOpenings=results;scanning=false;}
+ }
  function clearFilters(){
   identity='';filters={...defaults};group='none';page=0;
   archiveVisibility='active';collectionFilter='';tagFilter='';favouriteOnly=false;bookmarkedOnly=false;
@@ -214,7 +237,7 @@
  {#if savedIdentities.length}<label>Saved identity <select bind:value={identity} onchange={()=>page=0}>
  <option value="">All saved identities and games</option>
  {#each savedIdentities as a}<option value={a.source+':'+a.username}>{a.source} · {a.username}</option>{/each}
- </select></label>{/if}<div class="controls"><input placeholder="Search players, openings, tags…" aria-label="Search games" bind:value={filters.query} oninput={()=>page=0}/><select bind:value={filters.kind} onchange={()=>page=0} aria-label="Game type"><option value="all">All games</option><option value="chess">Chess</option><option value="checkers">Checkers</option></select></div><details><summary>More library filters</summary><div class="controls"><label>Play mode<select aria-label="Play mode" bind:value={filters.mode} onchange={()=>page=0}>{#each Object.entries(playModes) as [value,label]}<option {value}>{label}</option>{/each}</select></label>
+ </select></label>{/if}<div class="controls"><input placeholder="Search titles, players, openings, tags…" aria-label="Search games" bind:value={filters.query} oninput={()=>page=0}/><select bind:value={filters.kind} onchange={()=>page=0} aria-label="Game type"><option value="all">All games</option><option value="chess">Chess</option><option value="checkers">Checkers</option></select></div><details><summary>More library filters</summary><div class="controls"><label>Play mode<select aria-label="Play mode" bind:value={filters.mode} onchange={()=>page=0}>{#each Object.entries(playModes) as [value,label]}<option {value}>{label}</option>{/each}</select></label>
  <label>From date<input type="date" bind:value={filters.from} onchange={()=>page=0}/></label>
  <label>Through date<input type="date" bind:value={filters.to} onchange={()=>page=0}/></label>
  {#if filters.from&&filters.to&&filters.from>filters.to}<p role="alert">Start date must not be later than end date.</p>{/if}
@@ -236,14 +259,17 @@
  <p>Archive visibility applies to the library. Lifetime statistics include archived games.</p>
 </details>
 <p>{filtered.length} matching games</p>
+<div class="controls opening-lookup"><button disabled={scanning||!untaggedPage.length} onclick={identifyVisibleOpenings}>Identify openings on this page</button></div>
+<p class="lookup-note">Catalogue matches cover checked games in this visit only. Original tags and statistics stay unchanged.</p>
+{#if scanMessage}<p role="status">{scanMessage}</p>{/if}
 <label><input type="checkbox" bind:checked={bulkMode} onchange={()=>selectedIds=[]}/> Select games for bulk organization</label>
 {#if bulkMode}<div class="controls">
  <button onclick={()=>selectedIds=[...new Set([...selectedIds,...pageRows.map(row=>row.game.id)])]}>Select visible games</button>
  <button onclick={()=>selectedIds=[]} disabled={!selectedIds.length}>Clear selected games</button>
 </div><OrganizationActions ids={selectedIds} bulk/>{/if}<div class="controls"><button onclick={()=>exportLibrary('chess')} disabled={!filtered.some(r=>r.game.variant!=='checkers')}>Export filtered PGNs</button><button onclick={()=>exportLibrary('checkers')} disabled={!filtered.some(r=>r.game.variant==='checkers')}>Export filtered PDNs</button></div><div class="game-list">{#each pageRows as row,i (row.game.id)}{@const g=row.game}{#if group!=='none'&&(i===0||groupLabel(row,group)!==groupLabel(pageRows[i-1],group))}<h3 class="group-title">{groupLabel(row,group)}</h3>{/if}{#if bulkMode}<label><input type="checkbox" checked={selectedIds.includes(g.id)} onchange={()=>toggleBulk(g.id)}/> Select {g.white} – {g.black}</label>{/if}
-<button class:active={selected?.id===g.id} class="game" onclick={()=>selectRecord(g.id)}><strong>{gameTitle(g)}</strong>{#if gameTitle(g)!==g.white+' – '+g.black}<span class="players">{g.white} – {g.black}</span>{/if}<span class="game-result">{gameResultLabel(g,row.result)} · {g.result}{#if row.side==='white'||row.side==='black'} · My {row.side}{/if}</span><span>{g.variant==='checkers'?'English checkers':'Chess'} · {g.date||'Undated'} · {g.source}{#if row.speed!=='unknown'} · {row.speed}{/if}</span>{#if g.opening||g.eco}<span>{g.opening&&g.eco?g.eco:g.opening||g.eco}</span>{:else if g.variant!=='checkers'}<span>Opening not tagged</span>{/if}{#if playMode(g)!=='unknown'}<span>{playModes[playMode(g)]}</span>{/if}
+<button class:active={selected?.id===g.id} class="game" onclick={()=>selectRecord(g.id)}><strong>{displayTitle(g)}</strong>{#if displayTitle(g)!==g.white+' – '+g.black}<span class="players">{g.white} – {g.black}</span>{/if}<span class="game-result">{gameResultLabel(g,row.result)} · {g.result}{#if row.side==='white'||row.side==='black'} · My {row.side}{/if}</span><span>{g.variant==='checkers'?'English checkers':'Chess'} · {g.date||'Undated'} · {g.source}{#if row.speed!=='unknown'} · {row.speed}{/if}</span>{#if metadata.get(g.id)?.title}<span>{gameTitle(g)}</span>{/if}{#if g.opening||g.eco}<span>{g.opening&&g.eco?g.opening+' · '+g.eco:g.opening||g.eco}</span>{/if}{#if detectedOpenings.get(g.id)?.length}<span>Catalogue match · {detectedOpenings.get(g.id)![0].name} · {detectedOpenings.get(g.id)![0].eco}{#if detectedOpenings.get(g.id)!.length>1} (+{detectedOpenings.get(g.id)!.length-1} other names){/if}</span>{:else if g.variant!=='checkers'&&!g.opening&&!g.eco}<span>{detectedOpenings.has(g.id)?'No catalogue match':'Opening not tagged'}</span>{/if}{#if playMode(g)!=='unknown'}<span>{playModes[playMode(g)]}</span>{/if}
  {#if metadata.has(g.id)}<span>{#if metadata.get(g.id)?.favourite}Favourite · {/if}{#if metadata.get(g.id)?.archived}Archived · {/if}{metadata.get(g.id)?.tags.join(', ')}</span>{/if}</button>{:else}<p>No matching games.</p>{/each}</div><div class="controls"><button onclick={()=>page--} disabled={page===0}>Previous</button><span>Page {page+1} / {Math.max(1,Math.ceil(filtered.length/50))}</span><button onclick={()=>page++} disabled={(page+1)*50>=filtered.length}>Next</button></div></section>
- <section class="panel replay adaptive-board-workspace"><h2 tabindex="-1" bind:this={replayHeading}>Replay &amp; study</h2>{#if selected}<h3 class="record-title">{gameTitle(selected)}</h3><p>{selected.white} – {selected.black} · {selected.result}</p>
+ <section class="panel replay adaptive-board-workspace"><h2 tabindex="-1" bind:this={replayHeading}>Replay &amp; study</h2>{#if selected}<h3 class="record-title">{displayTitle(selected)}</h3><p>{selected.white} – {selected.black} · {selected.result}{#if detectedOpenings.get(selected.id)?.length}<br/>Catalogue match: {detectedOpenings.get(selected.id)![0].name}{/if}</p>
 {#if replayError}<p>{replayError}</p>{:else}{#if checkPositions.length} {#if variations.length}
  <label>Checkers line <select value={branch} onchange={e=>showLine(selected!,Number(e.currentTarget.value))}>
  <option value={-1}>Main line</option>{#each variations as _,i}<option value={i}>Variation {i+1}</option>{/each}
@@ -264,6 +290,7 @@
  .game .game-result{font-weight:650;color:var(--text)}
  .game .players{font-size:13px}
  .record-title{font-size:16px;margin:4px 0}
+ .lookup-note{font-size:12px;margin:4px 0 10px}
  .replay{--workspace-reserve:210px}
  .replay .board{width:min(100%,var(--workspace-group))}
  .replay .nav button{min-height:44px;min-width:44px}

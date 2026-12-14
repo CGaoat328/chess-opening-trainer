@@ -9,7 +9,8 @@
  let name=$state(''),tag=$state(''),collectionId=$state(''),busy=$state(false),message=$state('');
  const fieldId=$props.id();
  let nameError=$state(''),tagError=$state('');
- let nameInput:HTMLInputElement,tagInput:HTMLInputElement;
+ let nameInput:HTMLInputElement,tagInput:HTMLInputElement,titleInput:HTMLInputElement;
+ let titleError=$state<{id:string;message:string}|null>(null);
  function fieldError(field:'name'|'tag',error:string){
   if(field==='name'){nameError=error;nameInput?.focus();}
   else{tagError=error;tagInput?.focus();}
@@ -37,6 +38,20 @@
    }
    data.games=[...rows.values()];
   },success);
+ }
+ function saveTitle(){
+  const id=ids[0],label=titleInput?.value.trim()??'';
+  if(ids.length!==1||!id)return;
+  if(!label||label.length>100||/[\x00-\x1f\x7f]/.test(label)){
+   titleError={id,message:!label?'Enter a game title.':'Use a title of 1–100 printable characters.'};titleInput?.focus();return;
+  }
+  titleError=null;
+  void editGames(row=>row.title=label,'Game title saved.')?.then(saved=>{if(saved&&ids[0]===id&&titleInput)titleInput.value=label;});
+ }
+ function resetTitle(){
+  const id=ids[0];
+  titleError=null;
+  void editGames(row=>{delete row.title;},'Original title restored.')?.then(saved=>{if(saved&&ids[0]===id&&titleInput)titleInput.value='';});
  }
  function createCollection(){
   const label=name.trim();
@@ -95,6 +110,15 @@
   <button onclick={createCollection} disabled={busy||!!$organizationError}>Create collection</button>
  </div>
  <fieldset disabled={busy||!ids.length||!!$organizationError}>
+  {#if !bulk&&ids.length===1}
+   {#key ids[0]}
+    <div class="actions">
+     <div class="field"><label>Game title <input maxlength="100" value={game?.title??''} bind:this={titleInput} oninput={()=>titleError=null} placeholder="Optional custom title" aria-invalid={titleError?.id===ids[0]} aria-describedby={titleError?.id===ids[0]?fieldId+'-title-error':undefined}/></label>
+     {#if titleError?.id===ids[0]}<span class="field-error" id={fieldId+'-title-error'} role="alert">{titleError.message}</span>{/if}</div>
+     <button onclick={saveTitle}>Save game title</button>{#if game?.title}<button onclick={resetTitle}>Reset game title</button>{/if}
+    </div>
+   {/key}
+  {/if}
   <div class="actions">
    {#if bulk||!game?.favourite}<button onclick={()=>editGames(row=>row.favourite=true,'Favourites saved.')}>Add to favourites</button>{/if}
    {#if bulk||game?.favourite}<button onclick={()=>editGames(row=>row.favourite=false,'Favourites removed.')}>Remove from favourites</button>{/if}

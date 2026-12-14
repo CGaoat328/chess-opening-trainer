@@ -42,6 +42,7 @@ it('identifies imported studies and custom checkers without guessing missing ope
  const custom=g('custom',{source:'pdn',variant:'checkers',pgn:'',opening:'',eco:'',startFen:'W:BK1:WK32',result:'1-0'});
  const ordinary=g('ordinary',{source:'pgn',opening:'',eco:'',pgn:''});
  expect(gameTitle(study)).toBe('Annotated Scotch study');
+ expect(gameTitle(study,'My game')).toBe('My game');
  expect(gameTitle(custom)).toBe('Custom checkers position');
  expect(gameTitle(ordinary)).toBe('Me – Other');
  expect(gameResultLabel(custom,'unassigned')).toBe('Black wins');

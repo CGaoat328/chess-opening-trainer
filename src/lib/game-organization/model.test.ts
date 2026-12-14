@@ -34,3 +34,17 @@ describe('game organization backup compatibility',()=>{
   expect(()=>validateOrganization({...source,games:[{...row,bookmarks:[{kind:'chess',ply:0,fen:'bad',side:'white'}]}]})).toThrow();
  });
 });
+
+it('keeps custom titles separate from original bytes, validates them and retains local edits on merge',async()=>{
+ const titled=validateOrganization({...source,games:[{...row,title:'Scotch review'}]});
+ const backup=decode(JSON.stringify({...legacy,version:2,organization:titled}));
+ expect(backup.games).toEqual(legacy.games);
+ const plan=await planBackupMerge(backup,legacy);
+ expect(plan.organization?.value.games[0].title).toBe('Scotch review');
+ expect(mergeOrganization(titled,titled,[game],[game]).organizedGames).toBe(0);
+ const local=validateOrganization({...titled,games:[{...row,title:'My updated title'}]});
+ expect(mergeOrganization(local,titled,[game],[game]).value).toEqual(local);
+ for(const title of ['', '   ', 'x'.repeat(101), 'invalid\nname', 123]){
+  expect(()=>validateOrganization({...source,games:[{...row,title}]})).toThrow();
+ }
+});

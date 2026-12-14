@@ -1849,6 +1849,12 @@ test('organizes originals, restores bookmarks and transfers organization without
  await page.getByRole('button',{name:'Add tag',exact:true}).click();
  await expect(page.getByText('Enter a tag name.',{exact:true})).toBeVisible();
  await expect(page.getByLabel('Tag',{exact:true})).toBeFocused();
+ await page.getByLabel('Game title',{exact:true}).fill('My reviewed opening');
+ await page.getByRole('button',{name:'Save game title',exact:true}).click();
+ await expect(page.locator('.game').filter({hasText:'Owner'})).toContainText('My reviewed opening');
+ await page.getByLabel('Search games').fill('my reviewed opening');
+ await expect(page.getByText('1 matching games',{exact:true})).toBeVisible();
+ await page.getByLabel('Search games').fill('');
  for(const name of ['Study set','Opening set']){
   await page.getByLabel('New collection',{exact:true}).fill(name);
   await page.getByRole('button',{name:'Create collection',exact:true}).click();
@@ -1904,7 +1910,7 @@ test('organizes originals, restores bookmarks and transfers organization without
  expect(backup.games).toHaveLength(1);
  expect(backup.games[0].pgn).toBe(pgn);
  expect(backup.organization.games).toEqual([
-  expect.objectContaining({archived:true,favourite:true,tags:['opening','example'],collections:expect.any(Array),
+  expect.objectContaining({archived:true,favourite:true,title:'My reviewed opening',tags:['opening','example'],collections:expect.any(Array),
    bookmarks:[expect.objectContaining({ply:1,side:'white'})]})
  ]);
  expect(backup.organization.games[0].collections).toHaveLength(2);
@@ -1928,5 +1934,24 @@ test('organizes originals, restores bookmarks and transfers organization without
   await expect(restored.getByText('0 matching games',{exact:true})).toBeVisible();
   await restored.getByLabel('Archive visibility',{exact:true}).selectOption('active');
   await expect(restored.locator('.game').filter({hasText:'Owner'})).toHaveCount(1);
+  await expect(restored.locator('.game').filter({hasText:'Owner'})).toContainText('My reviewed opening');
  }finally{await other.close();}
+});
+
+test('identifies untagged openings on demand without replacing original PGN',async({page})=>{
+ await page.route('**/opening-catalogue/*.tsv',route=>route.fulfill({contentType:'text/tab-separated-values',body:'eco\tname\tpgn\n'+(route.request().url().endsWith('/c.tsv')?'C45\tScotch Game\t1. e4 e5 2. Nf3 Nc6 3. d4\n':'')}));
+ await go(page,'my-games');
+ const pgn='[Event "Untagged study"]\n[White "Learner"]\n[Black "Partner"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. d4 exd4 *';
+ await page.locator('input[type=file]').setInputFiles({name:'untagged.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.getByRole('button',{name:'Identify openings on this page',exact:true}).click();
+ const row=page.locator('.game').filter({hasText:'Untagged study'});
+ await expect(row).toContainText('Catalogue match · Scotch Game · C45',{timeout:30000});
+ await page.getByLabel('Search games').fill('scotch');
+ await expect(row).toBeVisible();
+ await row.click();
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export PGN',exact:true}).click();
+ const file=await(await pending).path();
+ expect(await readFile(file,'utf8')).toBe(pgn);
 });

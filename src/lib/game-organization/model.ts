@@ -13,6 +13,7 @@ export type Bookmark={
 };
 export type GameOrganization={
  id:string;
+ title?:string;
  favourite:boolean;
  archived:boolean;
  tags:string[];
@@ -58,6 +59,7 @@ export function validateOrganization(value:unknown):Organization{
  const gameIds=new Set<string>();
  for(const item of value.games){
   requireValid(record(item)&&cleanText(item.id,1024)&&!gameIds.has(item.id)&&typeof item.favourite==='boolean'&&typeof item.archived==='boolean');
+  requireValid(item.title===undefined||cleanText(item.title,100));
   gameIds.add(item.id);
   requireValid(Array.isArray(item.tags)&&item.tags.length<=32&&item.tags.every(tag=>cleanText(tag,40))&&unique(item.tags.map(tag=>tag.toLowerCase())));
   requireValid(Array.isArray(item.collections)&&item.collections.every(id=>typeof id==='string'&&ids.has(id))&&unique(item.collections));
