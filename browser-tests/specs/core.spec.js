@@ -873,6 +873,13 @@ test('completed local game opens exact saved analysis and can start a rematch',a
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  for(const [from,to] of [['f2','f3'],['e7','e5'],['g2','g4'],['d8','h4']])await move(page,from,to);
  await expect(page.getByText('Game complete',{exact:true})).toBeVisible();
+ const result=page.getByRole('region',{name:'Game result',exact:true});
+ await expect(result.getByText('Black wins',{exact:true})).toBeVisible();
+ await expect(result.getByText('Checkmate',{exact:true})).toBeVisible();
+ await expect(result.getByText('0-1',{exact:true})).toBeVisible();
+ await expect(result.getByText('Final position saved on this device.',{exact:true})).toBeVisible();
+ await result.scrollIntoViewIfNeeded();
+ await page.screenshot({path:test.info().outputPath('completed-game.png'),animations:'disabled'});
  const review=page.getByRole('link',{name:'Review game',exact:true});
  await expect(review).toBeVisible();
  const url=await review.getAttribute('href');
@@ -2083,6 +2090,8 @@ test('mobile pawn promotion supports cancellation and underpromotion',async({pag
  await move(page,'g7','g8');
  const picker=page.getByRole('group',{name:'Pawn promotion',exact:true});
  await expect(picker).toBeVisible();
+ await picker.scrollIntoViewIfNeeded();
+ await page.screenshot({path:test.info().outputPath('pawn-promotion.png'),animations:'disabled'});
  for(const piece of ['queen','rook','bishop','knight'])await expect(picker.getByRole('button',{name:'Promote to '+piece,exact:true})).toBeVisible();
  await picker.getByRole('button',{name:'Cancel promotion',exact:true}).click();
  await expect(picker).toHaveCount(0);
