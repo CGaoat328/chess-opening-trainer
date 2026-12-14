@@ -97,7 +97,7 @@
  let missingResume=$state(false),missingSeries=$state(false),invalidPairing=$state(false);
  let requestedKind=$state<'chess'|'checkers'|null>(null);
  let quickConfirm=$state(false),confirmKind=$state<'chess'|'checkers'>('chess');
- function confirmStart(){if(!ready||busy||saveFailed)return;startConfigured(confirmKind);if(id)quickConfirm=false;}
+ function confirmStart(){if(!ready||busy||saveFailed)return;const seconds=setupSeconds;const remember=confirmKind==='chess'&&setupMode!=='computer';startConfigured(confirmKind);if(id){quickConfirm=false;if(remember)try{localStorage.setItem('oct:quick-play-seconds',String(seconds));}catch{/* preferences are optional */}}}
  function customizeQuick(){requestedKind=confirmKind;quickConfirm=false;setupOpen=true;}
 
  let profiles=$state.raw<PlayerProfile[]>([]),setupWhite=$state(''),setupBlack=$state(''),whitePlayerId=$state<string|undefined>(undefined),blackPlayerId=$state<string|undefined>(undefined),profileError=$state('');
@@ -145,6 +145,14 @@
  let boardFen=$state(chess.fen()),boardTurn=$state<Color>('white'),boardOrientation=$state<Color>('white'),boardDests=$state.raw(new Map<Key,Key[]>()),boardMovable=$state<Color|undefined>(undefined),boardCheck=$state(false),boardLast=$state<[Key,Key]|undefined>(undefined),boardRevision=$state(0);
  let chessMoves=$state<string[]>([]),scoreMoves=$state<{san:string;before:string}[]>([]),promotion=$state<{from:Square;to:Square}|null>(null);
  let historyPly=$state<number|null>(null),historyLast=$state.raw<[Key,Key][]>([]);
+
+ let checkers=$state<Position>(initial()),paths=$state<number[][]>([]),prefix=$state<number[]>([]);
+ let liveChess=$derived(variant==='chess'&&!status.startsWith('Game ended:')&&!promotion);
+ let rules=$state<PlayRules>('standard'),setupRules=$state<PlayRules>('standard'),display=$state<'standard'|'focus'|'private-board'>('standard');
+ let immersive=$derived(display!=='standard'&&ready&&!!id);
+ function changeDisplay(value:'standard'|'focus'|'private-board'){historyPly=null;display=value;selectLayout('fit');compareLayouts=false;distance=false;cardSource=null;}
+ let finished=$derived(variant==='chess'?status.startsWith('Game ended:'):checkers.result!=='*');
+ let permissions=$derived(playPermissions(rules,finished));
  let historyAllowed=$derived(variant==='chess'&&(finished||rules!=='tournament')&&display!=='private-board'&&!promotion);
  let browsing=$derived(historyAllowed&&historyPly!==null);
  let viewedPly=$derived(browsing?historyPly!:chessMoves.length);
@@ -155,13 +163,6 @@
  });
  function browseTo(ply:number){if(!historyAllowed)return;const target=Math.max(0,Math.min(chessMoves.length,ply));historyPly=target===chessMoves.length?null:target;boardRevision++;}
 
- let checkers=$state<Position>(initial()),paths=$state<number[][]>([]),prefix=$state<number[]>([]);
- let liveChess=$derived(variant==='chess'&&!status.startsWith('Game ended:')&&!promotion);
- let rules=$state<PlayRules>('standard'),setupRules=$state<PlayRules>('standard'),display=$state<'standard'|'focus'|'private-board'>('standard');
- let immersive=$derived(display!=='standard'&&ready&&!!id);
- function changeDisplay(value:'standard'|'focus'|'private-board'){historyPly=null;display=value;selectLayout('fit');compareLayouts=false;distance=false;cardSource=null;}
- let finished=$derived(variant==='chess'?status.startsWith('Game ended:'):checkers.result!=='*');
- let permissions=$derived(playPermissions(rules,finished));
  // Chess and English checkers use different result-side conventions.
  let resultCode=$derived.by(()=>{boardFen;status;return variant==='chess'?chessResult():checkers.result;});
  let resultTitle=$derived(resultCode==='1/2-1/2'?'Draw':resultCode==='1-0'?(variant==='chess'?'White wins':'Black wins'):resultCode==='0-1'?(variant==='chess'?'Black wins':'White wins'):'');
@@ -310,7 +311,7 @@
     setupOpen=true;
    }else{
     const latest=requested&&!requested.invalid?requested.latest:resumableGames(g)[0];
-    if(latest)resume(latest,direct||!!requestedSeries);else newGame('chess');
+    if(latest)resume(latest,direct||!!requestedSeries);else{quickConfirm=true;confirmKind='chess';requestedKind='chess';setupOpen=true;}
    }
    ready=true;
    if(requestedCheckers){try{setupCheckersFen=playableCheckersStart(requestedCheckers);setupMode='local';setupOrientation=fragment.get('side')==='black'?'black':'white';requestedKind='checkers';setupOpen=true;}catch(e){startError=String(e);setupOpen=true;}}
@@ -385,7 +386,9 @@
   <button class="confirm-start" disabled={busy||saveFailed} onclick={confirmStart}>Start game</button>
   <button onclick={customizeQuick}>Customize settings</button>
   <a href={base+'/'}>Cancel · Back to home</a>
-  <a href={base+'/my-games'}>Saved games</a>
+  <button aria-expanded={libraryOpen} onclick={()=>libraryOpen=!libraryOpen}>Saved games</button>
+ {#if libraryOpen}<div class="saved-list">{#each games.filter(g=>g.source==='local') as g (g.id)}<button class="saved" disabled={busy||saveFailed} onclick={()=>{resume(g);if(id)quickConfirm=false;}}>{g.variant||'chess'} · {g.mode||'local'} · {g.white} vs {g.black} · {g.result} · {g.date}</button>{:else}<p>No saved local games yet.</p>{/each}</div>{/if}
+ <a href={base+'/my-games'}>Open full game library</a>
  </section>{:else}{@render setupControls()}{/if}
  </section>{/if}
 {:else if ready}<div class="columns adaptive-columns"><div class="playing-column adaptive-board-column">{#if immersive}<div class="immersive-heading"><strong>{display==='private-board'?'Private board':'Focus mode'}</strong><button class="icon-action" onclick={()=>changeDisplay('standard')}>{@render gameIcon('exit')}<span>{display==='private-board'?'Exit private board':'Exit focus'}</span></button></div>{/if}<h2>{variant==='chess'?'Chess':'English checkers'}</h2><p class="mode-description">{mode==='computer'?'Computer · '+(variant==='chess'?botLabel:difficulty)+' · You play '+humanColor:mode==='record'?'Physical game recording':'Local two players'}</p>{#if !fit}{@render gameState()}{/if}
