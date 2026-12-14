@@ -26,9 +26,10 @@
  import {engine} from '$lib/engine/engine';
  import {BOT_STYLES,botBudget,chooseBotMove,legacyDifficulty,legacyRating,readBotConfig,type BotConfig} from '$lib/local-play/chess-bot';
  import {adaptiveBot,strengthPercent,targetRating,type StyleChoice} from '$lib/local-play/adaptive-bot';
+ import {BOT_SETUP_KEY,parseBotSetup} from '$lib/local-play/bot-setup-preference';
  let botConfig=$state<BotConfig|undefined>(undefined),setupBotRating=$state<number>(1200),setupBotStyle=$state<StyleChoice>('balanced'),setupAdaptive=$state(false);
- function loadBotPreference(){try{const p=JSON.parse(localStorage.getItem('oct:bot-setup-v1')||'null');if(p&&Number.isInteger(p.rating)&&p.rating>=400&&p.rating<=2800){setupBotRating=p.rating;setupAdaptive=p.adaptive===true;setupBotStyle=p.style==='auto'||BOT_STYLES.some(s=>s.id===p.style)?p.style:'balanced';}}catch{/* use existing default */}}
- function saveBotPreference(){try{localStorage.setItem('oct:bot-setup-v1',JSON.stringify({rating:setupBotRating,adaptive:setupAdaptive,style:setupBotStyle}));}catch{/* game save is independent */}}
+ function loadBotPreference(){try{const p=parseBotSetup(localStorage.getItem(BOT_SETUP_KEY));if(p){setupBotRating=p.rating;setupAdaptive=p.adaptive;setupBotStyle=p.style;if(p.side)setupColor=p.side;}}catch{/* use existing default */}}
+ function saveBotPreference(){try{localStorage.setItem(BOT_SETUP_KEY,JSON.stringify({rating:setupBotRating,adaptive:setupAdaptive,style:setupBotStyle,side:setupColor}));}catch{/* game save is independent */}}
  function restoreBotSetup(){setupBotRating=botConfig?.rating??legacyRating(difficulty);setupBotStyle=botConfig?.style??'balanced';setupAdaptive=false;}
  import {chooseMove,type Difficulty} from '$lib/local-play/checkers-ai';
  import {base} from '$lib/base';
@@ -271,13 +272,14 @@
    }else if(configure==='chess'||configure==='checkers'){
     // Opening setup does not create a game or overwrite the active library.
     requestedKind=configure;setupMode=fragment.get('opponent')==='computer'?'computer':'local';
-    setupColor='either';setupDifficulty='medium';setupBotRating=1200;setupBotStyle='balanced';setupAdaptive=false;loadBotPreference();setupOpen=true;
+    setupColor='either';setupDifficulty='medium';setupBotRating=1200;setupBotStyle='balanced';setupAdaptive=false;if(configure==='chess'&&setupMode==='computer')loadBotPreference();setupOpen=true;
    }else if(start==='chess'||start==='checkers'){
     // Explicit Home starts never inherit the last game's opponent or clock.
     const opponent=fragment.get('opponent');
     setupMode=opponent==='computer'?'computer':'local';
     setupColor=start==='checkers'&&setupMode==='computer'?'black':'white';
     setupDifficulty='medium';setupBotRating=1200;setupBotStyle='balanced';setupAdaptive=false;setupSeconds=0;setupIncrement=0;setupPeriodMoves=0;setupPeriodSeconds=1800;
+    if(start==='chess'&&setupMode==='computer'&&fragment.get('preset')==='last')loadBotPreference();
     if(newGame(start))consumeHandoff();
    }else if(!requested&&(requestedFen||requestedCheckers||requestedWhite||requestedBlack)){
     setupOpen=true;

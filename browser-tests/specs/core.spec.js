@@ -2082,3 +2082,21 @@ test('tournament clock continues across reload and rejected claim plays intended
  await tools.evaluate(el=>el.scrollTop=el.scrollHeight);expect(await tools.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);const after=await board.boundingBox();expect(after).not.toBeNull();expect(Math.abs(after.y-before.y)).toBeLessThan(3);expect(Math.abs(after.width-before.width)).toBeLessThan(3);
  await tools.evaluate(el=>el.scrollTop=0);await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  });
+
+ test('home quick start remembers configured bot side strength and style',async({page})=>{
+ await go(page);
+ await page.getByRole('link',{name:/Chess vs computer/}).click();
+ await expect(page.getByRole('group',{name:'Choose opponent',exact:true}).getByRole('radio',{name:'Computer',exact:true})).toBeChecked();
+ await page.getByRole('group',{name:'Play as',exact:true}).getByRole('radio',{name:'Black',exact:true}).check();
+ await page.getByRole('button',{name:'800',exact:true}).click();
+ await page.getByRole('group',{name:'Chess playing style',exact:true}).getByRole('radio',{name:'Attacking',exact:true}).check();
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.locator('.fit-mode')).toContainText('800 target · Attacking · You play black');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await go(page);
+ const quick=page.getByRole('link',{name:'Quick start: Black · 800 target · Attacking',exact:true});
+ await expect(quick).toBeVisible();await quick.click();
+ await expect(page.locator('.fit-mode')).toContainText('800 target · Attacking · You play black');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);
+ });
