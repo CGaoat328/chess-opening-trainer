@@ -156,6 +156,8 @@
   <p>Updates do not intentionally clear saved games or settings. Keep portable backups of important data.</p>
   <details class="release-notes">
    <summary>What's new in this beta</summary>
+   <h3>Saved account imports · December 14, 2026</h3>
+   <ul><li>Update all saved Chess.com and Lichess accounts from My games.</li><li>See the last completed scan and partial progress per account.</li><li>Review separate import outcomes and retry failed accounts without replacing original games.</li><li>Open the training dashboard or bulk analysis from the import panel.</li></ul>
    <h3>Device health &amp; backups · December 14, 2026</h3>
    <ul><li>See installation mode, connectivity, offline worker and storage estimates in Board settings.</li><li>Request persistent storage when supported by the browser.</li><li>See when a local backup was last prepared and open Backup &amp; restore directly.</li></ul>
    <h3>Update management · December 14, 2026</h3>
