@@ -1,7 +1,7 @@
 name: Beta preflight
 on:
   push:
-    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-board-polish']
+    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-board-polish', 'feature/mobile-bot-quickstart']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       - run: npm run build:phone-preview
 
   competitive-browser:
-    if: github.ref == 'refs/heads/feature/competitive-mobile-v2' || github.ref == 'refs/heads/feature/mobile-board-polish'
+    if: github.ref == 'refs/heads/feature/competitive-mobile-v2' || github.ref == 'refs/heads/feature/mobile-board-polish' || github.ref == 'refs/heads/feature/mobile-bot-quickstart'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     container:
