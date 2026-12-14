@@ -2125,3 +2125,48 @@ test('quick play requires confirmation and only creates a game after Start game'
  await expect(page.locator('.workspace-player .clock-readout')).toHaveCount(2);
  await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toHaveCount(0);
 });
+
+test('game workspace history is read-only and returns to the saved live position',async({page})=>{
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'e2','e4');await move(page,'e7','e5');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const navigation=page.getByRole('group',{name:'Game move navigation'});
+ await navigation.getByRole('button',{name:'First position',exact:true}).click();
+ await expect(navigation.getByText('Ply 0 / 2')).toBeVisible();
+ await expect(page.locator('.chessboard .board.interactive')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();
+ await navigation.getByRole('button',{name:'Next position',exact:true}).click();
+ await expect(navigation.getByText('Ply 1 / 2')).toBeVisible();
+ await navigation.getByRole('button',{name:'Return to live position',exact:true}).click();
+ await expect(navigation.getByText('Live position')).toBeVisible();
+ await expect(page.locator('.chessboard .board.interactive')).toHaveCount(1);
+ const panel=page.getByRole('group',{name:'Game panel',exact:true});
+ await panel.getByRole('button',{name:'Info',exact:true}).click();
+ await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
+ await panel.getByRole('button',{name:'Moves',exact:true}).click();
+ await expect(page.getByRole('cell',{name:'e5',exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await expect(page.getByRole('cell',{name:'e5',exact:true})).toBeVisible();
+});
+
+test('game workspace tournament history remains unavailable during live play',async({page})=>{
+ await go(page,'play');
+ await page.getByRole('button',{name:'New game',exact:true}).click();
+ await page.getByRole('radio',{name:/Tournament practice/}).check();
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'e2','e4');
+ await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await expect(page.getByRole('group',{name:'Game move navigation'})).toHaveCount(0);
+});
+
+test('legacy start link requires confirmation rather than auto-creating a game',async({page})=>{
+ await go(page,'play#start=chess&opponent=computer');
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
+ await expect(page.locator('cg-board')).toHaveCount(0);
+ await expect(page.getByRole('group',{name:'Opponent',exact:true}).getByRole('button',{name:'Computer',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('link',{name:'Cancel · Back to home',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Continue playing'})).toHaveCount(0);
+});
