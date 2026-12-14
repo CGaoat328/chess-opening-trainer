@@ -63,7 +63,7 @@ test('a pending offer survives reload and an agreed draw can be undone',async({p
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.reload();
  await page.getByRole('button',{name:'Accept draw'}).click();
- await expect(page.getByText('Draw agreed')).toBeVisible();
+ await expect(page.getByLabel('Game result').getByText('Draw agreed',{exact:true})).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Saved games',exact:true}).click();
  await page.locator('.saved').filter({hasText:'1/2-1/2'}).click();
