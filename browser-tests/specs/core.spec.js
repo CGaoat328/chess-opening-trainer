@@ -2064,3 +2064,12 @@ test('optional voice and controller switches persist independently without disab
 test('tournament clock continues across reload and rejected claim plays intended move',async({page})=>{
  await go(page,'play');await page.getByRole('button',{name:'New game',exact:true}).click();await page.getByRole('radio',{name:/Tournament practice/}).check();await page.getByText('Chess clock (optional)',{exact:true}).click();await page.getByLabel('Time control',{exact:true}).selectOption('60');await page.getByRole('button',{name:'New chess game',exact:true}).click();await expect(page.getByRole('button',{name:'Start / resume clock'})).toBeEnabled();await page.getByRole('button',{name:'Start / resume clock'}).click();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'Arbiter pause'})).toBeVisible();await page.getByText('Claim draw',{exact:true}).click();await page.getByLabel('Intended move (optional, coordinate notation)').fill('e2e4');await page.getByRole('button',{name:'Claim threefold repetition'}).click();await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await expect(page.getByText('Incorrect claim. Opponent receives 1 minute(s). Declared move played.',{exact:true})).toBeVisible();
 });
+
+ test('setup option card labels remain tappable and native radio controls stay accessible',async({page})=>{
+ await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'New game',exact:true}).click();
+ const opponents=page.getByRole('group',{name:'Choose opponent',exact:true});
+ await opponents.getByText('Computer',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Computer/})).toBeChecked();
+ const sides=page.getByRole('group',{name:'Play as',exact:true});await sides.getByText('Black',{exact:true}).click();await expect(sides.getByRole('radio',{name:'Black',exact:true})).toBeChecked();await sides.getByRole('radio',{name:'White',exact:true}).check();await expect(sides.getByRole('radio',{name:'White',exact:true})).toBeChecked();
+ const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
+ await opponents.getByText('Two players',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Two players/})).toBeChecked();
+ });

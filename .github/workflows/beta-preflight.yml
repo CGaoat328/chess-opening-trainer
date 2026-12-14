@@ -40,11 +40,13 @@ jobs:
         with:
           node-version: '26'
           cache: npm
+      - name: Trust only the checked-out repository for build metadata
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: npm ci
       - run: npm run build
         env:
           BASE_PATH: /chess-opening-trainer
       - run: npm install --no-package-lock --ignore-scripts
         working-directory: browser-tests
-      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play|tournament clock continues|local chess is saved|cached app survives disconnected origin|offline app reload|completed local game opens exact|fresh Home to local Stockfish"
+      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play|tournament clock continues|local chess is saved|cached app survives disconnected origin|offline app reload|completed local game opens exact|fresh Home to local Stockfish|setup option card labels"
         working-directory: browser-tests
