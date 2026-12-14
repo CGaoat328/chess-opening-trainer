@@ -24,3 +24,27 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build:phone-preview
+
+  competitive-browser:
+    if: github.ref == 'refs/heads/feature/competitive-mobile-v2'
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          BASE_PATH: /chess-opening-trainer
+      - run: npm install --no-package-lock --ignore-scripts
+        working-directory: browser-tests
+      - run: npx playwright install --with-deps chromium webkit
+        working-directory: browser-tests
+      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play"
+        working-directory: browser-tests
