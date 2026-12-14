@@ -1,6 +1,8 @@
 <script lang="ts">
  import {base} from '$lib/base';
  import {onMount} from 'svelte';
+ import {BOT_SETUP_KEY,parseBotSetup,botQuickStartLabel,type BotSetupPreference} from '$lib/local-play/bot-setup-preference';
+ let botPreference=$state<BotSetupPreference|null>(null);
  import {readLocalGames} from '$lib/personal-history/storage';
  import {resumableGames} from '$lib/local-play/resumable';
  import {countDrafts} from '$lib/analysis/draft-storage';
@@ -13,6 +15,7 @@
   let active=true;
   // The destination owns validation and recovery. Never pick a draft for the user.
   countDrafts().then(n=>{if(active)studies=n;}).catch(()=>{if(active)recoveryError=true;});
+  try{botPreference=parseBotSetup(localStorage.getItem(BOT_SETUP_KEY));}catch{/* default quick start */}
   try{
    drill=sessionStorage.getItem(draftKey)!==null;
    puzzle=sessionStorage.getItem(puzzleDraftKey)!==null;
@@ -67,7 +70,7 @@
   </nav>
  {/if}
  {#if recoveryError}<p role="status">Unable to check all saved sessions. Open the relevant tool to retry.</p>{/if}
- <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><span class="game-symbol" aria-hidden="true">♞</span><strong>Chess vs computer</strong><span>Choose side, rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><span class="game-symbol" aria-hidden="true">⛀</span><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div><p>Local bot · No account needed. <a href={base+'/play#start=chess&opponent=computer'}>Quick start: White · 1200 target · Balanced</a></p></section>
+ <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><span class="game-symbol" aria-hidden="true">♞</span><strong>Chess vs computer</strong><span>Choose side, rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><span class="game-symbol" aria-hidden="true">⛀</span><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div><p>Local bot · No account needed. <a href={base+'/play#start=chess&opponent=computer&preset=last'}>Quick start: {botQuickStartLabel(botPreference)}</a></p></section>
  <div class="shortcuts" aria-label="Quick starts">
   <a href={base+'/play#start=chess'} aria-label="Play chess"><span class="shortcut-icon" aria-hidden="true">♔</span><strong>Play chess</strong><small>Two players</small></a>
   <a href={base+'/play#start=checkers'} aria-label="Play checkers"><span class="shortcut-icon" aria-hidden="true">⛂</span><strong>Play checkers</strong><small>Two players</small></a>

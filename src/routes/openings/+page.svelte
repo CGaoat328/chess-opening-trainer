@@ -1,4 +1,5 @@
 <script lang="ts">
+ import MoveNavIcon from '$lib/board/MoveNavIcon.svelte';
  import PositionCardAction from '$lib/board/PositionCardAction.svelte';
  import {onMount} from 'svelte';
  import {base} from '$lib/base';
@@ -48,7 +49,7 @@
    <p>{turn==='white'?'White':'Black'} to move{position.isCheck()?' · Check':''}</p>
    <div class="board">{#key boardRevision}<Board {fen} {orientation} turnColor={turn} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} allowDrawing onUserMove={move}/>{/key}</div>
    {#if promotion}<div class="controls">Promote to: {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)play(promotion.from+promotion.to+p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
-   <div class="controls"><button onclick={reset}>Starting position</button><button disabled={node.parent===null} onclick={()=>{if(node.parent!==null)go(node.parent);}}>Back</button><button disabled={!node.children.length} onclick={()=>go(node.children[0])}>Forward</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
+   <div class="controls catalogue-nav" role="group" aria-label="Opening move navigation"><button aria-label="Starting position" title="Starting position" onclick={reset}><MoveNavIcon kind="first"/></button><button aria-label="Back" title="Previous move" disabled={node.parent===null} onclick={()=>{if(node.parent!==null)go(node.parent);}}><MoveNavIcon kind="previous"/></button><button aria-label="Forward" title="Next move" disabled={!node.children.length} onclick={()=>go(node.children[0])}><MoveNavIcon kind="next"/></button><button aria-label="Flip" title="Flip board" onclick={()=>orientation=orientation==='white'?'black':'white'}><MoveNavIcon kind="flip"/></button></div>
    <div class="controls" aria-label="Played opening moves">{#each path.slice(1) as n,i}<button class:active={n.id===tree.current} onclick={()=>go(n.id)}>{Math.floor(i/2)+1}{i%2?'…':'.'} {n.san}</button>{/each}</div>
    {#if node.children.length>1}<div class="controls"><span>Explored branches:</span>{#each node.children as id}<button onclick={()=>go(id)}>{tree.nodes[id].san}</button>{/each}</div>{/if}
    <h3>Named continuations</h3>
@@ -62,4 +63,5 @@
 </section>
 <style>
 .wrap{max-width:1260px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;min-width:0}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.quick{margin-top:10px}.list{display:grid;gap:6px;max-height:580px;overflow:auto;margin:12px 0}.entry{display:grid;text-align:left;gap:4px;min-width:0}.entry span,.muted{font-size:13px;color:var(--text-dim)}.entry.active{border-color:var(--accent)}button,input,select,.action{font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised);color:var(--text);max-width:100%}button,.action{cursor:pointer}button:disabled{opacity:.45;cursor:default}.action{color:var(--accent);text-decoration:none}.board{width:100%;max-width:560px;margin:auto}.continuations{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.continuations button{display:grid;gap:2px;min-width:76px;text-align:left}.continuations span{font-size:12px;color:var(--text-dim)}.controls button.active{border-color:var(--accent)}a{color:var(--accent)}@media(max-width:760px){.layout{grid-template-columns:1fr}.detail{grid-row:1}.list{max-height:300px}}
+ .catalogue-nav{justify-content:center}.catalogue-nav button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}
 </style>

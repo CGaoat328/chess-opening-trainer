@@ -1264,7 +1264,7 @@ test('casual chess clock starts paused, survives reload and records an agreed dr
  await page.reload();
  await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeVisible();
  await expect(page.locator('.clock-values')).toContainText('White');
- await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toHaveCount(0);
  await page.getByText('Finish game',{exact:true}).click();
  page.once('dialog',dialog=>dialog.accept());
  await page.getByRole('button',{name:'Agree draw',exact:true}).click();
@@ -2070,7 +2070,7 @@ test('tournament clock continues across reload and rejected claim plays intended
  const opponents=page.getByRole('group',{name:'Choose opponent',exact:true});
  await opponents.getByText('Computer',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Computer/})).toBeChecked();
  const sides=page.getByRole('group',{name:'Play as',exact:true});await sides.getByText('Black',{exact:true}).click();await expect(sides.getByRole('radio',{name:'Black',exact:true})).toBeChecked();await sides.getByRole('radio',{name:'White',exact:true}).check();await expect(sides.getByRole('radio',{name:'White',exact:true})).toBeChecked();
- const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
+ const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.locator('.style-grid').getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
  await opponents.getByText('Two players',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Two players/})).toBeChecked();
  });
 
@@ -2081,4 +2081,53 @@ test('tournament clock continues across reload and rejected claim plays intended
  await page.locator('.play-options').getByText('Options',{exact:true}).click();await expect(page.getByLabel('Board display',{exact:true})).toBeVisible();
  await tools.evaluate(el=>el.scrollTop=el.scrollHeight);expect(await tools.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);const after=await board.boundingBox();expect(after).not.toBeNull();expect(Math.abs(after.y-before.y)).toBeLessThan(3);expect(Math.abs(after.width-before.width)).toBeLessThan(3);
  await tools.evaluate(el=>el.scrollTop=0);await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ });
+
+ test('home quick start remembers configured bot side strength and style',async({page})=>{
+ await go(page);
+ await page.getByRole('link',{name:/Chess vs computer/}).click();
+ await expect(page.getByRole('group',{name:'Choose opponent',exact:true}).getByRole('radio',{name:'Computer',exact:true})).toBeChecked();
+ await page.getByRole('group',{name:'Play as',exact:true}).getByRole('radio',{name:'Black',exact:true}).check();
+ await page.getByRole('button',{name:'800',exact:true}).click();
+ await page.getByRole('group',{name:'Chess playing style',exact:true}).getByRole('radio',{name:'Attacking',exact:true}).check();
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.locator('.fit-mode')).toContainText('800 target · Attacking · You play black');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await go(page);
+ const quick=page.getByRole('link',{name:'Quick start: Black · 800 target · Attacking',exact:true});
+ await expect(quick).toBeVisible();await quick.click();
+ await expect(page.locator('.fit-mode')).toContainText('800 target · Attacking · You play black');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);
+ });
+
+ test('mobile scoresheet expands without altering saved moves',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','portrait mobile scoresheet only');
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await move(page,'e7','e5');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const table=page.getByRole('table',{name:'Game scoresheet'});await expect(table.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await expect(table.getByRole('cell',{name:'e5',exact:true})).toBeVisible();
+ const expand=page.getByRole('button',{name:'Expand scoresheet',exact:true});await expand.click();await expect(page.getByRole('button',{name:'Compact scoresheet',exact:true})).toHaveAttribute('aria-expanded','true');await expect(table.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await page.getByRole('button',{name:'Compact scoresheet',exact:true}).click();await expect(expand).toHaveAttribute('aria-expanded','false');
+ await page.reload();await expect(table.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ });
+ test('mobile primary tabs and More tools preserve board-first play',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','portrait mobile navigation only');
+ await go(page);const tabs=page.getByRole('navigation',{name:'Mobile navigation'});await expect(tabs).toBeVisible();await expect(tabs.getByRole('link',{name:'Home',exact:true})).toHaveAttribute('aria-current','page');
+ await tabs.getByRole('button',{name:'More',exact:true}).click();const more=page.getByRole('region',{name:'More tools'});await expect(more).toBeVisible();await expect(more.getByRole('link',{name:'Backup & restore',exact:true})).toBeVisible();await more.getByRole('button',{name:'Close',exact:true}).click();await expect(more).toHaveCount(0);
+ await tabs.getByRole('link',{name:'Library',exact:true}).click();await expect(tabs.getByRole('link',{name:'Library',exact:true})).toHaveAttribute('aria-current','page');await tabs.getByRole('link',{name:'Play',exact:true}).click();await expect(page.locator('cg-board')).toBeVisible();await expect(tabs).toHaveCount(0);
+ });
+
+ test('video space reserves a lower region without losing the position',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','portrait video layout only');
+ await page.setViewportSize({width:390,height:844});
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const toggle=page.getByRole('button',{name:'Video space',exact:true});await expect(toggle).toBeVisible();await toggle.click();await expect(toggle).toHaveAttribute('aria-pressed','true');
+ const reserve=page.locator('.video-reserve');await expect(reserve).toBeVisible();const rb=await reserve.boundingBox(),bb=await page.locator('cg-board').boundingBox(),tb=await page.locator('.game-sidebar').boundingBox();expect(rb.height).toBeGreaterThanOrEqual(100);expect(bb.y+bb.height).toBeLessThan(rb.y);expect(tb.y+tb.height).toBeLessThanOrEqual(rb.y+2);
+ await toggle.click();await expect(reserve).toHaveCount(0);await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.setViewportSize({width:390,height:700});await expect(toggle).toBeHidden();
+ });
+ test('landscape local chess keeps board and controls beside each other',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','mobile landscape layout only');await page.setViewportSize({width:844,height:390});await go(page,'play');const board=page.locator('cg-board'),tools=page.locator('.game-sidebar');await expect(board).toBeVisible();await expect(tools).toBeVisible();const bb=await board.boundingBox(),tb=await tools.boundingBox();expect(tb.x).toBeGreaterThan(bb.x+bb.width-2);expect(bb.width).toBeGreaterThan(180);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBeTruthy();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ });
+
+ test('analysis compact tools preserve board and display numbered notation',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','mobile analysis geometry');await page.setViewportSize({width:390,height:844});await go(page,'analysis');await move(page,'e2','e4');await move(page,'e7','e5');const label=page.getByLabel('Current move',{exact:true});await expect(label).toHaveText('1… e5');await page.getByRole('button',{name:'Previous move',exact:true}).click();await expect(label).toHaveText('1. e4');await move(page,'c7','c5');await expect(label).toHaveText('1… c5');
+ const board=page.locator('cg-board'),tools=page.locator('.side');const before=await board.boundingBox();await page.getByRole('button',{name:'Library',exact:true}).click();await tools.evaluate(el=>el.scrollTop=el.scrollHeight);expect(await tools.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);const after=await board.boundingBox();expect(Math.abs(after.y-before.y)).toBeLessThan(3);await tools.evaluate(el=>el.scrollTop=0);await page.getByRole('button',{name:'Moves',exact:true}).click();await expect(page.getByRole('button',{name:'Go to 1... c5',exact:true})).toHaveAttribute('aria-current','step');
  });

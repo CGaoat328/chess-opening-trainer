@@ -1,4 +1,5 @@
 <script lang="ts">
+ import MoveNavIcon from '$lib/board/MoveNavIcon.svelte';
  import PositionCard from '$lib/board/PositionCard.svelte';
  import type {CardSource} from '$lib/board/position-card';
  let cardSource=$state<CardSource|null>(null);
@@ -974,11 +975,11 @@
 
 		{#snippet navButtons()}
 			<div class="nav" role="group" aria-label="Move navigation">
-				<button title="Flip board" aria-label="Flip board" onclick={() => reversed = !reversed}>⇅</button>
-    <button title="First move" onclick={() => navTo(0)} disabled={shownPly === 0}>⏮</button>
-				<button title="Previous move (←)" onclick={() => navTo(shownPly - 1)} disabled={shownPly === 0}>←</button>
-				<button title="Next move (→)" onclick={() => navTo(shownPly + 1)} disabled={viewingLive}>→</button>
-				<button title="Back to live" onclick={() => navTo(game.history.length)} disabled={viewingLive}>⏭</button>
+				<button title="Flip board" aria-label="Flip board" onclick={() => reversed = !reversed}><MoveNavIcon kind="flip"/></button>
+    <button title="First move" aria-label="First move" onclick={() => navTo(0)} disabled={shownPly === 0}><MoveNavIcon kind="first"/></button>
+				<button title="Previous move (←)" aria-label="Previous move (←)" onclick={() => navTo(shownPly - 1)} disabled={shownPly === 0}><MoveNavIcon kind="previous"/></button>
+				<button title="Next move (→)" aria-label="Next move (→)" onclick={() => navTo(shownPly + 1)} disabled={viewingLive}><MoveNavIcon kind="next"/></button>
+				<button title="Back to live" aria-label="Back to live" onclick={() => navTo(game.history.length)} disabled={viewingLive}><MoveNavIcon kind="last"/></button>
 			</div>
 		{/snippet}
 
@@ -1327,4 +1328,5 @@
   .train .compact-actions{display:flex;flex-wrap:wrap;margin-block:6px}
  }
  @media(max-width:780px){.train.adaptive-board-workspace{--workspace-reserve:240px;grid-template-columns:minmax(0,1fr);width:100%}.train .nav button,.train .actions button{min-height:44px}}
+ .train .nav button{display:flex;align-items:center;justify-content:center}
 </style>
