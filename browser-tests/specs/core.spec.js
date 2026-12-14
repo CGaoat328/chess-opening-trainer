@@ -1264,7 +1264,7 @@ test('casual chess clock starts paused, survives reload and records an agreed dr
  await page.reload();
  await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeVisible();
  await expect(page.locator('.clock-values')).toContainText('White');
- await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toHaveCount(0);
  await page.getByText('Finish game',{exact:true}).click();
  page.once('dialog',dialog=>dialog.accept());
  await page.getByRole('button',{name:'Agree draw',exact:true}).click();
@@ -2070,7 +2070,7 @@ test('tournament clock continues across reload and rejected claim plays intended
  const opponents=page.getByRole('group',{name:'Choose opponent',exact:true});
  await opponents.getByText('Computer',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Computer/})).toBeChecked();
  const sides=page.getByRole('group',{name:'Play as',exact:true});await sides.getByText('Black',{exact:true}).click();await expect(sides.getByRole('radio',{name:'Black',exact:true})).toBeChecked();await sides.getByRole('radio',{name:'White',exact:true}).check();await expect(sides.getByRole('radio',{name:'White',exact:true})).toBeChecked();
- const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
+ const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.locator('.style-grid').getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
  await opponents.getByText('Two players',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Two players/})).toBeChecked();
  });
 
@@ -2099,4 +2099,18 @@ test('tournament clock continues across reload and rejected claim plays intended
  await expect(page.locator('.fit-mode')).toContainText('800 target · Attacking · You play black');
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);
+ });
+
+ test('mobile scoresheet expands without altering saved moves',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','portrait mobile scoresheet only');
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await move(page,'e7','e5');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const table=page.getByRole('table',{name:'Game scoresheet'});await expect(table.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await expect(table.getByRole('cell',{name:'e5',exact:true})).toBeVisible();
+ const expand=page.getByRole('button',{name:'Expand scoresheet',exact:true});await expand.click();await expect(page.getByRole('button',{name:'Compact scoresheet',exact:true})).toHaveAttribute('aria-expanded','true');await expect(table.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await page.getByRole('button',{name:'Compact scoresheet',exact:true}).click();await expect(expand).toHaveAttribute('aria-expanded','false');
+ await page.reload();await expect(table.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ });
+ test('mobile primary tabs and More tools preserve board-first play',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','portrait mobile navigation only');
+ await go(page);const tabs=page.getByRole('navigation',{name:'Mobile navigation'});await expect(tabs).toBeVisible();await expect(tabs.getByRole('link',{name:'Home',exact:true})).toHaveAttribute('aria-current','page');
+ await tabs.getByRole('button',{name:'More',exact:true}).click();const more=page.getByRole('region',{name:'More tools'});await expect(more).toBeVisible();await expect(more.getByRole('link',{name:'Backup & restore',exact:true})).toBeVisible();await more.getByRole('button',{name:'Close',exact:true}).click();await expect(more).toHaveCount(0);
+ await tabs.getByRole('link',{name:'Library',exact:true}).click();await expect(tabs.getByRole('link',{name:'Library',exact:true})).toHaveAttribute('aria-current','page');await tabs.getByRole('link',{name:'Play',exact:true}).click();await expect(page.locator('cg-board')).toBeVisible();await expect(tabs).toHaveCount(0);
  });

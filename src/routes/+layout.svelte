@@ -19,7 +19,11 @@
 
 	let { children } = $props();
 	let aboutOpen = $state(false);
- let navOpen=$state(false),navCollapsed=$state(false),navReady=$state(false);
+ let navOpen=$state(false),navCollapsed=$state(false),navReady=$state(false),mobileMore=$state(false);
+ const mobileTabs=[{path:'/',name:'Home',icon:'home'},{path:'/play',name:'Play',icon:'play'},{path:'/dashboard',name:'Learn',icon:'learn'},{path:'/my-games',name:'Library',icon:'library'}] as const;
+ const routePath=$derived(page.url.pathname.slice(base.length).replace(/\/$/,'')||'/');
+ const boardRoute=$derived(['/play','/analysis','/train','/clock','/rooms','/personal-puzzles','/repertoire','/endgames','/editor','/checkers-editor','/checkers-review','/review','/openings','/personal-explorer','/guided-learning','/learn'].includes(routePath));
+ function mobileActive(path:string){return routePath===path||(path==='/dashboard'&&routePath==='/curriculum')||(path==='/my-games'&&['/cards','/bulk-analysis','/statistics'].includes(routePath));}
 	let offlineReady = $state(false);
  let updateWaiting=$state(false),updateOpen=$state(false),checking=$state(false),updateInstalling=$state(false);
  let autoCheck=$state(true),updateMessage=$state(''),lastChecked=$state('');
@@ -32,11 +36,11 @@
  }
 	let online = $state(true);
 	function closeMenus(except?:Element){if(typeof document==='undefined')return;for(const el of document.querySelectorAll('nav details[open]'))if(el!==except)el.removeAttribute('open');}
-	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('.app-header')){closeMenus();navOpen=false;}}
-	function escapeMenu(event:KeyboardEvent){if(event.key!=='Escape'||event.defaultPrevented)return;const opened=document.querySelector('nav details[open]');if(opened){closeMenus();opened.querySelector('summary')?.focus();event.preventDefault();}else if(navOpen){navOpen=false;document.getElementById('compact-navigation')?.focus();event.preventDefault();}}
+	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('.app-header')){closeMenus();navOpen=false;}if(event.target instanceof Element&&!event.target.closest('.mobile-tabs,.mobile-more'))mobileMore=false;}
+	function escapeMenu(event:KeyboardEvent){if(event.key!=='Escape'||event.defaultPrevented)return;if(mobileMore){mobileMore=false;document.getElementById('mobile-more-button')?.focus();event.preventDefault();return;}const opened=document.querySelector('nav details[open]');if(opened){closeMenus();opened.querySelector('summary')?.focus();event.preventDefault();}else if(navOpen){navOpen=false;document.getElementById('compact-navigation')?.focus();event.preventDefault();}}
  const activity=$derived(activityLabel(page.url.pathname.slice(base.length).replace(/\/$/,'')));
  function currentPath(path:string){return page.url.pathname.replace(/\/$/,'')===base+path;}
- afterNavigate(()=>{closeMenus();navOpen=false;});
+ afterNavigate(()=>{closeMenus();navOpen=false;mobileMore=false;});
 	onMount(() => {
 		navReady=true;
   loadFeaturePreferences();
@@ -94,7 +98,7 @@
 	<title>{__APP_CHANNEL__==='preview'?'Chess Beta · OpenChessTrainer':'OpenChessTrainer'}</title>
 </svelte:head>
 
-<div class="app" class:nav-collapsed={navCollapsed} data-board-theme={$preferences.theme}>
+<div class="app" class:mobile-tabbed={!boardRoute} class:nav-collapsed={navCollapsed} data-board-theme={$preferences.theme}>
  <a class="skip" href="#main-content">Skip to main content</a>
 	<header class="app-header">
   <button class="compact-nav" id="compact-navigation" disabled={!navReady} aria-label="Main menu" aria-expanded={navOpen} aria-controls="primary-navigation" onclick={()=>{navOpen=!navOpen;if(!navOpen)closeMenus();}}>☰</button>
@@ -140,6 +144,20 @@
 		{#if __APP_CHANNEL__==='preview'}<strong>Preview · test data only</strong> · {/if}v{VERSION} ·
 		<a href="{REPO_URL}/commit/{GIT_SHA}" target="_blank" rel="noopener">{GIT_SHA}</a>
 	</footer>
+ {#if !boardRoute}
+  {#snippet tabIcon(kind:string)}<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+   {#if kind==='home'}<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/>
+   {:else if kind==='play'}<path d="m8 5 12 7-12 7Z"/>
+   {:else if kind==='learn'}<path d="m2 9 10-5 10 5-10 5Z M6 11v6c4 3 8 3 12 0v-6M22 9v7"/>
+   {:else if kind==='library'}<rect x="3" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><path d="m17 5 4 14"/>
+   {:else}<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>{/if}
+  </svg>{/snippet}
+  <nav class="mobile-tabs" aria-label="Mobile navigation">
+   {#each mobileTabs as tab}<a href={base+tab.path} class:tab-active={mobileActive(tab.path)} aria-current={mobileActive(tab.path)?'page':undefined}>{@render tabIcon(tab.icon)}<span>{tab.name}</span></a>{/each}
+   <button id="mobile-more-button" aria-expanded={mobileMore} aria-controls="mobile-more-menu" class:tab-active={mobileMore} onclick={()=>{mobileMore=!mobileMore;navOpen=false;closeMenus();}}>{@render tabIcon('more')}<span>More</span></button>
+  </nav>
+  {#if mobileMore}<section id="mobile-more-menu" class="mobile-more" aria-label="More tools"><div class="mobile-more-heading"><strong>All chess tools</strong><button onclick={()=>{mobileMore=false;document.getElementById('mobile-more-button')?.focus();}}>Close</button></div>{#each navigation as group}<h2>{group.name}</h2>{#each group.links as link}<a href={base+link.path} aria-current={currentPath(link.path)?'page':undefined}>{link.label}</a>{/each}{/each}</section>{/if}
+ {/if}
 </div>
 
 <About open={aboutOpen} onclose={() => (aboutOpen = false)} />
@@ -299,4 +317,19 @@ nav{gap:8px;align-items:center}nav details{position:relative}nav summary{padding
  .update-indicator{color:var(--accent);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;min-height:44px;padding:6px;white-space:nowrap}
  .update-panel{position:fixed;z-index:150;bottom:max(12px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));left:auto;width:min(420px,calc(100vw - 24px));max-height:80dvh;overflow:auto;box-sizing:border-box;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 8px 32px #0008}
  .release-notes{border-top:1px solid var(--border);margin:12px 0;padding-top:10px}.release-notes summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center}.release-notes h3{font-size:14px;margin:10px 0}.release-notes ul{padding-left:20px}.release-notes li{margin:5px 0}.update-panel p{margin:10px 0}.update-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.update-heading h2{margin:0;font-size:18px}.update-panel button{min-height:44px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised);color:var(--text)}.update-panel label{display:flex;align-items:center;gap:8px;min-height:44px}
+
+.mobile-tabs,.mobile-more{display:none}
+@media(max-width:760px) and (orientation:portrait){
+ .app.mobile-tabbed{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
+ .mobile-tabs{position:fixed;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;bottom:0;left:0;right:0;z-index:35;padding:3px max(4px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));border-top:1px solid var(--border);background:var(--panel);box-sizing:border-box}
+ .mobile-tabs :is(a,button){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:54px;min-width:0;border:0;border-radius:6px;background:transparent;font:inherit;font-size:11px;text-decoration:none;color:var(--text-dim);padding:4px 2px;cursor:pointer}
+ .mobile-tabs .tab-active{color:var(--accent);background:var(--panel-raised);font-weight:650}
+ .mobile-tabs :is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+ .mobile-more{display:block;position:fixed;z-index:34;bottom:calc(61px + env(safe-area-inset-bottom));left:8px;right:8px;max-height:65dvh;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;box-shadow:0 4px 25px #0008}
+ .mobile-more-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-12px;background:var(--panel);padding:4px 0}
+ .mobile-more-heading button{min-height:44px}
+ .mobile-more h2{font-size:13px;color:var(--text-dim);margin:12px 0 3px}
+ .mobile-more a{display:flex;align-items:center;min-height:44px;padding:4px 8px;color:var(--text);text-decoration:none;border-bottom:1px solid var(--border)}
+ .mobile-more a[aria-current=page]{color:var(--accent)}
+}
 </style>
