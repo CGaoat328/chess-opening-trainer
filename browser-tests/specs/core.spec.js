@@ -671,7 +671,7 @@ test('home presents primary activities and keeps the full tool directory discove
  const activities=page.locator('[aria-label="Main activities"]');
  for(const [name,path] of [['Train today','dashboard'],['Play a game','play'],['Analyze a position','analysis'],['Connect a TV or phone','rooms']]){
   const link=activities.getByRole('link',{name:new RegExp(name)});
-  await expect(link).toBeVisible();await expect(link).toHaveAttribute('href','/chess-opening-trainer/'+path);
+  await expect(link).toBeVisible();await expect(link).toHaveAttribute('href','/chess-opening-trainer/'+path+(path==='play'?'#confirm=chess':''));
  }
  const directory=page.locator('details.directory');
  await expect(directory).not.toHaveAttribute('open','');
@@ -1624,6 +1624,8 @@ test('fresh Home to local Stockfish, saved review and independent rematch',async
  }
  await go(page);
  await page.getByRole('link',{name:'Play chess',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByRole('group',{name:'Choose opponent'}).getByText('Computer',{exact:true}).click();
@@ -2102,4 +2104,24 @@ test('mobile pawn promotion supports cancellation and underpromotion',async({pag
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.reload();
  await expect(page.getByRole('cell',{name:'g8=R+',exact:true})).toBeVisible();
+});
+
+
+test('quick play requires confirmation and only creates a game after Start game',async({page})=>{
+ await go(page);
+ const quick=page.getByRole('region',{name:'Quick play'});
+ await expect(quick.getByRole('button',{name:'5 min',exact:true})).toHaveAttribute('aria-pressed','true');
+ await quick.getByRole('link',{name:'Play a game',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
+ await expect(page.locator('cg-board')).toHaveCount(0);
+ await page.getByRole('link',{name:'Cancel · Back to home',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Continue playing'})).toHaveCount(0);
+ await quick.getByRole('button',{name:'10 min',exact:true}).click();
+ await quick.getByRole('link',{name:'Play a game',exact:true}).click();
+ await expect(page.getByRole('group',{name:'Time per player'}).getByRole('button',{name:'10 min',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.locator('cg-board')).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await expect(page.locator('.workspace-player .clock-readout')).toHaveCount(2);
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toHaveCount(0);
 });
