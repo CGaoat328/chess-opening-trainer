@@ -154,6 +154,14 @@
   <button disabled={checking||!online} onclick={()=>void checkUpdates()}>{checking?'Checking…':'Check for updates'}</button>
   {#if updateWaiting}<p><strong>Install safely:</strong> save any active game or exercise, close all Chess Trainer tabs and the installed app, then reopen. No forced reload or data reset.</p>{/if}
   <p>Updates do not intentionally clear saved games or settings. Keep portable backups of important data.</p>
+  <details class="release-notes">
+   <summary>What's new in this beta</summary>
+   <h3>Update management · December 14, 2026</h3>
+   <ul><li>Check for updates on demand or automatically while online.</li><li>See when an update is downloaded and ready.</li><li>Keep your current session open until you are ready to restart.</li><li>View the installed version and build identifier.</li></ul>
+   <h3>Initial phone beta · December 14, 2026</h3>
+   <ul><li>Install Chess Beta from Safari on an iPhone home screen.</li><li>Direct computer game starts and standalone chess clock access.</li><li>Local chess and checkers practice, saved games and opening training.</li></ul>
+   <p>Cloud synchronization is not enabled in this preview. Offline relaunch and data retention still need device testing.</p>
+  </details>
   <a href="{REPO_URL}/commits/{GIT_SHA}" target="_blank" rel="noopener">View changes on GitHub</a>
  </section>
 {/if}
@@ -284,5 +292,5 @@ nav{gap:8px;align-items:center}nav details{position:relative}nav summary{padding
  .update-link{border:0;background:none;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:5px}
  .update-indicator{color:var(--accent);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;min-height:44px;padding:6px;white-space:nowrap}
  .update-panel{position:fixed;z-index:150;bottom:max(12px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));left:auto;width:min(420px,calc(100vw - 24px));max-height:80dvh;overflow:auto;box-sizing:border-box;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 8px 32px #0008}
- .update-panel p{margin:10px 0}.update-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.update-heading h2{margin:0;font-size:18px}.update-panel button{min-height:44px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised);color:var(--text)}.update-panel label{display:flex;align-items:center;gap:8px;min-height:44px}
+ .release-notes{border-top:1px solid var(--border);margin:12px 0;padding-top:10px}.release-notes summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center}.release-notes h3{font-size:14px;margin:10px 0}.release-notes ul{padding-left:20px}.release-notes li{margin:5px 0}.update-panel p{margin:10px 0}.update-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.update-heading h2{margin:0;font-size:18px}.update-panel button{min-height:44px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised);color:var(--text)}.update-panel label{display:flex;align-items:center;gap:8px;min-height:44px}
 </style>
