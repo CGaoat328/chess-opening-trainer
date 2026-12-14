@@ -32,7 +32,7 @@
   <div class="metric"><span>Previously studied, due</span><strong>{data.plan.due}</strong><small>{data.plan.newCount} new exercises available</small></div>
   <div class="metric"><span>Repertoire lines</span><strong>{data.lines}</strong><small>White and Black</small></div>
  </div>
- <p class="muted">Library: {data.audit.libraryRecords} records · {data.audit.duplicates} duplicates · {data.audit.checkers} checkers · {data.audit.unsupported} nonstandard chess · {data.audit.unmatched} unmatched · {data.audit.ambiguous} between selected accounts (excluded from personal scores).</p>
+ <p class="muted">Library: {data.audit.libraryRecords} records · {data.audit.duplicates} duplicates · {data.audit.checkers} checkers · {data.audit.unsupported} nonstandard chess · {data.audit.unmatched} unmatched · {data.audit.ambiguous} between selected accounts (excluded from personal scores). {data.populationExcluded} additional games excluded by personal population (bots, friends, local or explicit casual). <a href={base+'/community'}>Manage opponent classifications</a>.</p>
  <p class="muted">Analysis coverage: {data.analyzed} verified · {data.coverage.pending} without a saved report · {data.coverage.unverified} with only stale or invalid reports. Failed attempts without a report are not distinguishable from pending games.</p>
  <TrainingLog due={data.plan.due} fresh={data.plan.newCount}/>
  <DailyPractice candidates={data.candidates} evidence={data.sessionEvidence} {refresh} refreshing={busy}/>

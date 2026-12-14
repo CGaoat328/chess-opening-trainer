@@ -16,8 +16,8 @@
  let signal:{cancelled:boolean}|null=null,alive=true;
  let identities=$derived(safeAccounts(accounts));
  let opponents=$state.raw<Opponent[]>([]);
- let selection=$derived(selectPersonalGames(scopedGames(games,identities,opponents),identities));
- let eligible=$derived(selection.eligible.filter(g=>{const c=owner(g,identities);return (side==='both'||side===c)&&(speed==='all'||speedOf(g)===speed);}));
+ let selection=$derived(selectPersonalGames(games,identities));
+ let eligible=$derived(scopedGames(selection.eligible,identities,opponents).filter(g=>{const c=owner(g,identities);return (side==='both'||side===c)&&(speed==='all'||speedOf(g)===speed);}));
  let eligibleIds=$derived(new Set(eligible.map(g=>g.id)));
  let selectedReports=$derived(saved.filter(r=>r.quality===quality&&eligibleIds.has(r.gameId)));
  let summary=$derived.by(()=>{const map=new Map(eligible.map(g=>[g.id,g]));return summarizeWeaknesses(selectedReports.flatMap(r=>{const g=map.get(r.gameId);const c=g?owner(g,identities):null;return c==='white'||c==='black'?[{saved:r,color:c}]:[];}));});
