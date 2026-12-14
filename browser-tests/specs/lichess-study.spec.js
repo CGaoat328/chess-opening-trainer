@@ -32,4 +32,15 @@ test('prepare and explicitly transfer a bounded private study',async({page})=>{
  expect(new URLSearchParams(calls[2].body).get('pgn')).toBe(pgn);
  await expect(page.getByRole('button',{name:'Create private study'})).toHaveCount(0);
  await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+ await page.getByText('Lichess study transfer',{exact:true}).click();
+ await page.getByRole('button',{name:'Prepare study PGN'}).click();
+ await expect(page.getByText('Prepared 1 chess games. No data has been sent.',{exact:true})).toBeVisible();
+ await page.getByLabel('Expected Lichess username').fill('fixtureowner');
+ await page.getByLabel('Lichess study:write token').fill('synthetic-token');
+ await page.getByLabel('Send these original PGNs',{exact:false}).check();
+ await expect(page.getByText(/Some prepared games already have a transfer/)).toBeVisible();
+ await expect(page.getByRole('button',{name:'Create private study'})).toBeDisabled();
+ expect(calls).toHaveLength(3);
 });

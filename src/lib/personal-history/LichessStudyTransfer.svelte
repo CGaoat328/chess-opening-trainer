@@ -1,12 +1,22 @@
 <script lang="ts">
- import {onDestroy} from 'svelte';
- import {prepareStudy,createPrivateStudy,studyGameLimit,type StudyPack,type StudyReceipt} from './lichess-study';
+ import {onDestroy,onMount} from 'svelte';
+ import {readTransfers,overlappingTransfers,uploadTrackedStudy,transferKey,type TransferEntry} from './lichess-study-ledger';
+ import {prepareStudy,studyGameLimit,type StudyPack,type StudyReceipt} from './lichess-study';
  import {readGame} from './storage';
  let {visibleIds,selectedIds,gameId,accounts,download}:{visibleIds:string[];selectedIds:string[];gameId:string;accounts:string[];download:(name:string,text:string)=>void}=$props();
  let scope=$state<'visible'|'selected'|'single'>('visible'),pack=$state.raw<StudyPack|null>(null),receipt=$state.raw<StudyReceipt|null>(null);
  let name=$state('My game review'),account=$state(''),token=$state(''),confirmed=$state(false),busy=$state(false),attempted=$state(false),message=$state('');
  const ids=$derived(scope==='selected'?selectedIds:scope==='single'?(gameId?[gameId]:[]):visibleIds);
  let controller:AbortController|undefined;
+ let history=$state.raw<TransferEntry[]>([]),ledgerError=$state('');
+ const conflicts=$derived(pack?overlappingTransfers(history,account,pack.ids):[]);
+ function refreshHistory(){try{history=readTransfers(localStorage);ledgerError='';}catch{ledgerError='Transfer history is unavailable. Direct upload disabled; use PGN export.';}}
+ onMount(()=>{
+  refreshHistory();
+  function changed(e:StorageEvent){if(e.key===transferKey||e.key===null)refreshHistory();}
+  window.addEventListener('storage',changed);
+  return ()=>window.removeEventListener('storage',changed);
+ });
  onDestroy(()=>controller?.abort());
  async function prepare(){
   if(busy)return;
@@ -15,13 +25,13 @@
   catch(e){message=String(e);}finally{busy=false;}
  }
  async function upload(){
-  if(!pack||busy||attempted||!confirmed)return;
+  if(!pack||busy||attempted||!confirmed||ledgerError||conflicts.length)return;
   attempted=true;busy=true;message='Checking Lichess account and creating private study…';
   const secret=token;token='';controller=new AbortController();
   try{
-   const result=await createPrivateStudy(pack,name,account,secret,r=>receipt=r,fetch,controller.signal);
+   const result=await uploadTrackedStudy(pack,name,account,secret,r=>receipt=r,controller.signal);
    message=result.state==='complete'?'Private study created with '+result.chapterIds.length+' imported chapters.':'Partial import. Inspect the study before starting another transfer.';
-  }catch(e){message=String(e);}finally{busy=false;controller=undefined;confirmed=false;}
+  }catch(e){message=String(e);}finally{busy=false;controller=undefined;confirmed=false;refreshHistory();}
  }
  function reset(){
   if(busy)return;
@@ -51,7 +61,8 @@
  <label>Lichess study:write token<input type="password" bind:value={token} autocomplete="off" spellcheck="false" maxlength="512" disabled={busy}/></label>
  <p><a href="https://lichess.org/account/oauth/token" target="_blank" rel="noreferrer">Create a limited token on Lichess ↗</a>. Enter it only here on your device; it is not saved, backed up or sent to our app server. Revoke it on Lichess when finished.</p>
  <label class="check"><input type="checkbox" bind:checked={confirmed}/> Send these original PGNs, including player names and comments, to a new private study on the named Lichess account.</label>
- <button onclick={upload} disabled={busy||!confirmed||!token.trim()||!account.trim()||name.trim().length<2}>Create private study</button>
+ {#if conflicts.length}<p role="alert">Some prepared games already have a transfer or unresolved attempt for this account. Review transfer history; choose different games to avoid duplicates.</p>{/if}
+ <button onclick={upload} disabled={busy||!confirmed||!token.trim()||!account.trim()||name.trim().length<2||!!ledgerError||!!conflicts.length}>Create private study</button>
  {/if}
  {#if receipt}
  <p><a href={'https://lichess.org/study/'+receipt.studyId} target="_blank" rel="noreferrer">Open created private study ↗</a> · {receipt.chapterIds.length} / {receipt.expected} chapters confirmed</p>
@@ -61,6 +72,16 @@
  <button onclick={reset} disabled={busy}>Clear prepared study</button>
  {/if}
  {#if message}<p role="status">{message}</p>{/if}
+ {#if ledgerError}<p role="alert">{ledgerError}</p>{/if}
+ <details><summary>Transfer history ({history.length})</summary>
+ <p>Recorded on this browser only. Includes confirmed and unresolved attempts; no token or PGN. Keep a separate receipt export before moving devices. Manual imports are not tracked.</p>
+ {#each history.slice().reverse().slice(0,50) as row (row.id)}
+ <p><strong>{row.name}</strong> · {row.account} · {row.state} · {row.chapterIds.length}/{row.gameIds.length} confirmed
+ {#if row.studyId} <a href={'https://lichess.org/study/'+row.studyId} target="_blank" rel="noreferrer">Open study ↗</a>{:else} · Inspect your Lichess studies for this attempt.{/if}</p>
+ {/each}
+ {#if history.length>50}<p>Showing newest 50; export for all records.</p>{/if}
+ <button disabled={!history.length} onclick={()=>download('lichess-transfer-history.json',JSON.stringify(history,null,2))}>Download transfer history</button>
+ </details>
 </details>
 <style>
  .study-transfer{border:1px solid var(--border);border-radius:8px;padding:10px;margin:10px 0;min-width:0}

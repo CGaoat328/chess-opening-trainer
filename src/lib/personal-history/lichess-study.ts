@@ -37,12 +37,13 @@ function object(value:unknown):Record<string,unknown>{
 }
 /** Explicit one-shot upload. No retries or credential persistence. Receipt is
  * published immediately after create, including when import outcome is uncertain. */
-export async function createPrivateStudy(pack:StudyPack,name:string,account:string,token:string,onReceipt:(receipt:StudyReceipt)=>void,fetcher:Fetcher=fetch,signal?:AbortSignal){
+export async function createPrivateStudy(pack:StudyPack,name:string,account:string,token:string,onReceipt:(receipt:StudyReceipt)=>void,fetcher:Fetcher=fetch,signal?:AbortSignal,beforeCreate?:()=>void){
  name=name.trim();account=account.trim();token=token.trim();
  if(name.length<2||name.length>100||!/^[A-Za-z0-9_-]{1,50}$/.test(account)||!token||token.length>512||/\s/.test(token))throw Error('Enter a study name, expected Lichess username and study:write token.');
  if(!pack.ids.length||pack.ids.length>studyGameLimit||new TextEncoder().encode(pack.pgn).length>studyByteLimit)throw Error('Prepare a bounded study first.');
  const identity=object(await request('/api/account',token,fetcher,undefined,signal));
  if(typeof identity.username!=='string'||identity.username.toLowerCase()!==account.toLowerCase())throw Error('The token belongs to a different account. No study was created.');
+ signal?.throwIfAborted();beforeCreate?.();
  const created=object(await request('/api/study',token,fetcher,new URLSearchParams({name,visibility:'private',computer:'owner',explorer:'owner',cloneable:'nobody',shareable:'nobody',chat:'nobody',sticky:'false'}),signal));
  if(!validId(created.id))throw Error('Study creation was not confirmed. Inspect your Lichess studies before retrying.');
  let receipt:StudyReceipt={studyId:created.id,chapterIds:[],gameIds:[...pack.ids],expected:pack.ids.length,state:'created'};
