@@ -2114,3 +2114,14 @@ test('tournament clock continues across reload and rejected claim plays intended
  await tabs.getByRole('button',{name:'More',exact:true}).click();const more=page.getByRole('region',{name:'More tools'});await expect(more).toBeVisible();await expect(more.getByRole('link',{name:'Backup & restore',exact:true})).toBeVisible();await more.getByRole('button',{name:'Close',exact:true}).click();await expect(more).toHaveCount(0);
  await tabs.getByRole('link',{name:'Library',exact:true}).click();await expect(tabs.getByRole('link',{name:'Library',exact:true})).toHaveAttribute('aria-current','page');await tabs.getByRole('link',{name:'Play',exact:true}).click();await expect(page.locator('cg-board')).toBeVisible();await expect(tabs).toHaveCount(0);
  });
+
+ test('video space reserves a lower region without losing the position',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','portrait video layout only');
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const toggle=page.getByRole('button',{name:'Video space',exact:true});await expect(toggle).toBeVisible();await toggle.click();await expect(toggle).toHaveAttribute('aria-pressed','true');
+ const reserve=page.locator('.video-reserve');await expect(reserve).toBeVisible();const rb=await reserve.boundingBox(),bb=await page.locator('cg-board').boundingBox(),tb=await page.locator('.game-sidebar').boundingBox();expect(rb.height).toBeGreaterThanOrEqual(100);expect(bb.y+bb.height).toBeLessThan(rb.y);expect(tb.y+tb.height).toBeLessThanOrEqual(rb.y+2);
+ await toggle.click();await expect(reserve).toHaveCount(0);await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ });
+ test('landscape local chess keeps board and controls beside each other',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','mobile landscape layout only');await page.setViewportSize({width:844,height:390});await go(page,'play');const board=page.locator('cg-board'),tools=page.locator('.game-sidebar');await expect(board).toBeVisible();await expect(tools).toBeVisible();const bb=await board.boundingBox(),tb=await tools.boundingBox();expect(tb.x).toBeGreaterThan(bb.x+bb.width-2);expect(bb.width).toBeGreaterThan(180);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBeTruthy();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ });
