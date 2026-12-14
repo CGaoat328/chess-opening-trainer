@@ -679,14 +679,14 @@ test('home presents primary activities and keeps the full tool directory discove
  await expect(page.getByRole('region',{name:'Quick play'}).getByRole('link',{name:'Play a game',exact:true})).toBeVisible();
  const directory=page.locator('details.directory');
  await expect(directory).not.toHaveAttribute('open','');
- await expect(directory.getByText('Board settings',{exact:true})).toBeHidden();
- await directory.locator('summary').click();
+ await expect(directory.locator('[aria-label="Settings tools"]').getByText('Board settings',{exact:true})).toBeHidden();
+ await directory.locator(':scope > summary').click();
  await expect(directory.getByRole('link',{name:/Board settings/})).toBeVisible();
  await expect(directory.getByRole('link',{name:/Personal explorer/})).toBeVisible();
  await expect(directory.getByRole('link',{name:/Shared TV rooms/})).toBeVisible();
  await expect(directory.getByRole('link',{name:'Play checkers',exact:true})).toBeVisible();
- await directory.locator('summary').click();
- await expect(directory.getByText('Board settings',{exact:true})).toBeHidden();
+ await directory.locator(':scope > summary').click();
+ await expect(directory.locator('[aria-label="Settings tools"]').getByText('Board settings',{exact:true})).toBeHidden();
 });
 
 
@@ -1517,7 +1517,7 @@ test('TV spectator and compact editor invitation presets keep roles and moves sy
 
 test('home tool finder exposes direct navigation without expanding every menu',async({page})=>{
  await go(page);
- await page.locator('details.directory summary').click();
+ await page.locator('details.directory > summary').click();
  const finder=page.getByRole('region',{name:'Find tools',exact:true});
  await finder.getByLabel('Find a tool').fill('checkers editor');
  await expect(finder.getByRole('link',{name:/Checkers editor/})).toBeVisible();
