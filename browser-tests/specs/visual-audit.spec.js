@@ -121,15 +121,15 @@ test('visual audit: game workspace history and info',async({page},info)=>{
 const journeys=[
  {name:'play-computer',steps:[{name:'Play computer',role:'link'},{name:'Start game',role:'button'}],destination:'/play',board:true},
  {name:'learn-chess',steps:[{name:'Learn chess',role:'link',region:'Everyday activities'}],destination:'/learn'},
- {name:'all-tools',steps:[{name:'All tools',selector:'details.directory > summary'}],destination:'/',expanded:true},
+ {name:'all-tools',steps:[{name:'All tools',selector:'.intro-actions button'}],destination:'/',expanded:true},
  {name:'start-chess',steps:[{name:'Play a game',region:'Quick play',role:'link'},{name:'Start game',role:'button'}],destination:'/play',board:true},
  {name:'practice-openings',steps:[{name:'Practice openings',role:'link'}],destination:'/train'},
  {name:'solve-puzzles',steps:[{name:'Solve puzzles',role:'link'}],destination:'/personal-puzzles'},
  {name:'analyze-position',steps:[{name:'Analyze a position',role:'link',region:'Main activities',partial:true}],destination:'/analysis',board:true},
  {name:'daily-training',steps:[{name:'Train today',role:'link',region:'Main activities',partial:true}],destination:'/dashboard'},
- {name:'game-library',steps:[{name:'All tools',selector:'details.directory > summary'},{name:'My games',role:'link',region:'Your chess library',partial:true}],destination:'/my-games'},
- {name:'tournaments',steps:[{name:'All tools',selector:'details.directory > summary'},{name:'Tournaments',role:'link',region:'Play tools',partial:true}],destination:'/tournaments'},
- {name:'chess-clock',steps:[{name:'All tools',selector:'details.directory > summary'},{name:'Chess clock',role:'link',region:'Play tools',partial:true}],destination:'/clock'},
+ {name:'game-library',steps:[{name:'All tools',selector:'.intro-actions button'},{name:'My games',role:'link',region:'Your chess library',partial:true}],destination:'/my-games'},
+ {name:'tournaments',steps:[{name:'All tools',selector:'.intro-actions button'},{name:'Tournaments',role:'link',region:'Play tools',partial:true}],destination:'/tournaments'},
+ {name:'chess-clock',steps:[{name:'All tools',selector:'.intro-actions button'},{name:'Chess clock',role:'link',region:'Play tools',partial:true}],destination:'/clock'},
  {name:'settings',steps:[{name:'Settings',role:'link'}],destination:'/settings'},
 ];
 for(const journey of journeys)test('visual audit: navigation '+journey.name,async({page},info)=>{
@@ -150,6 +150,10 @@ for(const journey of journeys)test('visual audit: navigation '+journey.name,asyn
   }
   await expect(page).toHaveURL(new RegExp(journey.destination+'(?:[#?]|$)'));
   if(journey.expanded)await expect(page.locator('details.directory')).toHaveAttribute('open','');
+  if(['all-tools','game-library','tournaments','chess-clock'].includes(journey.name)){
+   expect(report.steps[0].fullyVisible).toBe(true);
+   if(report.steps.length>1)expect(report.steps[1].scrollDistance).toBeLessThanOrEqual(600);
+  }
   await expect(page.locator('main')).toBeVisible();
   if(journey.board)await expect(page.locator('cg-board').first()).toBeVisible();
   report.success=true;
