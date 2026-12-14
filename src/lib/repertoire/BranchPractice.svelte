@@ -6,6 +6,8 @@
  import {snapshot} from '$app/navigation';
  import {base} from '$lib/base';
  import Board from '$lib/board/Board.svelte';
+ import PositionCard from '$lib/board/PositionCard.svelte';
+ import type {CardSource} from '$lib/board/position-card';
  import Explore from '$lib/board/Explore.svelte';
  import {legalDestinations} from '$lib/board/interaction';
  import type {Key} from 'chessground/types';
@@ -19,12 +21,15 @@
  let {lines,side,root=DEFAULT_POSITION,prefix=[]}:{lines:Line[];side:Color;root?:string;prefix?:string[]}=$props();
  let book=$state.raw<BranchBook|null>(null),frequencies=$state.raw<Frequencies>(new Map()),path=$state<string[]>([]),floor=$state(0),mode=$state<'common'|'varied'>('common'),wrong=$state(0),hints=$state(0),backtracks=$state(0),hint=$state(false),revision=$state(0),loading=$state(false),notice=$state(''),error=$state(''),promotion=$state<{from:Key;to:Key}|null>(null);
  let generation=0;
- let current=$derived(book?followBranch(book,path):null),fen=$derived(current?.fen||root),position=$derived(new Chess(fen)),turn=$derived(position.turn()==='w'?'white' as const:'black' as const),done=$derived(!!current&&!current.children.size),dests=$derived(legalDestinations(position));
- let shapes=$derived<DrawShape[]>(hint&&current?[...current.children.values()].map(e=>({orig:e.uci.slice(0,2) as Key,dest:e.uci.slice(2,4) as Key,brush:'green'})):[]);
- function reset(){if(!book)return;try{path=advanceBranch(book,prefix,frequencies,mode);floor=path.length;wrong=0;hints=0;backtracks=0;hint=false;promotion=null;revision++;notice='Play any prepared continuation.';}catch(e){error=String(e);}}
+ let viewedPly=$state<number|null>(null),cardSource=$state<CardSource|null>(null);
+ let viewedPath=$derived(viewedPly===null?path:path.slice(0,viewedPly));
+ let atLive=$derived(viewedPly===null);
+ let current=$derived(book?followBranch(book,path):null),fen=$derived((book?followBranch(book,viewedPath)?.fen:undefined)??root),position=$derived(new Chess(fen)),turn=$derived(position.turn()==='w'?'white' as const:'black' as const),done=$derived(!!current&&!current.children.size),dests=$derived(legalDestinations(position));
+ let shapes=$derived<DrawShape[]>(atLive&&hint&&current?[...current.children.values()].map(e=>({orig:e.uci.slice(0,2) as Key,dest:e.uci.slice(2,4) as Key,brush:'green'})):[]);
+ function reset(){if(!book)return;try{path=advanceBranch(book,prefix,frequencies,mode);floor=path.length;viewedPly=null;wrong=0;hints=0;backtracks=0;hint=false;promotion=null;revision++;notice='Play any prepared continuation.';}catch(e){error=String(e);}}
  onMount(()=>{try{book=branchBook(lines,side,root);frequencies=frequencySlots(book);reset();}catch(e){error=String(e);}});
  function captureBranch(){
-  return {root,side,prefix:[...prefix],path:[...path],floor,mode,wrong,hints,backtracks,hint};
+  return {root,side,prefix:[...prefix],path:[...path],floor,mode,wrong,hints,backtracks,hint,viewedPly};
  }
  snapshot({
   id:'repertoire-branch-history-v1',
@@ -37,6 +42,7 @@
     return;
    }
    ({path,floor,mode,wrong,hints,backtracks,hint}=saved);
+   viewedPly=typeof saved.viewedPly==='number'&&Number.isInteger(saved.viewedPly)&&saved.viewedPly>=0&&saved.viewedPly<path.length?saved.viewedPly:null;
    revision++;
    notice='Branch restored. Load personal reply frequency again if needed.';
   }
@@ -54,9 +60,10 @@
   }catch(e){if(token===generation)error=String(e);}finally{db?.close();if(token===generation)loading=false;}
  }
  function cancel(){generation++;loading=false;notice='Frequency scan cancelled; previous counts retained.';}
- function submit(uci:string){if(!book||!current||done||loading)return;promotion=null;hint=false;const next=branchAttempt(book,path,uci,frequencies,mode);if(next){path=next;notice=followBranch(book,path)?.children.size?'Prepared move accepted.':'Reached the end of the saved branch.';}else{wrong++;notice='Not a prepared continuation for this move sequence. Retry or request a hint.';}revision++;}
+ function selectPly(ply:number){viewedPly=ply===path.length?null:ply;revision++;}
+ function submit(uci:string){if(!atLive||cardSource||!book||!current||done||loading)return;promotion=null;hint=false;const next=branchAttempt(book,path,uci,frequencies,mode);if(next){path=next;notice=followBranch(book,path)?.children.size?'Prepared move accepted.':'Reached the end of the saved branch.';}else{wrong++;notice='Not a prepared continuation for this move sequence. Retry or request a hint.';}revision++;}
  function move(from:Key,to:Key){if(position.moves({verbose:true}).some(m=>m.from===from&&m.to===to&&m.promotion)){promotion={from,to};revision++;return;}submit(from+to);}
- function back(){if(!book)return;const next=branchBack(book,path,floor);if(next.length===path.length)return;path=next;backtracks++;hint=false;promotion=null;revision++;notice='Retry this decision.';}
+ function back(){if(!atLive||cardSource||!book)return;const next=branchBack(book,path,floor);if(next.length===path.length)return;path=next;backtracks++;hint=false;promotion=null;revision++;notice='Retry this decision.';}
 </script>
 <section class="branch" aria-labelledby="branch-title">
  <h2 id="branch-title">Branch repertoire practice</h2>
@@ -65,17 +72,26 @@
  {#if book&&current&&book.lineCount}
   <div class="controls"><label>Opponent replies <select aria-label="Opponent replies" bind:value={mode} disabled={loading}><option value="common">Most frequent prepared reply</option><option value="varied">Vary prepared replies</option></select></label><button onclick={loadFrequency} disabled={loading||root!==DEFAULT_POSITION}>Load personal reply frequency</button>{#if loading}<button onclick={cancel}>Cancel scan</button>{/if}<button onclick={reset} disabled={loading}>Restart branch</button></div>
   <p class="muted">{book.lineCount} saved lines share this root. Common mode uses observed counts when loaded, stable order otherwise. Varied mode samples prepared choices uniformly.</p>
-  <div class="board">{#key revision}<Board {fen} orientation={side} turnColor={turn} {dests} movableColor={!done&&!loading&&!promotion&&ownTurn(current,side)?side:undefined} {shapes} check={position.isCheck()} allowDrawing onUserMove={move}/>{/key}</div>
-  <Explore {root} moves={path} {fen} {side}/><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance branch mode'}</button>{#if distance}<DistanceControls {fen} orientation={side} contextKey={root+':'+revision} enabled={!done&&!loading&&!promotion&&ownTurn(current,side)} message={notice} onMove={submit} actions={[{id:'hint',label:'Hint prepared continuations',enabled:!done&&!loading&&!hint,run:()=>{if(!hint){hints++;hint=true;}}},{id:'previous',label:'Back in branch',enabled:!loading&&path.length>floor,run:back},{id:'start',label:'Restart branch',enabled:!loading,run:reset}]}/>{/if}
-  <p>Position reached: {branchNotation(book,path)||'Starting position'}</p>
-  <div class="controls"><button onclick={back} disabled={loading||path.length<=floor}>Take back</button><button onclick={()=>{if(!hint){hints++;hint=true;}}} disabled={done||loading}>Show hint</button></div>
+  <div class="board">{#key revision}<Board {fen} orientation={side} turnColor={turn} {dests} movableColor={atLive&&!done&&!loading&&!promotion&&ownTurn(current,side)?side:undefined} {shapes} check={position.isCheck()} allowDrawing onUserMove={move}/>{/key}</div>
+  <Explore {root} moves={viewedPath} {fen} {side}/><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance branch mode'}</button>{#if distance}<DistanceControls {fen} orientation={side} contextKey={root+':'+revision} enabled={atLive&&!cardSource&&!done&&!loading&&!promotion&&ownTurn(current,side)} message={notice} onMove={submit} actions={[{id:'hint',label:'Hint prepared continuations',enabled:atLive&&!cardSource&&!done&&!loading&&!hint,run:()=>{if(!hint){hints++;hint=true;}}},{id:'previous',label:'Back in branch',enabled:atLive&&!cardSource&&!loading&&path.length>floor,run:back},{id:'start',label:'Restart branch',enabled:!cardSource&&!loading,run:reset}]}/>{/if}
+  <div class="controls">
+   {#if path.length}<label>Branch position <select aria-label="Branch position" value={viewedPly??path.length} disabled={!!promotion} onchange={e=>selectPly(Number(e.currentTarget.value))}>
+    <option value={path.length}>Current position</option>
+    <option value={0}>Starting position</option>
+    {#each path.slice(1) as _,i}<option value={i+1}>Ply {i+1}</option>{/each}
+   </select></label>{/if}
+   <button disabled={!!promotion} onclick={()=>cardSource={fen,orientation:side,root,moves:[...viewedPath]}}>Create position card</button>
+  </div>
+  <p>{atLive?'Position reached':'Viewing'}: {branchNotation(book,viewedPath)||'Starting position'}</p>
+  <div class="controls"><button onclick={back} disabled={!atLive||loading||path.length<=floor}>Take back</button><button onclick={()=>{if(!hint){hints++;hint=true;}}} disabled={!atLive||done||loading}>Show hint</button></div>
   {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}
-  {#if hint}<p>Prepared options: {[...current.children.values()].map(e=>e.san).join(' / ')}</p>{/if}
+  {#if atLive&&hint}<p>Prepared options: {[...current.children.values()].map(e=>e.san).join(' / ')}</p>{/if}
   {#if done}<p><strong>Prepared branch complete.</strong> {current.ends.join(' / ')||'End of preparation'}</p>{/if}
   <p>Incorrect moves: {wrong} · Hints: {hints} · Backtracks: {backtracks}</p>
   <p aria-live="polite">{notice}</p>
  {:else}<p>No valid saved branch starts at this position. <a href={base+'/analysis'}>Prepare a line first.</a></p>{/if}
 </section>
+{#if cardSource}<PositionCard source={cardSource} onclose={()=>cardSource=null}/>{/if}
 <style>
  .branch{min-width:0}.board{width:100%;max-width:560px;margin:12px auto}.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.controls label{display:grid;gap:4px}.muted{font-size:13px;color:var(--text-dim)}button,select{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;max-width:100%}button:disabled{opacity:.5}p{overflow-wrap:anywhere}
 </style>

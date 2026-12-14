@@ -1,4 +1,5 @@
 <script lang="ts">
+ import PositionCardAction from '$lib/board/PositionCardAction.svelte';
  import {onMount} from 'svelte';
  import {base} from '$lib/base';
  import {Chess} from 'chess.js';
@@ -53,7 +54,7 @@
    <h3>Named continuations</h3>
    {#if continuations.length}<p class="muted">Choose a move or play directly on the board. Counts are catalogue lines, not popularity or evaluation.</p><div class="continuations">{#each continuations as m}<button disabled={!!promotion} onclick={()=>play(m.uci)}><strong>{m.san}</strong><span>{m.openings} {m.openings===1?'line':'lines'}</span></button>{/each}</div>{:else}<p class="muted">No further named catalogue moves here. You can still play any legal move.</p>{/if}
    {#if notice}<p role="alert">{notice}</p>{/if}
-   <div class="controls">{#if path.length<=41}<a class="action" href={analysisHref}>Analyze current line</a>{:else}<p class="muted">Analysis handoff supports up to 40 half-moves. Go back to an earlier position to transfer the line.</p>{/if}</div>
+   <div class="controls">{#if path.length<=41}<a class="action" href={analysisHref}>Analyze current line</a>{:else}<p class="muted">Analysis handoff supports up to 40 half-moves. Go back to an earlier position to transfer the line.</p>{/if}<PositionCardAction disabled={!!promotion} source={()=>({fen,orientation,root:path[0].fen,moves:path.slice(1).map(move=>move.uci!)})}/></div>
    <p class="muted">Source: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noreferrer">Lichess opening names (CC0)</a>. Example lines describe named openings, not necessarily the strongest moves or most popular replies.</p>
   </div>
  </div>

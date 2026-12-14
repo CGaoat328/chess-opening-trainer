@@ -1,4 +1,5 @@
 <script lang="ts">
+ import PositionCardAction from '$lib/board/PositionCardAction.svelte';
  import {onMount} from 'svelte';
  import {Chess,DEFAULT_POSITION} from 'chess.js';
  import {base} from '$lib/base';
@@ -41,7 +42,7 @@
   <aside class="panel adaptive-context workspace-scroll-panel"><h2>Guided demonstrations</h2><p>Follow a short legal sequence with explanations. These are teaching examples, not engine games.</p>{#each guidedGames as g,i}<button class="lesson" aria-pressed={mode==='game'&&i===index} onclick={()=>choose(i)}>{g.title}{done.includes(g.id)?' — completed':''}</button>{/each}
   <h2>Read the board and notation</h2><p>Find squares from either orientation, then learn to read common algebraic moves.</p>{#each notationQuestions as q,i}<button class="lesson" aria-pressed={mode==='notation'&&i===qi} onclick={()=>quiz(i)}>{i+1}. {q.prompt}{done.includes(q.id)?' — completed':''}</button>{/each}
   <p>{guidedGames.filter(g=>done.includes(g.id)).length}/{guidedGames.length} demonstrations · {notationQuestions.filter(q=>done.includes(q.id)).length}/{notationQuestions.length} notation questions completed on this device.</p>
-  <details><summary>Board settings</summary><QuickBoardSettings/></details><p class="muted">Continue from a demonstration as a new game; it starts fresh repetition history. Lesson completions are local and included in the consolidated backup.</p></aside>
+  <details><summary>Board settings</summary><QuickBoardSettings/><PositionCardAction source={()=>({fen,orientation,...(mode==='game'?{root:DEFAULT_POSITION,moves:steps.slice(0,ply).map(move=>move.uci)}:{})})}/></details><p class="muted">Continue from a demonstration as a new game; it starts fresh repetition history. Lesson completions are local and included in the consolidated backup.</p></aside>
  </div>
 </section>
 <style>

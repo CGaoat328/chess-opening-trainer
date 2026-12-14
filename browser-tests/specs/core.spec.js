@@ -263,6 +263,23 @@ test('beginner lessons guide legal moves and special moves without an engine',as
  await page.getByRole('button',{name:/11\. En passant/}).click();await move(page,'e5','d6');await expect(page.getByText('Correct! Lesson completed.')).toBeVisible();
  await page.getByRole('button',{name:/12\. Pawn promotion/}).click();await move(page,'e7','e8');await page.getByRole('button',{name:'Q',exact:true}).click();await expect(page.getByText('6 / 12 completed on this device.',{exact:false})).toBeVisible();await page.reload();await expect(page.getByText('6 / 12 completed on this device.',{exact:false})).toBeVisible();
 });
+test('contextual position cards open on the other local training boards',async({page})=>{
+ for(const [route,disclosure,expected] of [
+  ['endgames',null,'White to move · Move 1'],
+  ['learn','Options','White to move · Move 1'],
+  ['guided-learning','Board settings','White to move · Move 1'],
+  ['openings',null,'White to move · Move 1']
+ ]){
+  await go(page,route);
+  if(disclosure)await page.locator('.adaptive-context > details > summary').filter({hasText:new RegExp('^'+disclosure+'$')}).click();
+  await page.getByRole('button',{name:'Create position card',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Create position card'});
+  await expect(dialog.getByText(expected,{exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+ }
+});
+
 test('shared local chess board retains saved games and orientation controls',async({page})=>{
  await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('black to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Flip board'}).click();await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);await page.getByRole('button',{name:'Undo turn'}).click();await expect(page.getByText('white to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('white to move',{exact:true})).toBeVisible();
 });
@@ -501,6 +518,9 @@ test('branch practice accepts an alternative saved move without writing exact re
  await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 *');await saveLine(page);
  await page.getByLabel('Name',{exact:true}).fill('Branch Italian');
  await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Bc4 *');await saveLine(page);
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Create position card'}).getByText('White to move · Move 1',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Close position card',exact:true}).click();
  await page.getByRole('button',{name:'Practise all prepared branches from here'}).click();
  await expect(page.getByRole('heading',{name:'Branch repertoire practice'})).toBeVisible();
  await move(page,'e2','e4');await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Show hint',exact:true}).click();
@@ -510,6 +530,15 @@ test('branch practice accepts an alternative saved move without writing exact re
  await page.goBack();
  await expect(page).toHaveURL(/\/repertoire$/);
  await expect(page.getByText('Position reached: 1. e4 e5',{exact:true})).toBeVisible();
+ await expect(page.getByText('Incorrect moves: 0 · Hints: 1 · Backtracks: 0')).toBeVisible();
+ await page.getByLabel('Branch position',{exact:true}).selectOption({label:'Ply 1'});
+ await expect(page.getByText('Viewing: 1. e4',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const card=page.getByRole('dialog',{name:'Create position card'});
+ await expect(card.getByText('Black to move · Move 1',{exact:true})).toBeVisible();
+ await expect(card.getByLabel('Include up to six preceding moves')).toBeVisible();
+ await card.getByRole('button',{name:'Close position card',exact:true}).click();
+ await page.getByLabel('Branch position',{exact:true}).selectOption({label:'Current position'});
  await expect(page.getByText('Incorrect moves: 0 · Hints: 1 · Backtracks: 0')).toBeVisible();
  await move(page,'g1','f3');
  await expect(page.getByText('Prepared branch complete.',{exact:true})).toBeVisible();
