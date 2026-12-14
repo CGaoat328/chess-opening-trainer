@@ -5,7 +5,7 @@
  let username=$derived(profile?.accounts?.[0]?.username);
 </script>
 <div class="workspace-player" class:active>
- <PlayerAvatarIcon avatar={profile?.avatar} size={24}/>
+ <PlayerAvatarIcon avatar={profile?.avatar} size={24} side={color}/>
  <span class="side-dot" class:white={color==='white'} aria-hidden="true"></span>
  <strong title={name}>{name|| (color==='white'?'White':'Black')}</strong>
  {#if username&&username.toLowerCase()!==name.toLowerCase()}<span class="username" title={username}>@{username}</span>{/if}
