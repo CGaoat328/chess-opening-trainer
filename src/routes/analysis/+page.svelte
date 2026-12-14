@@ -26,6 +26,7 @@
  import {movesToPgn} from '$lib/pgn';
  import {setPractice} from '$lib/practice';
  import {setReviewRequest} from '$lib/review/handoff';
+ import {canLoadSavedAnalysis} from '$lib/local-play/play-policy';
  import {makeGame} from '$lib/personal-history/history';
  import {saveGames,readGame} from '$lib/personal-history/storage';
  import {createTree,addMove,selectNode,pathTo,playedMoves,fromPgn,pvSan,type Tree} from '$lib/analysis/tree';
@@ -164,7 +165,7 @@
    notice='Exploring a copy of the position. Return to the original tab to continue.';
   }catch{notice='Could not load the requested position.';}
  }
- if(!id&&prep){try{const moves=prep.trim().split(/\s+/);if(moves.length>40||!moves.every(m=>/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)))throw Error('Invalid preparation path');let t=createTree();for(const m of moves)t=addMove(t,m);tree=t;orientation=params.get('side')==='black'?'black':'white';repColor=orientation;notice='Observed opponent reply loaded. Explore a response, then save a prepared repertoire line.';}catch(e){notice=String(e);}}if(id){const token=loadGeneration;readGame(id).then(g=>{if(!alive||token!==loadGeneration)return;if(!g||g.variant==='checkers'){notice='Saved chess game not found on this device.';return;}let study:Study;
+ if(!id&&prep){try{const moves=prep.trim().split(/\s+/);if(moves.length>40||!moves.every(m=>/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)))throw Error('Invalid preparation path');let t=createTree();for(const m of moves)t=addMove(t,m);tree=t;orientation=params.get('side')==='black'?'black':'white';repColor=orientation;notice='Observed opponent reply loaded. Explore a response, then save a prepared repertoire line.';}catch(e){notice=String(e);}}if(id){const token=loadGeneration;readGame(id).then(g=>{if(!alive||token!==loadGeneration)return;if(!g||g.variant==='checkers'){notice='Saved chess game not found on this device.';return;}if(!canLoadSavedAnalysis(g)){notice='Finish the unassisted game before opening its analysis.';return;}let study:Study;
  try{study=parseStudy(g.pgn);}
  catch{study={tree:fromPgn(g.pgn),comments:{},annotations:{}};notice='Loaded only the main line. The saved PGN uses unsupported annotations.';}
  comments=study.comments;annotations=study.annotations;

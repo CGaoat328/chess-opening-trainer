@@ -281,7 +281,7 @@ test('contextual position cards open on the other local training boards',async({
 });
 
 test('shared local chess board retains saved games and orientation controls',async({page})=>{
- await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('black to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Flip board'}).click();await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);await page.getByRole('button',{name:'Undo turn'}).click();await expect(page.getByText('white to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('white to move',{exact:true})).toBeVisible();
+ await go(page,'play');await page.getByRole('button',{name:'New game',exact:true}).click();await page.getByRole('radio',{name:/Casual Allow takebacks/}).check();await page.getByRole('button',{name:'New chess game',exact:true}).click();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('black to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Flip board'}).click();await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);await page.getByRole('button',{name:'Undo turn'}).click();await expect(page.getByText('white to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('white to move',{exact:true})).toBeVisible();
 });
 
 test('analysis notation branches and position annotations survive workspace and backup',async({page,context})=>{
@@ -873,6 +873,13 @@ test('completed local game opens exact saved analysis and can start a rematch',a
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  for(const [from,to] of [['f2','f3'],['e7','e5'],['g2','g4'],['d8','h4']])await move(page,from,to);
  await expect(page.getByText('Game complete',{exact:true})).toBeVisible();
+ const result=page.getByRole('region',{name:'Game result',exact:true});
+ await expect(result.getByText('Black wins',{exact:true})).toBeVisible();
+ await expect(result.getByText('Checkmate',{exact:true})).toBeVisible();
+ await expect(result.getByText('0-1',{exact:true})).toBeVisible();
+ await expect(result.getByText('Final position saved on this device.',{exact:true})).toBeVisible();
+ await result.scrollIntoViewIfNeeded();
+ await page.screenshot({path:test.info().outputPath('completed-game.png'),animations:'disabled'});
  const review=page.getByRole('link',{name:'Review game',exact:true});
  await expect(review).toBeVisible();
  const url=await review.getAttribute('href');
@@ -1027,7 +1034,7 @@ test('save a position card with a legal answer, practise it, reload and merge it
 
 
 test('contextual cards keep Play questions separate from PNG answers and practise a legal alternative',async({page})=>{
- await go(page,'play');
+ await go(page,'play');await page.getByRole('button',{name:'New game',exact:true}).click();await page.getByRole('radio',{name:/Casual Allow takebacks/}).check();await page.getByRole('button',{name:'New chess game',exact:true}).click();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await move(page,'e2','e4');
  await page.locator('.play-options').getByText('Options',{exact:true}).click();
  await page.getByRole('button',{name:'Create position card',exact:true}).click();
@@ -2047,4 +2054,52 @@ test('optional voice and controller switches persist independently without disab
  await go(page,'analysis');await page.getByText('Options',{exact:true}).click();await page.getByRole('button',{name:'Distance analysis mode'}).click();
  await expect(controls.getByRole('button',{name:'Remote control focus'})).toBeVisible();
  await expect(controls.getByLabel('Spoken feedback',{exact:true})).toHaveCount(0);
+});
+
+ test('standard chess hides opening and takebacks across reload',async({page})=>{
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await expect(page.locator('[aria-label="Current opening"]')).toHaveCount(0);await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();await page.reload();await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();await page.locator('.play-options').getByText('Options',{exact:true}).click();await expect(page.getByRole('button',{name:'Create position card',exact:true})).toHaveCount(0);
+ });
+
+ test('tournament draw offer survives reload and is accepted by the other side',async({page})=>{
+ await go(page,'play');await page.getByRole('button',{name:'New game',exact:true}).click();await page.getByRole('radio',{name:/Tournament practice/}).check();await page.getByRole('button',{name:'New chess game',exact:true}).click();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByText('Finish game',{exact:true}).click();await page.getByRole('button',{name:'Offer draw as White',exact:true}).click();await expect(page.getByText('White offers a draw.',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await page.getByText('Finish game',{exact:true}).click();await expect(page.getByText('White offers a draw.',{exact:true})).toBeVisible();page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Accept draw',exact:true}).click();await expect(page.getByText('Game ended: 1/2-1/2 · Draw agreed',{exact:true})).toBeVisible();
+ });
+
+ test('focus and private board layouts preserve the active position and hide secondary chrome',async({page})=>{
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Focus',exact:true}).click();await expect(page.getByRole('button',{name:'Exit focus',exact:true})).toBeVisible();await expect(page.locator('.app-header')).toBeHidden();await expect(page.getByRole('heading',{name:'Move scoresheet'})).toHaveCount(0);await page.getByRole('button',{name:'Exit focus',exact:true}).click();await expect(page.locator('.app-header')).toBeVisible();await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await page.locator('.play-options').getByText('Options',{exact:true}).click();await page.getByLabel('Board display',{exact:true}).selectOption('private-board');await expect(page.getByRole('button',{name:'Exit private board',exact:true})).toBeVisible();await expect(page.locator('.game-sidebar')).toHaveCount(0);await expect(page.locator('footer')).toBeHidden();await expect(page.getByRole('button',{name:'Saved games',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Exit private board',exact:true}).click();await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ });
+
+test('tournament clock continues across reload and rejected claim plays intended move',async({page})=>{
+ await go(page,'play');await page.getByRole('button',{name:'New game',exact:true}).click();await page.getByRole('radio',{name:/Tournament practice/}).check();await page.getByText('Chess clock (optional)',{exact:true}).click();await page.getByLabel('Time control',{exact:true}).selectOption('60');await page.getByRole('button',{name:'New chess game',exact:true}).click();await expect(page.getByRole('button',{name:'Start / resume clock'})).toBeEnabled();await page.getByRole('button',{name:'Start / resume clock'}).click();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'Arbiter pause'})).toBeVisible();await page.getByText('Claim draw',{exact:true}).click();await page.getByLabel('Intended move (optional, coordinate notation)').fill('e2e4');await page.getByRole('button',{name:'Claim threefold repetition'}).click();await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await expect(page.getByText('Incorrect claim. Opponent receives 1 minute(s). Declared move played.',{exact:true})).toBeVisible();
+});
+
+ test('setup option card labels remain tappable and native radio controls stay accessible',async({page})=>{
+ await go(page,'play');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'New game',exact:true}).click();
+ const opponents=page.getByRole('group',{name:'Choose opponent',exact:true});
+ await opponents.getByText('Computer',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Computer/})).toBeChecked();
+ const sides=page.getByRole('group',{name:'Play as',exact:true});await sides.getByText('Black',{exact:true}).click();await expect(sides.getByRole('radio',{name:'Black',exact:true})).toBeChecked();await sides.getByRole('radio',{name:'White',exact:true}).check();await expect(sides.getByRole('radio',{name:'White',exact:true})).toBeChecked();
+ const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
+ await opponents.getByText('Two players',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Two players/})).toBeChecked();
+ });
+
+test('mobile pawn promotion supports cancellation and underpromotion',async({page})=>{
+ const fen='k7/6P1/8/8/8/8/8/7K w - - 0 1';
+ await go(page,'play#'+new URLSearchParams({fen,side:'white'}));
+ await expect(page.getByLabel('Starting FEN',{exact:true})).toHaveValue(fen);
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'g7','g8');
+ const picker=page.getByRole('group',{name:'Pawn promotion',exact:true});
+ await expect(picker).toBeVisible();
+ await picker.scrollIntoViewIfNeeded();
+ await page.screenshot({path:test.info().outputPath('pawn-promotion.png'),animations:'disabled'});
+ for(const piece of ['queen','rook','bishop','knight'])await expect(picker.getByRole('button',{name:'Promote to '+piece,exact:true})).toBeVisible();
+ await picker.getByRole('button',{name:'Cancel promotion',exact:true}).click();
+ await expect(picker).toHaveCount(0);
+ await move(page,'g7','g8');
+ await picker.getByRole('button',{name:'Promote to rook',exact:true}).click();
+ await expect(picker).toHaveCount(0);
+ await expect(page.getByRole('cell',{name:'g8=R+',exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('cell',{name:'g8=R+',exact:true})).toBeVisible();
 });
