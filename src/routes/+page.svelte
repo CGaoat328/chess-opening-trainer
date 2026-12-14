@@ -30,7 +30,7 @@
   {path:'/play',name:'Play a game',description:'Chess or checkers, against a computer or another player.',symbol:'♟'},
   {path:'/analysis',name:'Analyze a position',description:'Explore moves, opening theory and Stockfish lines.',symbol:'♞'},
   {path:'/clock',name:'Chess clock',description:'Standalone clock for physical games.',symbol:'◷'},
-  {path:'/rooms',name:'Connect a TV or phone',description:'Play or study together with separate controllers.',symbol:'▣'}
+  {path:'/tournaments',name:'Tournaments',description:'Pairings and standings for local events.',symbol:'♜'}
  ];
  const library=[
   {path:'/statistics',name:'My statistics',description:'Track results, ratings and performance over time'},
@@ -67,13 +67,14 @@
   </nav>
  {/if}
  {#if recoveryError}<p role="status">Unable to check all saved sessions. Open the relevant tool to retry.</p>{/if}
+ <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><span class="game-symbol" aria-hidden="true">♞</span><strong>Chess vs computer</strong><span>Choose side, rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><span class="game-symbol" aria-hidden="true">⛀</span><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div><p>Local bot · No account needed. <a href={base+'/play#start=chess&opponent=computer'}>Quick start: White · 1200 target · Balanced</a></p></section>
  <div class="shortcuts" aria-label="Quick starts">
-  <a href={base+'/play#start=chess'}>Play chess</a>
-  <a href={base+'/play#start=checkers'}>Play checkers</a>
-  <a href={base+'/personal-puzzles'}>Solve puzzles</a>
-  <a href={base+'/train'}>Practice openings</a>
+  <a href={base+'/play#start=chess'} aria-label="Play chess"><span class="shortcut-icon" aria-hidden="true">♔</span><strong>Play chess</strong><small>Two players</small></a>
+  <a href={base+'/play#start=checkers'} aria-label="Play checkers"><span class="shortcut-icon" aria-hidden="true">⛂</span><strong>Play checkers</strong><small>Two players</small></a>
+  <a href={base+'/personal-puzzles'} aria-label="Solve puzzles"><span class="shortcut-icon" aria-hidden="true">◎</span><strong>Solve puzzles</strong><small>Review mistakes</small></a>
+  <a href={base+'/train'} aria-label="Practice openings"><span class="shortcut-icon" aria-hidden="true">♟︎</span><strong>Practice openings</strong><small>Rehearse lines</small></a>
  </div>
- <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#start=chess&opponent=computer'}><strong>Chess vs computer</strong><span>White · Medium</span></a><a href={base+'/play#start=checkers&opponent=computer'}><strong>Checkers vs computer</strong><span>Black · Medium</span></a></div><p>For other difficulties, colours or custom starts, open <a href={base+'/play'}>Local play</a> and choose New game.</p></section>
+ <h2 class="section-title">Learn, train &amp; play</h2>
  <div class="tasks" aria-label="Main activities">
   {#each tasks as task,i}
    <a href={base+task.path} class="task" class:primary={i===0}>
@@ -96,7 +97,7 @@
 </section>
 
 <style>
- .opponent-starts{margin:0 0 16px}.opponent-starts h2{font-size:16px;margin:0 0 8px}.opponent-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.opponent-links a{display:grid;gap:3px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);text-decoration:none;min-height:44px;overflow-wrap:anywhere}.opponent-links a span,.opponent-starts p{font-size:13px;color:var(--text-dim)}.opponent-starts p{margin:6px 0}.opponent-starts p a{color:var(--accent)}
+ .opponent-links a .game-symbol{font-size:30px;color:var(--accent);line-height:1}.opponent-starts{margin:0 0 16px}.opponent-starts h2{font-size:16px;margin:0 0 8px}.opponent-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.opponent-links a{display:grid;gap:3px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);text-decoration:none;min-height:44px;overflow-wrap:anywhere}.opponent-links a span,.opponent-starts p{font-size:13px;color:var(--text-dim)}.opponent-starts p{margin:6px 0}.opponent-starts p a{color:var(--accent)}
  .resume{margin-bottom:16px;border-inline-start:3px solid var(--accent);padding-inline:12px}
  .resume a{display:grid;gap:4px;overflow-wrap:anywhere;padding:6px 0;text-decoration:none;color:var(--text)}
  .resume span{font-size:14px;color:var(--text-dim)}
@@ -118,4 +119,4 @@
  .home{max-width:1040px;margin:clamp(8px,3vh,36px) auto;padding:0 4px}.intro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.intro h1{font-size:clamp(24px,4vw,36px);margin:0;letter-spacing:-.025em}.intro p{margin:4px 0;color:var(--text-dim)}.settings{color:var(--text);text-decoration:none;padding:10px;border:1px solid var(--border);border-radius:8px;min-height:44px;display:flex;align-items:center}.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.task{display:flex;align-items:center;gap:14px;min-height:110px;padding:20px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;color:var(--text);text-decoration:none;min-width:0}.task.primary{border-color:var(--accent)}.symbol{font-size:32px;line-height:1;flex:none;color:var(--accent);width:38px;text-align:center}.task-copy{display:grid;gap:5px;flex:1;min-width:0}.task-copy strong{font-size:18px}.task-copy span,.library-links span,.groups a span{font-size:13px;color:var(--text-dim)}.chevron{font-size:22px;color:var(--text-dim)}.task:hover,.settings:hover,.library-links a:hover,.groups a:hover{background:var(--panel-raised)}.library{margin:24px 0}.library h2,.groups h2{font-size:16px;margin:0 0 10px}.library-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.library-links a,.groups a{display:grid;gap:3px;border-radius:8px;text-decoration:none;color:var(--text);padding:12px;background:var(--panel)}.library-links a{border:1px solid var(--border)}.directory{border:1px solid var(--border);border-radius:10px;padding:4px 12px;background:var(--panel)}.directory summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:10px 0}.groups section{border:1px solid var(--border);border-radius:8px;padding:10px;min-width:0}.groups a{padding:8px}.local-note{font-size:13px;color:var(--text-dim);margin:14px 0}.local-note a{color:var(--accent)}
  @media(max-width:640px){.home{padding:0}.intro{margin-bottom:14px}.tasks,.library-links{grid-template-columns:1fr;gap:8px}.task{padding:12px;min-height:80px}.task-copy strong{font-size:16px}.symbol{font-size:27px;width:32px}.library{margin:18px 0}.groups{grid-template-columns:1fr}.intro h1{font-size:24px}}
 .tool-search{display:grid;gap:6px;margin:16px 0}.tool-search label{font-weight:600}.tool-search input{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px;min-height:44px;width:100%}.tool-search p{font-size:13px;color:var(--text-dim);margin:4px 0}
-</style>
+ .section-title{font-size:17px;margin:18px 0 8px}.shortcuts a{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:2px;justify-content:start;align-items:center;text-align:left;padding:10px;color:var(--text);background:var(--panel);min-height:64px}.shortcut-icon{grid-row:span 2;font-family:'Segoe UI Symbol','DejaVu Sans',serif;font-size:25px;color:var(--accent);line-height:1}.shortcuts small{font-size:12px;color:var(--text-dim);font-weight:400}.shortcuts strong{font-size:14px;overflow-wrap:anywhere}.opponent-links a{min-height:94px;align-content:center}.opponent-links a:first-child{border-color:var(--accent)}.opponent-links a strong{font-size:16px}.opponent-links a .game-symbol{font-size:34px}.library-links a strong::before{content:'›';color:var(--accent);margin-right:6px}@media(max-width:640px){.tasks{grid-template-columns:repeat(2,minmax(0,1fr))}.task{align-items:flex-start;flex-direction:column;gap:6px;padding:10px;min-height:100px}.task-copy strong{font-size:15px}.task-copy span{font-size:12px}.task .chevron{display:none}.symbol{font-size:25px;width:auto}.shortcuts a{min-width:0}.library-links{grid-template-columns:repeat(2,minmax(0,1fr))}.library-links a{min-width:0;overflow-wrap:anywhere}} @media(max-width:340px){.tasks,.library-links{grid-template-columns:1fr}}</style>

@@ -1,8 +1,8 @@
 <script lang="ts">
  import type {PlayerAvatar} from './model';
- let {avatar,size=32}:{avatar?:PlayerAvatar;size?:number}=$props();
+ let {avatar,size=32,side}:{avatar?:PlayerAvatar;size?:number;side?:'white'|'black'}=$props();
  const glyphs={pawn:'♟︎',knight:'♞',bishop:'♝',rook:'♜',queen:'♛',king:'♚'};
- let piece=$derived(avatar?.piece??'pawn'),color=$derived(avatar?.color??'white');
+ let piece=$derived(avatar?.piece??'pawn'),color=$derived(side??avatar?.color??'white');
 </script>
 <span class="avatar" class:dark={color==='black'} style:--avatar-size={size+'px'} aria-hidden="true">{glyphs[piece]}</span>
 <style>
