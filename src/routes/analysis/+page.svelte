@@ -7,7 +7,7 @@
  import {base} from '$lib/base';
  import {makeSharedReview} from '$lib/rooms/shared-review';
  import {goto,snapshot,afterNavigate} from '$app/navigation';
- import {parseStudy,studyPgn,historyPosition,editBranch,type Study} from '$lib/analysis/study';
+ import {createStudyTree,parseStudy,studyPgn,historyPosition,editBranch,type Study} from '$lib/analysis/study';
  import {browseLine} from '$lib/analysis/navigation';
  import type {Key} from 'chessground/types';
  import type {DrawShape} from 'chessground/draw';
@@ -213,9 +213,9 @@
  function end(){let n=current;while(n.children.length)n=tree.nodes[n.children[0]];select(n.id);}
  function keys(e:KeyboardEvent){if(cardSource||blocksNavigation(e)||promotion||tapping)return;const id=navigationTarget(tree,e.key);if(id!==null){e.preventDefault();select(id);}}
  function reset(){beforeReplacement();comments={};annotations={};activeWorkspace=null;workspaceName='';workspaceNotes='';tree=createTree();promotion=null;notice='';boardRevision++;}
- function load(){try{const raw=input.trim();if(!raw)throw Error('Paste a PGN or FEN first.');const study:Study=!raw.includes('\n')&&/^[prnbqkPRNBQK1-8]+(?:\/[prnbqkPRNBQK1-8]+){7}\s/.test(raw)?{tree:createTree(raw),comments:{},annotations:{}}:parseStudy(raw);
+ function load(){try{const raw=input.trim();if(!raw)throw Error('Paste a PGN or FEN first.');const study:Study=!raw.includes('\n')&&/^[prnbqkPRNBQK1-8]+(?:\/[prnbqkPRNBQK1-8]+){7}\s/.test(raw)?{tree:createStudyTree(raw),comments:{},annotations:{}}:parseStudy(raw);
  beforeReplacement();tree=study.tree;comments=study.comments;annotations=study.annotations;activeWorkspace=null;workspaceName='';workspaceNotes='';promotion=null;notice='Position loaded. Browse the move tree to explore variations.';boardRevision++;}catch(e){notice='Could not load position or game: '+String(e);}}
- function pgn(){return movesToPgn(playedMoves(tree),{Event:'Analysis line',Result:'*'});}
+ function pgn(){return movesToPgn(playedMoves(tree),{Event:'Analysis line',Result:'*'},tree.nodes[0].fen);}
  async function copy(text:string){
   try{await navigator.clipboard.writeText(text);notice='Copied to clipboard.';}
   catch{input=text;notice='Clipboard unavailable. Copy the text from the PGN or FEN field.';}

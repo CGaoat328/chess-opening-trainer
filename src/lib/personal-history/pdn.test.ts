@@ -80,3 +80,13 @@ it('round-trips a local custom checkers record through backup without losing its
  expect(()=>decode(JSON.stringify({...backup,games:[{...game,startFen:'B:BK1:WK32'}]}))).toThrow();
  expect(()=>decode(JSON.stringify({...backup,games:[{...game,pdn:pdn.replace('1-5','1-6')}]}))).toThrow();
 });
+
+it('retains annotated English PDN and replays legal moves across annotated alternatives',async()=>{
+ const record=header+'1.9-13! $1 (1. 11-15!? 22-18 $5) 21-17 ? *';
+ const [g]=await importPdn(record,new AbortController().signal);
+ expect(g.pdn).toBe(record);
+ expect(g.paths).toEqual(parsePdn(header+'1.9-13 21-17 *').paths);
+ expect(parsePdn(record).variations).toHaveLength(1);
+ expect(()=>parsePdn(header+'1. $1 9-13 *')).toThrow('Invalid PDN annotation');
+ expect(()=>parsePdn(header+'1. 9-32! *')).toThrow('Illegal or ambiguous move');
+});

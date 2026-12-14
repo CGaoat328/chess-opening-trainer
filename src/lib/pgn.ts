@@ -53,9 +53,9 @@ function asciiTagValue(value: string): string {
  * Build a PGN from played moves. A non-standard start position is encoded via
  * `[SetUp]`/`[FEN]` headers so the game round-trips through {@link parsePgn}.
  */
-export function movesToPgn(moves: PlayedMove[], headers: Record<string, string> = {}): string {
+export function movesToPgn(moves: PlayedMove[], headers: Record<string, string> = {}, startFen = DEFAULT_POSITION): string {
 	// chess.js adds SetUp/FEN headers itself for a non-default start position.
-	const chess = new Chess(moves[0]?.fenBefore ?? DEFAULT_POSITION);
+	const chess = new Chess(moves[0]?.fenBefore ?? startFen);
 	for (const [key, value] of Object.entries(headers)) chess.setHeader(key, asciiTagValue(value));
 	for (const m of moves) chess.move(m.san);
 	return chess.pgn();

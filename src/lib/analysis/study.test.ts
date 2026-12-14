@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import {Chess} from 'chess.js';
-import {editBranch,historyPosition,parseStudy,studyPgn} from './study';
+import {createStudyTree,editBranch,historyPosition,parseStudy,studyPgn} from './study';
 import {validateWorkspace} from './workspace';
 import {browseLine} from './navigation';
 const input='[Event "Opening"]\n[Result "*"]\n\n{Root} 1.e4! {Centre [%cal Ge2e4] [%csl Rd4]} e5 (1... c5 $5 {Sicilian} 2.Nf3 (2.d4?!)) 2.Nf3 ; develops\n *';
@@ -33,4 +33,12 @@ it('replays repetition and FEN starts including underpromotion',()=>{
 });
 it.each(['1.e4 (1.d5) *','1.e4 (1.d4','1.e4 {broken','1.e4 $500','1.e4 * 1.d4 *'])('rejects malformed input %s',text=>{
  expect(()=>parseStudy(text)).toThrow();
+});
+
+it('checks imported FEN and PGN setup rights before opening the board',()=>{
+ const fen='4k3/8/8/8/8/8/8/4K2R w K - 0 42';
+ expect(createStudyTree(fen).nodes[0].fen).toBe(fen);
+ expect(parseStudy('[FEN "'+fen+'"]\n\n42. O-O *').tree.nodes[1].san).toBe('O-O');
+ expect(()=>createStudyTree(fen.replace('K2R','K3'))).toThrow('Castling rights');
+ expect(()=>parseStudy('[SetUp "0"]\n[FEN "'+fen+'"]\n\n*')).toThrow('setup');
 });

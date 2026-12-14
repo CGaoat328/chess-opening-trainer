@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {Chess,DEFAULT_POSITION} from 'chess.js';
+import {editorFen,parseEditorFen,validateEditorPosition} from '$lib/board/editor';
 import {createTree,pathTo,type Tree,type Node} from './tree';
 import {toggleMark,type Mark} from './annotations';
 
@@ -13,6 +14,12 @@ export function validTags(value:unknown):value is Record<string,string>{
   Object.entries(value).every(([k,v])=>/^[A-Za-z0-9_]+$/.test(k)&&k.length<=80&&typeof v==='string'&&v.length<=4096&&!/[\r\n]/.test(v)&&(k!=='Result'||results.includes(v)));
 }
 
+export function createStudyTree(fen:string):Tree{
+ const position=parseEditorFen(fen),validation=validateEditorPosition(position);
+ if(!validation.valid)throw Error(validation.message);
+ return createTree(editorFen(position));
+}
+
 export function parseStudy(raw:string):Study{
  if(raw.length>4_000_000)throw Error('PGN too large for one analysis workspace');
  const headers:Record<string,string>=Object.create(null);
@@ -23,8 +30,8 @@ export function parseStudy(raw:string):Study{
   headers[m[1]]=m[2].replace(/\\(["\\])/g,'$1');
   offset=tags.lastIndex;
  }
- if(!validTags(headers)||headers.SetUp==='1'&&!headers.FEN)throw Error('Invalid PGN headers or missing setup');
- const tree=createTree(headers.FEN);
+ if(!validTags(headers)||headers.SetUp!==undefined&&headers.SetUp!==(headers.FEN?'1':'0'))throw Error('Invalid PGN headers or missing setup');
+ const tree=headers.FEN?createStudyTree(headers.FEN):createTree();
  tree.headers=headers;
  const comments:Study['comments']={},annotations:Study['annotations']={};
  const stack:{resume:number;start:number}[]=[];

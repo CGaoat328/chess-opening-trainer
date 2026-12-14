@@ -33,6 +33,7 @@ export function parsePdn(record: string) {
  let state=root,paths:number[][]=[],numbered=false,turns=0;
  let states=[root];
  const variations:number[][][]=[];
+ const glyph=/[!?]{1,2}$/;
  const stack:{paths:number[][];states:typeof states;offset:number}[]=[];
  let offset=0,whiteNumbering=false;
  for(const token of tokens){
@@ -60,11 +61,16 @@ export function parsePdn(record: string) {
    numbered=true;
    continue;
   }
+  if(/^\$\d{1,3}$/.test(token)||/^[!?]{1,2}$/.test(token)){
+   if(numbered||paths.length===offset||token.startsWith('$')&&Number(token.slice(1))>255)throw Error('Invalid PDN annotation');
+   continue;
+  }
+  const moveToken=token.replace(glyph,'');
   if(++turns>2048)throw Error('PDN exceeds 2048 turns');
   const candidates=legal(state).filter(m=>{
-   if(notation(m)===token)return true;
+   if(notation(m)===moveToken)return true;
    const squares=notation(m).split('x');
-   return squares.length>2&&token===squares[0]+'x'+squares.at(-1);
+   return squares.length>2&&moveToken===squares[0]+'x'+squares.at(-1);
   });
   if(candidates.length!==1)throw Error('Illegal or ambiguous move at turn '+(paths.length+1));
   const {path}=candidates[0];
