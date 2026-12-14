@@ -82,3 +82,34 @@ test('retrieve matching existing public Lichess analysis without replacing origi
  await expect(panel.getByText('Selection changed. Check coverage again for the current filters.',{exact:true})).toBeVisible();
  expect(calls).toBe(1);
 });
+
+test('consolidated backup restores annotations, opponent classifications and blocking reservations twice',async({page})=>{
+ const id='https://lichess.org/AbCd1234',header='[Site "'+id+'"]\n[White "A"]\n[Black "B"]\n[Result "1-0"]\n\n';
+ const pgn=header+'1. e4 e5 1-0';
+ const {createHash}=await import('node:crypto');
+ const game={id,url:id,source:'lichess',pgn,white:'A',black:'B',result:'1-0',date:'',opening:'',eco:'',importedAt:0};
+ const annotation={id,source:'lichess',fingerprint:createHash('sha256').update(pgn).digest('hex'),retrievedAt:1,pgn:header+'1. e4 {[%eval 0.25]} e5 1-0'};
+ const receipt={id:'00000000-0000-4000-8000-000000000001',account:'owner',name:'Study',createdAt:1,gameIds:[id],chapterIds:[],state:'reserved'};
+ const fixture={format:'personal-chess-backup',version:2,createdAt:'2026-01-01',games:[game],repertoire:[],reports:[],progress:[],accounts:'lichess:A',annotations:[annotation],studyTransfers:[receipt],opponents:[{source:'lichess',username:'B',kind:'friend'}]};
+ await page.goto('./backup');
+ for(const n of [1,0]){
+  await page.locator('input[type=file]').setInputFiles({name:'supplemental.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await expect(page.getByText('Backup validated. Review the contents before merging.',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Preview merge',exact:true}).click();
+  await page.getByRole('button',{name:'Merge into this device',exact:true}).click();
+  await expect(page.getByText(new RegExp('Added '+n+' opponent classifications, '+n+' annotation records and '+n+' study transfer receipts.'))).toBeVisible();
+ }
+ const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Download JSON backup',exact:true}).click();
+ const saved=JSON.parse(await readFile(await(await pending).path(),'utf8'));
+ expect(saved.games).toEqual([game]);expect(saved.annotations).toEqual([annotation]);expect(saved.studyTransfers).toEqual([receipt]);expect(saved.opponents).toEqual(fixture.opponents);
+ await page.goto('./statistics');
+ await expect(page.locator('.metric').filter({has:page.getByText('Personal games',{exact:true})}).locator('strong')).toHaveText('0');
+ await page.getByLabel('Game population').selectOption('all');
+ await page.getByRole('button',{name:'Check analysis coverage'}).click();
+ await expect(page.locator('[data-coverage="partial"]')).toHaveText('1');
+ await page.goto('./my-games');
+ await page.getByText('Lichess study transfer',{exact:true}).click();
+ await page.getByRole('button',{name:'Prepare study PGN'}).click();
+ await page.getByLabel('Expected Lichess username').fill('owner');
+ await expect(page.getByText(/Some prepared games already have a transfer/)).toBeVisible();
+});
