@@ -39,8 +39,6 @@
  import {publicAccounts,updateAccounts,type ImportOutcome} from '$lib/personal-history/batch-import';
  import {readCheckpoint} from '$lib/personal-history/checkpoints';
  let batchOutcomes=$state<ImportOutcome[]>([]),checkpointRevision=$state(0);
- const publicIdentities=$derived(publicAccounts(savedIdentities));
- const importStatuses=$derived.by(()=>{void checkpointRevision;return publicIdentities.map(a=>({...a,checkpoint:readCheckpoint(a.source,a.username)}));});
  async function updateAll(){
   if(busy||offline||!publicIdentities.length)return;
   busy=true;importOpen=true;batchOutcomes=[];message='Starting saved-account updates…';
@@ -64,6 +62,8 @@
  function refreshConnection(){offline=!navigator.onLine;}
  let identity=$state('');
  const savedIdentities=$derived(safeAccounts(knownAccounts));
+ const publicIdentities=$derived(publicAccounts(savedIdentities));
+ const importStatuses=$derived.by(()=>{void checkpointRevision;return publicIdentities.map(a=>({...a,checkpoint:readCheckpoint(a.source,a.username)}));});
  const active=$derived(savedIdentities.find(a=>a.source+':'+a.username===identity));
  let archiveVisibility=$state('active'),collectionFilter=$state(''),tagFilter=$state('');
  let favouriteOnly=$state(false),bookmarkedOnly=$state(false),bulkMode=$state(false),selectedIds=$state<string[]>([]);
