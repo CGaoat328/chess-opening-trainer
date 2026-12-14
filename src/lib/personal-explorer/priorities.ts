@@ -5,11 +5,11 @@ import {mastery,type DrillEvent} from '$lib/repertoire/mastery';
 import {winPctFor} from '$lib/review/accuracy';
 import type {SavedReport} from '$lib/bulk-analysis/model';
 import {generatePuzzles} from '$lib/personal-puzzles/model';
-import type {Index,MoveStats} from './index';
+import type {Index,MoveStats,OpeningExample} from './index';
 
 type PreparedLine={id:string;name:string;needsPractice:boolean};
 type Point={fen:string;path:string[];moves:Map<string,string>;lines:Map<string,PreparedLine>};
-type Example={gameId:string;ply:number;loss:number;quality:string;best:string|null};
+type Example=OpeningExample&{loss:number;quality:string;best:string|null};
 export type Priority=MoveStats&{key:string;fen:string;path:string[];prepared:string[];deviation:boolean;positionGames:number;lines:PreparedLine[];graded:number;errors:number;loss:number;example?:Example;puzzleId?:string;priority:number};
 const severe=new Set(['miss','mistake','blunder']);
 const graded=new Set(['great','best','excellent','good','inaccuracy',...severe]);
@@ -56,7 +56,7 @@ export function repertoirePriorities(index:Index,lines:Line[],color:Color,report
    row.graded++;
    if(severe.has(r.quality)){
     row.errors++;row.loss+=loss;
-    const e={gameId,ply:i,loss,quality:r.quality,best:before.bestUci};
+    const e={gameId,ply:i,fen:m.fenBefore,loss,quality:r.quality,best:before.bestUci};
     if(!row.example||e.loss>row.example.loss||e.loss===row.example.loss&&e.gameId<row.example.gameId)row.example=e;
    }
   }

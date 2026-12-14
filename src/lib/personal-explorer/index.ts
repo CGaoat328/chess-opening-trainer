@@ -6,9 +6,10 @@ import {canonicalUrl,tags,type Game,type Source} from '$lib/personal-history/his
 export type Account={source:Source|'any';username:string};
 export type Outcome='win'|'draw'|'loss'|'unknown';
 export type Counts={games:number;wins:number;draws:number;losses:number;unknown:number};
-export type MoveStats=Counts&{uci:string;san:string;examples:string[]};
+export type OpeningExample={gameId:string;ply:number;fen:string};
+export type MoveStats=Counts&{uci:string;san:string;examples:OpeningExample[]};
 export type PositionStats=Counts&{moves:Map<string,MoveStats>};
-export type Gap=Counts&{key:string;fen:string;played:string;expected:string[];kind:'deviation'|'unprepared';examples:string[];path:string[]};
+export type Gap=Counts&{key:string;fen:string;played:string;expected:string[];kind:'deviation'|'unprepared';examples:OpeningExample[];path:string[]};
 export type Index={positions:Map<string,PositionStats>;gaps:Map<string,Gap>;matched:number;parsed:number;skipped:number;ambiguous:number;otherColor:number};
 export type Filters={accounts:Account[];color:Color;speed:string;maxPlies:number};
 export function counts():Counts{return {games:0,wins:0,draws:0,losses:0,unknown:0};}
@@ -83,11 +84,11 @@ export function addGame(index:Index,g:Game,filters:Filters,prepared:Map<string,M
   const history=cached===undefined||filters.maxPlies>OPENING_CACHE_PLIES?parseOpening(g,Math.max(OPENING_CACHE_PLIES,filters.maxPlies)):cached;
   if(!history?.length)throw Error('Unsupported or invalid game');
   index.parsed++;const result=outcome(g,side),seen=new Set<string>();let flagged=false;const path:string[]=[];
-  for(const m of history.slice(0,filters.maxPlies)){
+  for(const [ply,m] of history.slice(0,filters.maxPlies).entries()){
    const key=positionKey(m.before),uci=m.uci;
    if(!seen.has(key)){
     seen.add(key);const pos=index.positions.get(key)||{...counts(),moves:new Map<string,MoveStats>()};tally(pos,result);
-    const move=pos.moves.get(uci)||{...counts(),uci,san:m.san,examples:[]};tally(move,result);if(move.examples.length<10)move.examples.push(g.id);pos.moves.set(uci,move);index.positions.set(key,pos);
+    const move=pos.moves.get(uci)||{...counts(),uci,san:m.san,examples:[]};tally(move,result);if(move.examples.length<10)move.examples.push({gameId:g.id,ply,fen:m.before});pos.moves.set(uci,move);index.positions.set(key,pos);
    }
    // Only flag the first gap in a game; a missing reply is not automatically an error.
    if(!flagged&&prepared.size&&((m.color==='w')===(side==='white'))){
@@ -95,7 +96,7 @@ export function addGame(index:Index,g:Game,filters:Filters,prepared:Map<string,M
     if(!expected?.has(uci)){
      const kind=expected?'deviation':'unprepared',id=kind+'|'+key+'|'+uci;
      const gap=index.gaps.get(id)||{...counts(),key:id,fen:m.before,played:m.san,expected:[...(expected?.values()||[])],kind,examples:[],path:[...path]};
-     tally(gap,result);if(gap.examples.length<10)gap.examples.push(g.id);index.gaps.set(id,gap);flagged=true;
+     tally(gap,result);if(gap.examples.length<10)gap.examples.push({gameId:g.id,ply,fen:m.before});index.gaps.set(id,gap);flagged=true;
     }
    }
    path.push(m.san);

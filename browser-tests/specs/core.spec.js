@@ -478,6 +478,16 @@ test('repertoire priorities separate repeated preparation gaps from ungraded dev
  await expect(region.getByText('c5 · 2 / 4 games (50.0%)',{exact:true})).toBeVisible();
  await expect(region.getByText('Bc4 · Repeated deviation · 2 / 2 games',{exact:true})).toBeVisible();
  await expect(region.getByText('No graded evidence for this move',{exact:true})).toBeVisible();
+ const evidenceLink=region.getByRole('link',{name:'Study observed example',exact:true});
+ const evidenceUrl=new URL(await evidenceLink.getAttribute('href'),page.url());
+ expect(evidenceUrl.searchParams.get('ply')).toBe('2');
+ expect(evidenceUrl.searchParams.get('fen')).toBe('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2');
+ const evidence=await page.context().newPage();
+ try{
+  await evidence.goto(evidenceUrl.href);
+  await expect(evidence.getByText('Saved game loaded. Exploring variations does not modify the original.',{exact:true})).toBeVisible();
+  await expect(evidence.getByText('2 plies',{exact:true})).toBeVisible();
+ }finally{await evidence.close();}
  await region.getByRole('link',{name:'Prepare a response',exact:true}).click();
  await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
  await expect(page.getByText(/Observed opponent reply loaded/)).toBeVisible();

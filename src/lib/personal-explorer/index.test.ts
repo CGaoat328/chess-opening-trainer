@@ -23,3 +23,15 @@ it('uses completed outcomes for both rates and distinguishes wins from points',(
  expect(winRate(pending)).toBeNull();
  expect(score(pending)).toBeNull();
 });
+
+it('keeps exact evidence for a gap at a later occurrence of the same board',()=>{
+ const prepared={...line,pgn:'1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 *'};
+ const observed=game('repeated','1. Nf3 Nf6 2. Ng1 Ng8 3. d4 *');
+ const i=buildIndex([observed],filters,[prepared]);
+ const root=new Chess().fen(),position=i.positions.get(positionKey(root))!;
+ expect(position.games).toBe(1);
+ expect(position.moves.get('g1f3')?.examples).toEqual([{gameId:observed.id,ply:0,fen:root}]);
+ const [gap]=i.gaps.values();
+ expect(gap.examples).toEqual([{gameId:observed.id,ply:4,fen:root.replace('0 1','4 3')}]);
+ expect(gap.played).toBe('d4');
+});
