@@ -67,13 +67,13 @@
   </nav>
  {/if}
  {#if recoveryError}<p role="status">Unable to check all saved sessions. Open the relevant tool to retry.</p>{/if}
+ <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><span class="game-symbol" aria-hidden="true">♞</span><strong>Chess vs computer</strong><span>Choose side and level</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><span class="game-symbol" aria-hidden="true">⛀</span><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div><p>Local bot · No account needed. <a href={base+'/play#start=chess&opponent=computer'}>Quick start: White · Medium</a></p></section>
  <div class="shortcuts" aria-label="Quick starts">
   <a href={base+'/play#start=chess'}>Play chess</a>
   <a href={base+'/play#start=checkers'}>Play checkers</a>
   <a href={base+'/personal-puzzles'}>Solve puzzles</a>
   <a href={base+'/train'}>Practice openings</a>
  </div>
- <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#start=chess&opponent=computer'}><strong>Chess vs computer</strong><span>White · Medium</span></a><a href={base+'/play#start=checkers&opponent=computer'}><strong>Checkers vs computer</strong><span>Black · Medium</span></a></div><p>For other difficulties, colours or custom starts, open <a href={base+'/play'}>Local play</a> and choose New game.</p></section>
  <div class="tasks" aria-label="Main activities">
   {#each tasks as task,i}
    <a href={base+task.path} class="task" class:primary={i===0}>
@@ -96,7 +96,7 @@
 </section>
 
 <style>
- .opponent-starts{margin:0 0 16px}.opponent-starts h2{font-size:16px;margin:0 0 8px}.opponent-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.opponent-links a{display:grid;gap:3px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);text-decoration:none;min-height:44px;overflow-wrap:anywhere}.opponent-links a span,.opponent-starts p{font-size:13px;color:var(--text-dim)}.opponent-starts p{margin:6px 0}.opponent-starts p a{color:var(--accent)}
+ .opponent-links a .game-symbol{font-size:30px;color:var(--accent);line-height:1}.opponent-starts{margin:0 0 16px}.opponent-starts h2{font-size:16px;margin:0 0 8px}.opponent-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.opponent-links a{display:grid;gap:3px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);text-decoration:none;min-height:44px;overflow-wrap:anywhere}.opponent-links a span,.opponent-starts p{font-size:13px;color:var(--text-dim)}.opponent-starts p{margin:6px 0}.opponent-starts p a{color:var(--accent)}
  .resume{margin-bottom:16px;border-inline-start:3px solid var(--accent);padding-inline:12px}
  .resume a{display:grid;gap:4px;overflow-wrap:anywhere;padding:6px 0;text-decoration:none;color:var(--text)}
  .resume span{font-size:14px;color:var(--text-dim)}
