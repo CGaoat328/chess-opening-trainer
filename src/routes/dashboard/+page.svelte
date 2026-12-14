@@ -1,5 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
+ import {preparationState} from '$lib/training-dashboard/preparation';
  import TrainingLog from '$lib/training-dashboard/TrainingLog.svelte';
  import {base} from '$lib/base';
  import {loadDashboard} from '$lib/training-dashboard/load';
@@ -12,6 +13,7 @@
  let dimension=$state<Dimension>('account');
  let showAllGroups=$state(false);
  let data=$state.raw<Awaited<ReturnType<typeof loadDashboard>>|null>(null),busy=$state(false),error=$state(''),seriesKey=$state(''),alive=true;
+ let prep=$derived(data?preparationState({accounts:data.accounts,games:data.totals.games,...data.coverage}):'accounts');
  let series=$derived(data?.ratings.find(s=>s.key===seriesKey)||data?.ratings[0]);
  let days=$derived(series?.days.slice(-90)||[]);
  let graph=$derived.by(()=>{if(!days.length)return null;const low=Math.floor(Math.min(...days.map(d=>d.min))/50)*50,high=Math.max(low+50,Math.ceil(Math.max(...days.map(d=>d.max))/50)*50);const start=Date.parse(days[0].date),end=Date.parse(days[days.length-1].date);const x=(d:RatingDay)=>days.length===1?190:42+((Date.parse(d.date)-start)/(end-start||1))*298;const y=(n:number)=>120-(n-low)/(high-low)*102;return {low,high,points:days.map(d=>x(d)+','+y(d.average)).join(' '),markers:days.map(d=>({x:x(d),y:y(d.average),d}))};});
@@ -34,11 +36,17 @@
  </div>
  <p class="muted">Library: {data.audit.libraryRecords} records · {data.audit.duplicates} duplicates · {data.audit.checkers} checkers · {data.audit.unsupported} nonstandard chess · {data.audit.unmatched} unmatched · {data.audit.ambiguous} between selected accounts (excluded from personal scores). {data.populationExcluded} additional games excluded by personal population (bots, friends, local or explicit casual). <a href={base+'/community'}>Manage opponent classifications</a>.</p>
  <p class="muted">Analysis coverage: {data.analyzed} verified · {data.coverage.pending} without a saved report · {data.coverage.unverified} with only stale or invalid reports. Failed attempts without a report are not distinguishable from pending games.</p>
- <section class="panel"><h2>Prepare your next training session</h2>
- {#if !data.accounts}<p>Add your public playing accounts so the dashboard can identify your own games.</p><a class="task" href={base+'/accounts'}><strong>Add accounts</strong></a>
- {:else if !data.totals.games}<p>Import games matching your saved identities to start personalized training.</p><a class="task" href={base+'/my-games'}><strong>Import games</strong></a>
- {:else if data.coverage.pending||data.coverage.unverified}<p>{data.coverage.pending+data.coverage.unverified} matching games need verified analysis. Start with a small session on your phone to build your personal exercise library.</p><a class="task" href={base+'/bulk-analysis'}><strong>Analyze pending games</strong></a>
- {:else}<p>Matching games have verified reports. Continue your practice or import newer games.</p><a class="task" href={base+'/my-games'}><strong>Update game history</strong></a>{/if}
+ <section class="panel preparation"><h2>Prepare your next training session</h2>
+ <div class="prep-steps" aria-label="Training workflow">
+  <a href={base+'/accounts'} class:next-step={prep==='accounts'}><strong>1. Accounts</strong><span>{data.accounts} saved</span></a>
+  <a href={base+'/my-games'} class:next-step={prep==='import'}><strong>2. Games</strong><span>{data.totals.games} matched</span></a>
+  <a href={base+'/bulk-analysis?preset=phone'} class:next-step={prep==='analysis'}><strong>3. Analyze</strong><span>{data.coverage.pending+data.coverage.unverified} need reports</span></a>
+  <a href="#daily-practice" class:next-step={prep==='practice'}><strong>4. Practice</strong><span>{data.plan.due} due · {data.plan.newCount} new</span></a>
+ </div>
+ {#if prep==='accounts'}<p>Add your public playing accounts so the dashboard can identify your own games.</p><a class="task" href={base+'/accounts'}><strong>Add accounts</strong></a>
+ {:else if prep==='import'}<p>Import games matching your saved identities to start personalized training.</p><a class="task" href={base+'/my-games'}><strong>Import games</strong></a>
+ {:else if prep==='analysis'}<p>{data.coverage.pending+data.coverage.unverified} matching games need verified analysis. Start with a small session on your phone to build your personal exercise library.</p><a class="task" href={base+'/bulk-analysis?preset=phone'}><strong>Analyze pending games</strong><span>Prepare a 5-game phone session, then confirm start.</span></a><a href="#daily-practice">Practice available exercises first</a>
+ {:else}<p>Matching games have verified reports. Continue your practice or import newer games.</p><a class="task" href="#daily-practice"><strong>Start daily practice</strong></a><a href={base+'/my-games'}>Update game history</a>{/if}
  </section>
  <TrainingLog due={data.plan.due} fresh={data.plan.newCount}/>
  <DailyPractice candidates={data.candidates} evidence={data.sessionEvidence} {refresh} refreshing={busy}/>
@@ -76,4 +84,5 @@
  </section>
  {:else if busy}<p>Loading your local training data…</p>{/if}
 </section>
-<style>.wrap{max-width:1150px;margin:auto;min-width:0}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.heading h1{margin:0}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.metric,.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;min-width:0}.metric{display:grid;gap:4px}.metric strong{font-size:28px}.metric span,.metric small,.muted{color:var(--text-dim);font-size:13px}.layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.panel h2{font-size:18px;margin:0 0 12px}.task{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--border);text-decoration:none}.task span{color:var(--text-dim);font-size:14px}.task:hover strong{text-decoration:underline}button,select{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;max-width:100%}button:disabled{opacity:.5}table{border-collapse:collapse;text-align:left;width:100%}td,th{padding:8px;border-bottom:1px solid var(--border)}.chart{width:100%;max-width:680px;display:block;margin:12px auto}.chart text{font-size:9px;fill:var(--text-dim)}.scroll{overflow:auto;max-width:100%}.scroll td{overflow-wrap:anywhere;min-width:72px}a{color:var(--accent)}@media(max-width:760px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:minmax(0,1fr)}td,th{padding:5px}}</style>
+<style>.wrap{max-width:1150px;margin:auto;min-width:0}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.heading h1{margin:0}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.metric,.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;min-width:0}.metric{display:grid;gap:4px}.metric strong{font-size:28px}.metric span,.metric small,.muted{color:var(--text-dim);font-size:13px}.layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.panel h2{font-size:18px;margin:0 0 12px}.task{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--border);text-decoration:none}.task span{color:var(--text-dim);font-size:14px}.task:hover strong{text-decoration:underline}button,select{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;max-width:100%}button:disabled{opacity:.5}table{border-collapse:collapse;text-align:left;width:100%}td,th{padding:8px;border-bottom:1px solid var(--border)}.chart{width:100%;max-width:680px;display:block;margin:12px auto}.chart text{font-size:9px;fill:var(--text-dim)}.scroll{overflow:auto;max-width:100%}.scroll td{overflow-wrap:anywhere;min-width:72px}a{color:var(--accent)}@media(max-width:760px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:minmax(0,1fr)}td,th{padding:5px}} .prep-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:10px}.prep-steps a{display:grid;gap:3px;min-width:0;min-height:44px;padding:8px;border:1px solid var(--border);border-radius:7px;text-decoration:none;color:var(--text);overflow-wrap:anywhere}.prep-steps a.next-step{border-color:var(--accent)}.prep-steps span{font-size:12px;color:var(--text-dim)}@media(max-width:760px){.prep-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>

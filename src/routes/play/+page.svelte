@@ -580,7 +580,9 @@
  .fit.compactActive .video-toggle[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
  .fit.compactActive.videoSpace{--video-reserve:clamp(104px,15dvh,145px);--workspace-reserve:calc(310px + var(--video-reserve))}
  .fit.compactActive.videoSpace .columns{grid-template-rows:auto minmax(0,1fr) var(--video-reserve)}
- .fit.compactActive.videoSpace .video-reserve{display:flex;align-items:center;justify-content:center;grid-column:1/-1;min-width:0;min-height:0;border:1px dashed var(--border);border-radius:8px;color:var(--text-dim);font-size:12px;pointer-events:none}
+ .fit.compactActive.videoSpace .game-sidebar{grid-row:2;align-self:stretch;min-height:0;height:auto;max-height:100%}
+ .fit.compactActive.videoSpace .video-reserve{grid-row:3}
+ .fit.compactActive.videoSpace .video-reserve{display:flex;align-items:center;justify-content:center;grid-column:1/-1;min-width:0;align-self:stretch;box-sizing:border-box;height:var(--video-reserve);min-height:var(--video-reserve);border:1px dashed var(--border);border-radius:8px;color:var(--text-dim);font-size:12px;pointer-events:none}
  .fit.compactActive.videoSpace .video-reserve span{opacity:.7}
 }
 /* Landscape: override the narrow-screen single-column rule after all shared

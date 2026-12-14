@@ -19,7 +19,7 @@
  async function mark(id:string,action:'skip'|'manual'){if(!saved||!states.some(r=>r.task.id===id&&(r.state==='pending'||r.state==='unavailable')))return;try{await persist(markTask(saved,id,action));}catch(e){error=String(e);}}
  async function clear(){if(saved&&confirm(closed?'Clear this completed plan and choose a new one?':'Discard this plan? Saved puzzle and drill history will be kept.'))await persist(null);}
 </script>
-<section class="panel">
+<section class="panel" id="daily-practice">
  <h2>Daily practice session</h2>
  {#if error}<p role="alert">{error} <button onclick={reloadSaved} disabled={busy}>Reload saved plan</button></p>{/if}
  {#if saved}
@@ -47,4 +47,5 @@
 </section>
 <style>
  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;min-width:0;margin:12px 0}.panel h2{font-size:18px;margin:0 0 12px}.muted{color:var(--text-dim);font-size:13px}.fields{display:flex;gap:12px;flex-wrap:wrap}.task{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}.task span{color:var(--text-dim);font-size:14px}.task button{justify-self:start}button,select{font:inherit;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;max-width:100%}button:disabled{opacity:.5}a{color:var(--accent)}progress{width:100%;accent-color:var(--accent)}
+ #daily-practice{scroll-margin-top:12px}
 </style>
