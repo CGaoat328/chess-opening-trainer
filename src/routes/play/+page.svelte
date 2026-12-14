@@ -1,26 +1,134 @@
 <script lang="ts">
+ import PositionCard from '$lib/board/PositionCard.svelte';
+ import type {CardSource} from '$lib/board/position-card';
+ let cardSource=$state<CardSource|null>(null);
  import Board from '$lib/board/Board.svelte';
+ import '$lib/board/workspace-fit.css';
+ import ScoreSheet from '$lib/board/ScoreSheet.svelte';
+ import PlayerStrip from '$lib/board/PlayerStrip.svelte';
+ import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
+ import {randomId} from '$lib/rooms/id';
+ import {loadCatalogue} from '$lib/opening-catalogue/load';
+ import {identify,type Catalogue} from '$lib/opening-catalogue/catalogue';
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ let distance=$state(false);
+ type Layout='current'|'workspace'|'focus'|'fit';
+ let layout=$state<Layout>('fit'),setupOpen=$state(false),libraryOpen=$state(false),playersOpen=$state(false);
+ function selectLayout(next:Layout){layout=next;setupOpen=false;libraryOpen=false;playersOpen=false;}
+ let prototype=$derived(layout!=='current');
+ let fit=$derived(layout==='fit');
+ let compareLayouts=$state(false);
+
  import {legalDestinations} from '$lib/board/interaction';
  import {onMount,onDestroy} from 'svelte';
  import {engine} from '$lib/engine/engine';
  import {chooseMove,type Difficulty} from '$lib/local-play/checkers-ai';
- import {base} from '$app/paths';
- import {Chess,type Square} from 'chess.js';
+ import {base} from '$lib/base';
+ import {replaceState,beforeNavigate} from '$app/navigation';
+ import {Chess,DEFAULT_POSITION,type Square} from 'chess.js';
+ import {playableStart,gameRoot,isCustomRoot} from '$lib/local-play/custom-start';
+ import {makeClock,charge,remaining,displayTime,resignation,validClock,validEnd,type ClockState,type RecordedEnd} from '$lib/local-play/clock';
+ let setupSeconds=$state(0),setupIncrement=$state(0),clock=$state<ClockState|undefined>(undefined),clockStarted=$state<number|null>(null),clockTick=$state(0),recordedEnd=$state<RecordedEnd|undefined>(undefined);
+ let clockInterval:ReturnType<typeof setInterval>|undefined,lastCheckpoint=0;
+ function currentClock(){return clock&&clockStarted!==null?charge(clock,boardTurn,performance.now()-clockStarted):clock;}
+ function stopClock(){if(clockStarted!==null){clock=currentClock();clockStarted=null;}}
+ function startClock(){if(!clock||finished||clockStarted!==null||remaining(clock,boardTurn)===0||busy||saveFailed)return;clockStarted=performance.now();lastCheckpoint=clockStarted;clockTick++;syncChess();}
+ function pauseClock(){if(clockStarted===null)return;stopClock();syncChess();persist();}
+ function clockLabel(side:Color){const c=displayClock;return c?displayTime(remaining(c,side)):'';}
+ function expireClock(){if(!clock||clockStarted===null)return;const c=currentClock();if(c&&remaining(c,boardTurn)===0){stopClock();promotion=null;boardRevision++;syncChess();persist();}}
+ function finalize(end:RecordedEnd){if(finished)return;stopClock();cancelBot();promotion=null;prefix=[];drawOffer=undefined;recordedEnd=end;if(variant==='checkers')checkers={...checkers,result:end.result};boardRevision++;syncChess();persist();}
+ function resignSide(side:Color){expireClock();if(flagged||finished||mode==='computer'||!confirm((side==='white'?'White':'Black')+' resigns?'))return;finalize(variant==='checkers'?resignation(side==='white'?'black':'white'):resignation(side));}
+ function agreeDraw(){expireClock();if(flagged||finished||mode==='computer'||!confirm('Both players agree to a draw?'))return;finalize({result:'1/2-1/2',reason:'agreement'});}
+ function decideFlag(draw:boolean){if(!clock||remaining(clock,boardTurn)!==0||finished)return;if(!confirm(draw?'Record a draw because the opponent cannot possibly checkmate?':'Record a loss on time for '+boardTurn+'?'))return;finalize(draw?{result:'1/2-1/2',reason:'time-draw'}:{result:boardTurn==='white'?'0-1':'1-0',reason:'time'});}
+ function retainClock(){setupSeconds=clock?clock.initialMs/1000:0;setupIncrement=clock?clock.incrementMs/1000:0;}
+
+ let setupFen=$state(''),setupOrientation=$state<'white'|'black'>('white'),startError=$state(''),customRoot=$state(false);
+ function consumeHandoff(){const url=new URL(location.href);if(url.hash||url.searchParams.has('whitePlayer')||url.searchParams.has('blackPlayer')||url.searchParams.has('series')||url.searchParams.has('pairing')){url.hash='';for(const key of ['whitePlayer','blackPlayer','kind','series','pairing'])url.searchParams.delete(key);replaceState(url,{});}}
+ function startConfigured(kind:'chess'|'checkers'){
+  if(pendingPairing){const m=pendingPairing;if(kind!==m.plan.kind)return;const f=fixtures(m.plan)[m.fixture],w=profiles.find(p=>p.id===f.white),b=profiles.find(p=>p.id===f.black);if(!w||!b){startError='Tournament player missing. Restore player profiles first.';return;}setupMode='local';if(newGame(kind,{white:w.name,black:b.name,whitePlayerId:w.id,blackPlayerId:b.id},undefined,undefined,m))consumeHandoff();return;}
+  if(seriesSetupInvalid)return;
+  const players=setupPlayers();
+  const plan:SeriesRound|undefined=setupMode!=='computer'&&seriesLimit&&players?.whitePlayerId&&players.blackPlayerId?{id:randomId(),first:players.whitePlayerId,second:players.blackPlayerId,limit:seriesLimit,format:seriesFormat,round:1}:undefined;
+  if(newGame(kind,players,kind==='chess'?setupFen.trim()||undefined:setupCheckersFen.trim()||undefined,plan))consumeHandoff();
+ }
+ function startChess(){startConfigured('chess');}
+ function startCheckers(){startConfigured('checkers');}
+ function nextSeriesGame(){
+  const info=activeSeries;if(!info||info.invalid||!info.nextRound||info.latest.id!==id||busy||saveFailed)return;
+  const next={...info.series,round:info.nextRound},refs=roundPlayers(next);
+  const nameFor=(pid:string)=>profiles.find(p=>p.id===pid)?.name??(whitePlayerId===pid?white:black);
+  setupMode=info.mode==='record'?'record':'local';setupColor='white';setupOrientation='white';setupDifficulty=difficulty;retainClock();
+  if(newGame(info.kind,{white:nameFor(refs.whitePlayerId),black:nameFor(refs.blackPlayerId),...refs},undefined,next))consumeHandoff();
+ }
+ function rematch(swap=false){if(series||tournament)return;const root=variant==='chess'?gameRoot(chess):checkersRoot;setupMode=mode;setupColor=swap&&mode==='computer'?(humanColor==='white'?'black':'white'):humanColor;setupDifficulty=difficulty;setupOrientation=variant==='checkers'?(checkersFlipped?'black':'white'):boardOrientation;retainClock();newGame(variant,swap?{white:black,black:white,whitePlayerId:blackPlayerId,blackPlayerId:whitePlayerId}:{white,black,whitePlayerId,blackPlayerId},root);}
  import type {Key} from 'chessground/types';
- import {initial,legal,play,notation,replay,type Position} from '$lib/local-play/checkers';
+ import {drawClaims,initial,legal,play,notation,replay,startPosition,playableCheckersStart,checkersMovetext,type Position} from '$lib/local-play/checkers';
  import CheckersBoard from '$lib/local-play/CheckersBoard.svelte';
+ import {confirmedGames,noteLocalSave,resumableGames} from '$lib/local-play/resumable';
  import {readLocalGames,saveLocal} from '$lib/personal-history/storage';
  import type {Game} from '$lib/personal-history/history';
+ import {listProfiles,saveProfile} from '$lib/players/storage';
+ import {nameMatches,type PlayerProfile,type PlayerRefs} from '$lib/players/model';
+ import {seriesStatus,roundPlayers,type SeriesRound} from '$lib/players/series';
+ import {parsePairing,fixtures,tournamentStatus,type TournamentGame} from '$lib/players/tournament';
+ let tournament=$state<TournamentGame|undefined>(undefined),pendingPairing=$state<TournamentGame|undefined>(undefined);
+ let series=$state<SeriesRound|undefined>(undefined),seriesLimit=$state(0),seriesFormat=$state<SeriesRound['format']>('fixed');
+ let incompleteIndex=$state(false);
+ let missingResume=$state(false),missingSeries=$state(false),invalidPairing=$state(false);
+ let requestedKind=$state<'chess'|'checkers'|null>(null);
+ let profiles=$state.raw<PlayerProfile[]>([]),setupWhite=$state(''),setupBlack=$state(''),whitePlayerId=$state<string|undefined>(undefined),blackPlayerId=$state<string|undefined>(undefined),profileError=$state('');
+ const availableProfiles=$derived(profiles.filter(p=>!p.archived));
+ async function refreshProfiles(){try{profiles=await listProfiles();if(!profiles.some(p=>p.id===setupWhite&&!p.archived))setupWhite='';if(!profiles.some(p=>p.id===setupBlack&&!p.archived))setupBlack='';profileError='';}catch(e){profileError='Unable to read saved players: '+String(e);}}
+ function setupPlayers(){if(setupMode==='computer')return undefined;const w=availableProfiles.find(p=>p.id===setupWhite),b=availableProfiles.find(p=>p.id===setupBlack);return {white:w?.name??'White',black:b?.name??'Black',whitePlayerId:w?.id,blackPlayerId:b?.id};}
+ function renamePlayer(side:'white'|'black'){if(series||tournament)return;if(side==='white')whitePlayerId=undefined;else blackPlayerId=undefined;persist();}
+ let contactBusy=$state(false),contactMessage=$state('');
+ function linkContact(side:'white'|'black',p:PlayerProfile){
+  if(series||tournament||mode==='computer'||busy||saveFailed||p.archived||p.id===(side==='white'?blackPlayerId:whitePlayerId))return;
+  if(side==='white')whitePlayerId=p.id;else blackPlayerId=p.id;
+  contactMessage='Linked '+p.name+'; typed game name retained.';persist();
+ }
+ async function createContact(side:'white'|'black'){
+  if(contactBusy||busy||saveFailed||series||tournament||mode==='computer')return;
+  const name=(side==='white'?white:black).trim(),gameId=id;
+  if(!name||['white','black','guest','computer','you'].includes(name.toLowerCase())){contactMessage='Enter a real name or nickname first.';return;}
+  contactBusy=true;contactMessage='';
+  try{
+   const current=await listProfiles();
+   if(nameMatches(current,name).length){profiles=current;throw Error('A matching contact exists. Select it instead.');}
+   const now=Date.now(),p:PlayerProfile={id:randomId(),name,createdAt:now,updatedAt:now,archived:false};
+   await saveProfile(p);await refreshProfiles();
+   contactMessage='Contact saved. Select it in the relevant game.';
+   if(id===gameId&&(side==='white'?white:black).trim()===name)linkContact(side,p);
+  }catch(e){contactMessage=String(e);}finally{contactBusy=false;}
+ }
  let variant=$state<'chess'|'checkers'>('chess'),white=$state('White'),black=$state('Black'),id=$state(''),date=$state(''),status=$state(''),message=$state(''),ready=$state(false),busy=$state(false),games=$state<Game[]>([]);
+ const whiteMatches=$derived(nameMatches(profiles,white).filter(p=>p.id!==blackPlayerId));
+ const blackMatches=$derived(nameMatches(profiles,black).filter(p=>p.id!==whitePlayerId));
+ const activeSeries=$derived(series?seriesStatus(games,series.id):null);
  type Mode='local'|'computer'|'record';
  type Color='white'|'black';
  let mode=$state<Mode>('local'),humanColor=$state<Color>('white'),difficulty=$state<Difficulty>('medium');
  let setupMode=$state<Mode>('local'),setupColor=$state<Color>('white'),setupDifficulty=$state<Difficulty>('medium');
+ const samePlayer=$derived(setupMode!=='computer'&&!!setupWhite&&setupWhite===setupBlack);
+ let checkersRoot=$state<string|undefined>(undefined),setupCheckersFen=$state(''),checkersFlipped=$state(false);
+ const seriesSetupInvalid=$derived(setupMode!=='computer'&&seriesLimit>0&&(!setupWhite||!setupBlack||samePlayer||!!setupFen.trim()||!!setupCheckersFen.trim()));
  let botThinking=$state(false),botError=$state(''),botToken=0,botTimer:ReturnType<typeof setTimeout>|undefined;
  let chess=new Chess();
+ let resigned=$state(false),catalogue=$state.raw<Catalogue|null>(null),openingPath=$state<string[]>([chess.fen()]);
+ let namedOpening=$derived(catalogue?identify(catalogue,openingPath)[0]:undefined);
  let boardFen=$state(chess.fen()),boardTurn=$state<Color>('white'),boardOrientation=$state<Color>('white'),boardDests=$state.raw(new Map<Key,Key[]>()),boardMovable=$state<Color|undefined>(undefined),boardCheck=$state(false),boardLast=$state<[Key,Key]|undefined>(undefined),boardRevision=$state(0);
- let chessMoves=$state<string[]>([]),promotion=$state<{from:Square;to:Square}|null>(null);
+ let chessMoves=$state<string[]>([]),scoreMoves=$state<{san:string;before:string}[]>([]),promotion=$state<{from:Square;to:Square}|null>(null);
  let checkers=$state<Position>(initial()),paths=$state<number[][]>([]),prefix=$state<number[]>([]);
+ let liveChess=$derived(variant==='chess'&&!status.startsWith('Game ended:')&&!promotion);
+ let finished=$derived(variant==='chess'?status.startsWith('Game ended:'):checkers.result!=='*');
+ let displayClock=$derived.by(()=>{clockTick;return currentClock();});
+ let flagged=$derived(!!displayClock&&remaining(displayClock,boardTurn)===0&&!finished);
+ let drawOffer=$state<Game['drawOffer']>(),drawReason=$state('');
+ const claims=$derived(variant==='checkers'&&checkers.result==='*'&&!prefix.length?drawClaims(replay(paths,checkersRoot)):{quiet:false,repeat:[]});
+ function finishDraw(reason:string){
+  if(checkers.result!=='*'||computerTurn()||prefix.length)return;
+  drawReason=reason;drawOffer=undefined;checkers={...checkers,result:'1/2-1/2'};persist();
+ }
  let candidates=$derived(legal(checkers).filter(m=>prefix.every((x,i)=>m.path[i]===x)));
  let targets=$derived([...new Set(candidates.map(m=>m.path[prefix.length]).filter(x=>x!==undefined))]);
  let preview=$derived.by(()=>{const b=checkers.board.slice();if(prefix.length>1){const p=b[prefix[0]];b[prefix[0]]=0;for(let i=1;i<prefix.length;i++){if(Math.abs(Math.floor(prefix[i]/8)-Math.floor(prefix[i-1]/8))===2)b[(prefix[i]+prefix[i-1])/2]=0;}b[prefix[prefix.length-1]]=p;}return {...checkers,board:b};});
@@ -42,26 +150,286 @@
    if(token===botToken){botThinking=false;syncChess();persist();}
   }catch(e){if(token===botToken){botThinking=false;botError='Computer move failed: '+String(e);syncChess();}}},80);
  }
- function chessResult(){return chess.isCheckmate()?(chess.turn()==='w'?'0-1':'1-0'):chess.isDraw()?'1/2-1/2':'*';}
- function syncChess(){boardDests=legalDestinations(chess);const color=chess.turn()==='w'?'white':'black';status=chessResult()!=='*'?'Game ended: '+chessResult():color+' to move'+(chess.isCheck()?' · Check':'');chessMoves=chess.history();const last=chess.history({verbose:true}).at(-1);boardFen=chess.fen();boardTurn=color;boardCheck=chess.isCheck();boardMovable=chess.isGameOver()||promotion||computerTurn()?undefined:color;boardLast=last?[last.from as Key,last.to as Key]:undefined;}
- function after(from:Key,to:Key){if(chess.isGameOver()||promotion||computerTurn())return;const matches=chess.moves({verbose:true}).filter(m=>m.from===from&&m.to===to);if(matches.some(m=>m.promotion)){promotion={from:from as Square,to:to as Square};boardRevision++;syncChess();return;}moveChess(from as Square,to as Square);}
- function moveChess(from:Square,to:Square,p?:string){try{chess.move({from,to,promotion:p});promotion=null;syncChess();persist();scheduleBot();}catch(e){message=String(e);boardRevision++;syncChess();}}
- function checkClick(i:number){if(checkers.result!=='*'||computerTurn())return;if(prefix.length<2&&legal(checkers).some(m=>m.path[0]===i)){prefix=[i];return;}if(!prefix.length||!targets.includes(i))return;const next=[...prefix,i];const complete=candidates.find(m=>m.path.length===next.length&&next.every((x,k)=>m.path[k]===x));if(complete){checkers=play(checkers,next);paths=[...paths,next];prefix=[];persist();scheduleBot();}else prefix=next;}
+ function chessResult(){return recordedEnd?.result??(resigned?(humanColor==='white'?'0-1':'1-0'):chess.isCheckmate()?(chess.turn()==='w'?'0-1':'1-0'):chess.isDraw()?'1/2-1/2':'*');}
+ function syncChess(){boardDests=legalDestinations(chess);const color=chess.turn()==='w'?'white':'black';status=chessResult()!=='*'?'Game ended: '+chessResult()+(recordedEnd?' · '+({'resignation':'Resignation','agreement':'Draw agreed','time':'Time expired','time-draw':'Draw on time'}[recordedEnd.reason]):resigned?' · Resignation':''):color+' to move'+(chess.isCheck()?' · Check':'');chessMoves=chess.history();const history=chess.history({verbose:true});scoreMoves=history.map(({san,before})=>({san,before}));openingPath=history.length?[history[0].before,...history.map(m=>m.after)]:[chess.fen()];const last=history.at(-1);boardFen=chess.fen();boardTurn=color;boardCheck=chess.isCheck();boardMovable=chessResult()!=='*'||promotion||computerTurn()||(clock&&clockStarted===null)?undefined:color;boardLast=last?[last.from as Key,last.to as Key]:undefined;}
+ function after(from:Key,to:Key){if(clock&&clockStarted===null)return;expireClock();if(chessResult()!=='*'||promotion||computerTurn()||(clock&&clockStarted===null))return;const matches=chess.moves({verbose:true}).filter(m=>m.from===from&&m.to===to);if(matches.some(m=>m.promotion)){promotion={from:from as Square,to:to as Square};boardRevision++;syncChess();return;}moveChess(from as Square,to as Square);}
+ function moveChess(from:Square,to:Square,p?:string){expireClock();if(chessResult()!=='*'||computerTurn()||(clock&&clockStarted===null))return;try{const now=performance.now(),side=boardTurn;if(clock&&clockStarted!==null&&remaining(charge(clock,side,now-clockStarted),side)===0){expireClock();return;}chess.move({from,to,promotion:p});if(clock&&clockStarted!==null){clock=charge(clock,side,now-clockStarted,true);clockStarted=chessResult()==='*'?now:null;lastCheckpoint=now;}promotion=null;syncChess();persist();scheduleBot();}catch(e){message=String(e);boardRevision++;syncChess();}}
+ function checkClick(i:number){if(checkers.result!=='*'||computerTurn())return;if(prefix.length<2&&legal(checkers).some(m=>m.path[0]===i)){prefix=[i];return;}if(!prefix.length||!targets.includes(i))return;const next=[...prefix,i];const complete=candidates.find(m=>m.path.length===next.length&&next.every((x,k)=>m.path[k]===x));if(complete){drawOffer=undefined;checkers=play(checkers,next);paths=[...paths,next];prefix=[];persist();scheduleBot();}else prefix=next;}
+ function resign(){if(variant!=='chess'||mode!=='computer'||chessResult()!=='*'||!confirm('Resign this game and record a win for the computer?'))return;cancelBot();promotion=null;resigned=true;boardRevision++;syncChess();persist();}
+ let saveFailed=$state(false);
  function persist(){if(!id)return;const result=variant==='chess'?chessResult():checkers.result;let pgn='',pdn='';const clean=(s:string)=>s.replace(/["\\\r\n]/g,' ');
- if(variant==='chess'){chess.setHeader('White',clean(white));chess.setHeader('Black',clean(black));chess.setHeader('Date',date.replaceAll('-','.'));chess.setHeader('Result',result);pgn=chess.pgn();}else{const states=replay(paths),moves=paths.map((path,i)=>notation(legal(states[i]).find(m=>m.path.join(',')===path.join(','))!));pdn='[GameType "21"]\n[Black "'+clean(black)+'"]\n[White "'+clean(white)+'"]\n[Result "'+result+'"]\n\n'+moves.map((m,i)=>(i%2===0?Math.floor(i/2+1)+'. ':'')+m).join(' ')+' '+result;}
- const game:Game={id,source:'local',variant,mode,humanColor,difficulty,pgn,pdn,paths:paths.map(p=>[...p]),white,black,result,date,opening:'',eco:'',url:'',importedAt:Date.now()};pendingSaves++;busy=true;saveQueue=saveQueue.catch(()=>{}).then(async()=>{await saveLocal(game);games=await readLocalGames();message='Saved on this device.';}).catch(e=>{message='Save failed: '+String(e);}).finally(()=>{pendingSaves--;busy=pendingSaves>0;});}
- function newGame(kind:'chess'|'checkers'){cancelBot();variant=kind;mode=setupMode;humanColor=setupColor;difficulty=setupDifficulty;id='local:'+crypto.randomUUID();date=new Date().toISOString().slice(0,10);chess=new Chess();checkers=initial();paths=[];prefix=[];promotion=null;white=mode==='computer'?(humanColor==='white'?'You':'Computer'):'White';black=mode==='computer'?(humanColor==='black'?'You':'Computer'):'Black';boardOrientation=mode==='computer'?humanColor:'white';boardRevision++;syncChess();persist();scheduleBot();}
- function resume(g:Game){try{const next=new Chess();const nextPaths=g.paths||[];if(g.variant!=='checkers')next.loadPgn(g.pgn);const nextCheckers=g.variant==='checkers'?replay(nextPaths).at(-1)!:initial();cancelBot();variant=g.variant||'chess';mode=g.mode||'local';humanColor=g.humanColor||'white';difficulty=g.difficulty||'medium';setupMode=mode;setupColor=humanColor;setupDifficulty=difficulty;id=g.id;date=g.date;white=g.white;black=g.black;prefix=[];promotion=null;chess=next;paths=nextPaths;checkers=nextCheckers;boardOrientation=mode==='computer'?humanColor:'white';boardRevision++;syncChess();message='Game loaded.';scheduleBot();}catch(e){message=String(e);}}
- function undo(){cancelBot();if(variant==='chess'){chess.undo();if(mode==='computer'&&computerTurn()&&chess.history().length)chess.undo();promotion=null;syncChess();}else{prefix=[];paths=paths.slice(0,-1);checkers=replay(paths).at(-1)!;if(mode==='computer'&&computerTurn()&&paths.length){paths=paths.slice(0,-1);checkers=replay(paths).at(-1)!;}}persist();scheduleBot();}
- onDestroy(cancelBot);
- onMount(()=>{readLocalGames().then(g=>{games=g;const latest=g.find(x=>x.source==='local'&&x.result==='*');if(latest)resume(latest);else newGame('chess');ready=true;}).catch(e=>message=String(e));});
+ if(variant==='chess'){chess.setHeader('White',clean(white));chess.setHeader('Black',clean(black));chess.setHeader('Date',date.replaceAll('-','.'));chess.setHeader('Result',result);if(recordedEnd)chess.setHeader('Termination',recordedEnd.reason==='time'||recordedEnd.reason==='time-draw'?'time forfeit':recordedEnd.reason);else if(resigned)chess.setHeader('Termination','resignation');if(clock)chess.setHeader('TimeControl',clock.initialMs/1000+'+'+clock.incrementMs/1000);pgn=chess.pgn();}else{pdn='[GameType "21"]\n[Date "'+date.replaceAll('-','.')+'"]\n[Black "'+clean(black)+'"]\n[White "'+clean(white)+'"]\n[Result "'+result+'"]'+(checkersRoot?'\n[SetUp "1"]\n[FEN "'+checkersRoot+'"]':'')+'\n\n'+checkersMovetext(paths,checkersRoot)+' '+result;}
+ const game:Game={id,source:'local',...(variant==='checkers'?{drawOffer,drawReason:drawReason||undefined,...(checkersRoot?{startFen:checkersRoot}:{})}:{}),variant,mode,humanColor,difficulty,...(clock?{clock:{...currentClock()!}}:{}),...(recordedEnd?{recordedEnd:{...recordedEnd}}:{}),...(series?{series:{...series}}:{}),...(tournament?{tournament:JSON.parse(JSON.stringify(tournament))}:{}),...(whitePlayerId?{whitePlayerId}:{}),...(blackPlayerId?{blackPlayerId}:{}),pgn,pdn,paths:paths.map(p=>[...p]),white,black,result,date,opening:variant==='chess'&&!customRoot?namedOpening?.name??'':'',eco:variant==='chess'&&!customRoot?namedOpening?.eco??'':'',url:'',importedAt:Date.now()};pendingSaves++;busy=true;saveQueue=saveQueue.catch(()=>{}).then(async()=>{await saveLocal(game);
+  noteLocalSave(game);
+  saveFailed=false;
+  try{games=await readLocalGames();message='Saved on this device.';}
+  catch(e){message='Game saved. Reload to refresh the saved list. '+String(e);}
+ }).catch(e=>{saveFailed=true;message='Save failed. Keep this tab open and retry. '+String(e);}).finally(()=>{pendingSaves--;busy=pendingSaves>0;});}
+ function newGame(kind:'chess'|'checkers',players?:{white:string;black:string}&PlayerRefs,root?:string,round?:SeriesRound,pairing?:TournamentGame){if(ready&&(busy||saveFailed))return;if(clockStarted!==null){pauseClock();startError='Clock paused. Start the new game after the current game is saved.';setupOpen=true;return;}if(players?.whitePlayerId&&players.whitePlayerId===players.blackPlayerId)return;let next:Chess,nextClock:ClockState|undefined,nextCheckersRoot:string|undefined;try{if(kind==='checkers'&&root){if(round||pairing)throw Error('Series and tournaments require standard starts.');nextCheckersRoot=playableCheckersStart(root);}next=kind==='chess'&&root?playableStart(root):new Chess();nextClock=kind==='chess'&&setupMode!=='computer'&&setupSeconds?makeClock(setupSeconds,setupIncrement):undefined;startError='';}catch(e){startError=String(e);setupOpen=true;return;}stopClock();clock=nextClock;clockStarted=null;recordedEnd=undefined;setupSeconds=0;setupIncrement=0;setupOpen=false;requestedKind=null;series=round;tournament=pairing;pendingPairing=undefined;seriesLimit=0;cancelBot();resigned=false;variant=kind;drawOffer=undefined;drawReason='';mode=setupMode;humanColor=setupColor;difficulty=setupDifficulty;whitePlayerId=mode==='computer'?undefined:players?.whitePlayerId;blackPlayerId=mode==='computer'?undefined:players?.blackPlayerId;id='local:'+randomId();date=new Date().toISOString().slice(0,10);chess=next;customRoot=isCustomRoot(chess);setupFen='';setupCheckersFen='';checkersRoot=nextCheckersRoot;checkers=startPosition(checkersRoot);checkersFlipped=mode==='computer'?humanColor==='black':setupOrientation==='black';paths=[];prefix=[];promotion=null;white=players?.white??(mode==='computer'?(humanColor==='white'?'You':'Computer'):'White');black=players?.black??(mode==='computer'?(humanColor==='black'?'You':'Computer'):'Black');boardOrientation=mode==='computer'?humanColor:kind==='chess'&&root?setupOrientation:'white';setupOrientation='white';boardRevision++;syncChess();persist();scheduleBot();return true;}
+ function resume(g:Game,runBot=true){if(ready&&(busy||saveFailed))return;if(clockStarted!==null){pauseClock();message='Clock paused. Choose the saved game again after saving.';return;}if(g.series){const info=seriesStatus(games,g.series.id);if(!info||info.invalid||info.latest.id!==g.id){message='Earlier series rounds are read-only. Open match history to review them.';return;}}libraryOpen=false;try{const next=new Chess();const nextPaths=g.paths||[];if(g.variant!=='checkers')next.loadPgn(g.pgn);const nextCheckers=g.variant==='checkers'?replay(nextPaths,g.startFen).at(-1)!:initial();cancelBot();stopClock();series=g.series;tournament=g.tournament;pendingPairing=undefined;clock=validClock(g.clock)&&g.variant!=='checkers'&&g.mode!=='computer'?{...g.clock}:undefined;clockStarted=null;recordedEnd=validEnd(g.recordedEnd)&&g.recordedEnd.result===g.result?{...g.recordedEnd}:undefined;variant=g.variant||'chess';mode=g.mode||'local';humanColor=g.humanColor||'white';difficulty=g.difficulty||'medium';setupMode=mode;setupColor=humanColor;setupDifficulty=difficulty;id=g.id;date=g.date;white=g.white;black=g.black;whitePlayerId=g.whitePlayerId;blackPlayerId=g.blackPlayerId;prefix=[];promotion=null;chess=next;customRoot=isCustomRoot(chess);resigned=g.variant!=='checkers'&&mode==='computer'&&next.getHeaders().Termination==='resignation'&&g.result===(humanColor==='white'?'0-1':'1-0');paths=nextPaths;checkersRoot=g.variant==='checkers'?g.startFen:undefined;checkersFlipped=mode==='computer'&&humanColor==='black';drawOffer=g.drawOffer;drawReason=g.drawReason||'';
+ checkers=g.variant==='checkers'&&(g.result==='1/2-1/2'||recordedEnd)?{...nextCheckers,result:g.result}:nextCheckers;boardOrientation=mode==='computer'?humanColor:'white';boardRevision++;syncChess();saveFailed=false;message='Game loaded.';if(runBot)scheduleBot();else if(computerTurn())botError='Computer move paused while setting up a new game.';}catch(e){message=String(e);}}
+ function undo(){if(clock||recordedEnd||(series||tournament)&&finished)return;if(variant==='chess'&&(resigned||!chess.history().length)||variant==='checkers'&&!paths.length)return;cancelBot();if(variant==='chess'){chess.undo();if(mode==='computer'&&computerTurn()&&chess.history().length)chess.undo();promotion=null;syncChess();}else{prefix=[];drawOffer=undefined;drawReason='';paths=paths.slice(0,-1);checkers=replay(paths,checkersRoot).at(-1)!;if(mode==='computer'&&computerTurn()&&paths.length){paths=paths.slice(0,-1);checkers=replay(paths,checkersRoot).at(-1)!;}}persist();scheduleBot();}
+ beforeNavigate(()=>{if(clockStarted!==null)pauseClock();});
+ onDestroy(()=>{cancelBot();if(clockInterval)clearInterval(clockInterval);});
+ onMount(()=>{
+  const request=new URLSearchParams(location.search),requestedWhite=request.get('whitePlayer'),requestedBlack=request.get('blackPlayer'),requestedSeries=request.get('series'),requestedPairing=request.get('pairing');
+  const fragment=new URLSearchParams(location.hash.slice(1)),requestedFen=fragment.get('fen'),requestedCheckers=fragment.get('checkers');
+  window.addEventListener('focus',refreshProfiles);
+  const visibility=()=>{if(document.hidden)pauseClock();};document.addEventListener('visibilitychange',visibility);
+  clockInterval=setInterval(()=>{if(clockStarted!==null){clockTick++;expireClock();const now=performance.now();if(clockStarted!==null&&!busy&&!saveFailed&&now-lastCheckpoint>=5000){lastCheckpoint=now;persist();}}},200);
+  void loadCatalogue().then(c=>catalogue=c).catch(()=>{});
+  const autoResume=!requestedFen&&!requestedCheckers&&!requestedWhite&&!requestedBlack
+   &&!request.has('pairing')&&!request.has('series')&&!fragment.has('start')&&!fragment.has('resume');
+  const history=autoResume?confirmedGames(readLocalGames):readLocalGames();
+  void Promise.all([history,refreshProfiles()]).then(([g])=>{
+   if(!g){incompleteIndex=true;return;}
+   games=g;
+   const direct=!requestedFen&&!requestedCheckers&&!requestedWhite&&!requestedBlack&&!requestedPairing&&!requestedSeries;
+   const start=direct?fragment.get('start'):null;
+   const requested= requestedSeries?seriesStatus(g,requestedSeries):null;
+   if(request.has('series')&&(!requested||requested.invalid)){
+    missingSeries=true;
+    return;
+   }
+   // A setup handoff is not a game. Resolve it before ordinary auto-resume
+   // so opening a pairing never saves a placeholder or loads another player.
+   if(request.has('pairing')){
+    try{
+     const pairing=parsePairing(requestedPairing??'');
+     const info=tournamentStatus(pairing.plan,g),fixture=info.rows[pairing.fixture];
+     if(info.conflict)throw Error('Tournament records conflict.');
+     if(fixture.game){
+      if(fixture.game.result!=='*')throw Error('This pairing is already complete.');
+      resume(fixture.game,false);
+      if(id!==fixture.game.id)throw Error('Could not open the saved pairing.');
+     }else{
+      pendingPairing=pairing;
+      setupMode='local';
+      setupWhite=fixture.white;
+      setupBlack=fixture.black;
+      requestedKind=pairing.plan.kind;
+      setupOpen=true;
+     }
+     ready=true;
+    }catch(e){message=String(e);invalidPairing=true;}
+    return;
+   }
+   if(direct&&fragment.has('resume')){
+    const saved=resumableGames(g).find(game=>game.id===fragment.get('resume'));
+    if(!saved){missingResume=true;return;}
+    resume(saved);
+    if(id!==saved.id){missingResume=true;return;}
+    consumeHandoff();
+   }else if(start==='chess'||start==='checkers'){
+    newGame(start);
+    consumeHandoff();
+   }else if(!requested&&(requestedFen||requestedCheckers||requestedWhite||requestedBlack)){
+    setupOpen=true;
+   }else{
+    const latest=requested&&!requested.invalid?requested.latest:resumableGames(g)[0];
+    if(latest)resume(latest,direct||!!requestedSeries);else newGame('chess');
+   }
+   ready=true;
+   if(requestedCheckers){try{setupCheckersFen=playableCheckersStart(requestedCheckers);setupMode='local';setupOrientation=fragment.get('side')==='black'?'black':'white';requestedKind='checkers';setupOpen=true;}catch(e){startError=String(e);setupOpen=true;}}
+   if(requestedFen){try{playableStart(requestedFen);setupFen=requestedFen;setupOrientation=fragment.get('side')==='black'?'black':'white';setupMode='local';setupOpen=true;}catch(e){startError=String(e);setupOpen=true;}}
+   if(requestedWhite&&requestedBlack&&requestedWhite!==requestedBlack&&availableProfiles.some(p=>p.id===requestedWhite)&&availableProfiles.some(p=>p.id===requestedBlack)){
+    setupMode='local';setupWhite=requestedWhite;setupBlack=requestedBlack;setupOpen=true;requestedKind=request.get('kind')==='checkers'?'checkers':'chess';
+   }else if(requestedWhite||requestedBlack){
+    startError='Requested players are unavailable. Choose players before starting a game.';
+   }
+  }).catch(e=>message=String(e));
+  return()=>{window.removeEventListener('focus',refreshProfiles);document.removeEventListener('visibilitychange',visibility);if(clockInterval)clearInterval(clockInterval);};
+ });
 </script>
 <svelte:head><title>Local play | Chess Opening Trainer</title></svelte:head>
-<section class="wrap"><h1>Local play &amp; recording</h1><p>Play a computer opponent, share a device, or record a physical-board game. Every completed turn is saved locally.</p>
-<div class="controls"><label>Mode <select bind:value={setupMode}><option value="local">Two players</option><option value="computer">Computer opponent</option><option value="record">Physical game recording</option></select></label>{#if setupMode==='computer'}<label>Your side <select bind:value={setupColor}><option value="white">White</option><option value="black">Black</option></select></label><label>Difficulty <select bind:value={setupDifficulty}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>{/if}</div>
-<div class="controls"><button disabled={!ready||busy} onclick={()=>newGame('chess')}>New chess game</button><button disabled={!ready||busy} onclick={()=>newGame('checkers')}>New checkers game</button><a href={base+'/my-games'}>Game library</a></div>
-{#if ready}<div class="columns"><div><h2>{variant==='chess'?'Chess':'English checkers'}</h2><p>{mode==='computer'?'Computer · '+difficulty+' · You play '+humanColor:mode==='record'?'Physical game recording':'Local two players'}</p>{#if botThinking}<p aria-live="polite">Computer thinking…</p>{/if}{#if botError}<p role="alert">{botError}</p><button onclick={scheduleBot}>Retry computer move</button>{/if}{#if mode==='computer'}<button onclick={()=>{cancelBot();mode='local';syncChess();persist();}}>Continue as two players</button>{/if}<p>{variant==='chess'?status:checkers.result!=='*'?'Game ended: '+checkers.result:(checkers.turn===1?'Black':'White')+' to move'+(legal(checkers).some(m=>m.captures.length)?' · Capture required':'')}</p>
-{#if variant==='chess'}<div class="chessboard">{#key boardRevision}<Board fen={boardFen} turnColor={boardTurn} orientation={boardOrientation} dests={boardDests} movableColor={boardMovable} check={boardCheck} lastMove={boardLast} allowDrawing onUserMove={after}/>{/key}</div>{#if promotion}<div class="controls">Promote to: {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)moveChess(promotion.from,promotion.to,p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;syncChess();}}>Cancel</button></div>{/if}{:else}<CheckersBoard position={preview} selected={prefix.at(-1)??-1} targets={computerTurn()?[]:targets} onclick={checkClick}/>{/if}
-<div class="controls"><button onclick={undo} disabled={variant==='chess'?!chessMoves.length:!paths.length}>Undo turn</button>{#if variant==='chess'}<button onclick={()=>boardOrientation=boardOrientation==='white'?'black':'white'}>Flip board</button>{/if}</div><p>{variant==='chess'?chessMoves.map((m,i)=>(i%2===0?Math.floor(i/2+1)+'. ':'')+m).join(' '):paths.length+' recorded turns'}</p></div>
-<div><h2>Players</h2><label>White <input bind:value={white} onchange={persist}/></label><label>Black <input bind:value={black} onchange={persist}/></label><p aria-live="polite">{busy?'Saving…':message}</p><h2>Saved local games</h2>{#each games.filter(g=>g.source==='local') as g (g.id)}<button class="saved" disabled={busy} onclick={()=>resume(g)}>{g.variant||'chess'} · {g.mode||'local'} · {g.white} vs {g.black} · {g.result} · {g.date}</button>{/each}</div></div>{:else}<p>{message||'Loading local storage…'}</p>{/if}</section>
-<style>.wrap{max-width:1150px;margin:auto}.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}.chessboard{width:100%;max-width:min(620px,calc(100dvh - 170px));aspect-ratio:1;position:relative;margin:12px auto}.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}label{display:grid;gap:4px;margin:10px 0}.saved{display:block;width:100%;text-align:left;margin:6px 0}button{padding:8px 12px} @media(max-width:720px){.columns{grid-template-columns:minmax(0,1fr)}.chessboard{max-width:100%}}</style>
+<section class="wrap" class:distance class:prototype class:focus={layout==='focus'} class:workspace={layout==='workspace'} class:fit class:adaptive-board-workspace={fit&&!distance}>
+<div class="layout-comparison" hidden={!compareLayouts&&fit} role="group" aria-label="Compare play layouts"><span>Layout preview</span>{#each [{id:'current',label:'Current'},{id:'workspace',label:'A · Workspace'},{id:'focus',label:'B · Board first'},{id:'fit',label:'C · Fit to screen'}] as option}<button aria-pressed={layout===option.id} onclick={()=>selectLayout(option.id as Layout)}>{option.label}</button>{/each}<button onclick={()=>{selectLayout('fit');compareLayouts=false;}}>Close comparison</button></div>
+{#if !fit}<div class="controls play-heading"><h1>Local play &amp; recording</h1><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance play mode'}</button></div>{/if}<p class="play-intro">Play a computer opponent, share a device, or record a physical-board game. Every completed turn is saved locally.</p>
+{#snippet createCardButton()}
+ {#if id&&variant==='chess'}<button disabled={!!promotion} onclick={()=>cardSource={fen:boardFen,orientation:boardOrientation,root:gameRoot(chess),moves:chess.history({verbose:true}).map(move=>move.lan)}}>Create position card</button>{/if}
+{/snippet}
+{#snippet quickActions()}<div class="controls quick-actions"><button class:primary-action={fit} aria-expanded={setupOpen} onclick={()=>{setupOpen=!setupOpen;if(setupOpen)void refreshProfiles();}}>{fit?'New game':'Game setup'}</button><button aria-expanded={playersOpen} onclick={()=>playersOpen=!playersOpen}>Player names</button><button aria-expanded={libraryOpen} onclick={()=>libraryOpen=!libraryOpen}>Saved games</button></div>{/snippet}
+{#if prototype&&!fit}{@render quickActions()}{/if}
+{#snippet setupControls()}<div class="setup" hidden={prototype&&!setupOpen&&!!id}>{#if pendingPairing}<p><strong>Tournament: {pendingPairing.plan.title}</strong> · Round {fixtures(pendingPairing.plan)[pendingPairing.fixture].round}</p><p>Players, colours and game type are fixed by the pairing. Standard start required.</p><button onclick={()=>{pendingPairing=undefined;requestedKind=null;consumeHandoff();}}>Cancel tournament setup</button>{/if}<div class="controls"><label>Mode <select aria-label="Mode" bind:value={setupMode} disabled={!!pendingPairing}><option value="local">Two players</option><option value="computer">Computer opponent</option><option value="record">Physical game recording</option></select></label>{#if setupMode==='computer'}<label>Your side <select bind:value={setupColor}><option value="white">White</option><option value="black">Black</option></select></label><label>Difficulty <select bind:value={setupDifficulty}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>{/if}</div>
+{#if setupMode!=='computer'}<details open={!!requestedKind}><summary>Choose saved players</summary><div class="controls"><label>White player <select aria-label="White player" bind:value={setupWhite} disabled={!!pendingPairing}><option value="">Guest / unnamed</option>{#each availableProfiles as p}<option value={p.id}>{p.name} · {p.id.slice(0,4)}</option>{/each}</select></label><label>Black player <select aria-label="Black player" bind:value={setupBlack} disabled={!!pendingPairing}><option value="">Guest / unnamed</option>{#each availableProfiles as p}<option value={p.id}>{p.name} · {p.id.slice(0,4)}</option>{/each}</select></label><a href={base+'/players'} target="_blank" rel="noopener">Manage players ↗</a></div>{#if samePlayer}<p role="alert">Choose two different player profiles.</p>{/if}<label>Match length <select aria-label="Match length" bind:value={seriesLimit} disabled={!!pendingPairing}><option value={0}>Single game</option>{#each [3,5,7,9,11] as n}<option value={n}>{n} games</option>{/each}</select></label>{#if seriesLimit}<label>Series format <select aria-label="Series format" bind:value={seriesFormat}><option value="fixed">Play every game</option><option value="best-of">Best of — stop when lead cannot be caught</option></select></label><p>Colours alternate each round. Draws count half a point. Two saved players and standard starting position required.</p>{#if seriesSetupInvalid}<p role="alert">Choose two distinct saved players and clear any custom starting positions to start a series.</p>{/if}{/if}{#if profileError}<p role="alert">{profileError}</p>{/if}</details>{/if}
+<details open={!!setupFen||!!startError}><summary>Custom chess starting position</summary><label>Starting FEN <textarea rows="3" bind:value={setupFen} disabled={!!pendingPairing} placeholder={DEFAULT_POSITION}></textarea></label><p>Leave blank for a normal new game. Custom positions start a new record; previous move history and repetition counts are not carried over.</p><div class="controls"><button onclick={()=>{setupFen='';startError='';}}>Use standard start</button><a href={base+'/editor'} target="_blank" rel="noopener">Open Board Editor ↗</a></div></details><details open={!!setupCheckersFen}><summary>Custom checkers starting position</summary><label>Checkers starting FEN <textarea rows="3" bind:value={setupCheckersFen} disabled={!!pendingPairing} placeholder="W:BK1:WK32"></textarea></label><p>Leave blank for standard checkers. A new custom root has no prior repetition or no-progress history.</p><div class="controls"><button onclick={()=>{setupCheckersFen='';startError='';}}>Use standard checkers start</button><a href={base+'/checkers-editor'} target="_blank" rel="noopener">Open checkers editor ↗</a></div></details>{#if startError}<p role="alert">{startError}</p>{/if}{#if setupMode!=='computer'}<details open={setupSeconds>0}><summary>Chess clock (optional)</summary><label>Time control <select aria-label="Time control" bind:value={setupSeconds}><option value={0}>Untimed</option>{#each [60,180,300,600,900,1800,3600] as sec}<option value={sec}>{sec/60} minutes per player</option>{/each}</select></label>{#if setupSeconds}<label>Increment <select aria-label="Increment" bind:value={setupIncrement}>{#each [0,1,2,3,5,10,30] as sec}<option value={sec}>{sec} seconds per move</option>{/each}</select></label><p>Casual chess only. Clock starts when you press Start, pauses on tab hide, and resumes paused from the last saved checkpoint after reload. Checkers and computer games are untimed.</p>{/if}</details>{/if}{#if requestedKind}<p>Match setup: {requestedKind==='chess'?'chess':'English checkers'}. Choose the corresponding New game button to start.</p>{/if}<div class="controls"><button disabled={!ready||busy||saveFailed||samePlayer||seriesSetupInvalid||(!!pendingPairing&&pendingPairing.plan.kind!=='chess')} onclick={startChess}>New chess game</button><button disabled={!ready||busy||saveFailed||samePlayer||seriesSetupInvalid||(!!pendingPairing&&pendingPairing.plan.kind!=='checkers')} onclick={startCheckers}>New checkers game</button><a href={base+'/my-games'}>Game library</a></div></div>{/snippet}
+{#if !fit&&!incompleteIndex&&!invalidPairing&&!missingResume&&!missingSeries}{@render setupControls()}{/if}
+{#snippet openingLabel()}{#if customRoot}<p class="opening-label">Custom starting position</p>{:else if namedOpening}<p class="opening-label" aria-label="Current opening"><strong>{namedOpening.eco} · {namedOpening.name}</strong></p>{/if}{/snippet}
+{#snippet gameState()}{#if tournament}<p class="opening-label"><strong>{tournament.plan.title}</strong> · Round {fixtures(tournament.plan)[tournament.fixture].round} · <a href={base+'/tournaments?id='+encodeURIComponent(tournament?.plan.id??'')}>Tournament standings</a></p>{/if}{#if clock}<div class="clock-panel"><div class="clock-values"><span>White <strong>{clockLabel('white')}</strong></span><span>Black <strong>{clockLabel('black')}</strong></span></div>{#if !finished}{#if flagged}<p>Time expired. Confirm result; if the opponent cannot possibly checkmate, record a draw.</p><button onclick={()=>decideFlag(false)}>Record loss on time</button><button onclick={()=>decideFlag(true)}>Record draw on time</button>{:else}<button disabled={clockStarted===null&&(busy||saveFailed)} onclick={()=>clockStarted===null?startClock():pauseClock()}>{clockStarted===null?'Start / resume clock':'Pause clock'}</button>{/if}{/if}</div>{/if}{#if botThinking}<p class="bot-thinking" aria-live="polite">Computer thinking…</p>{/if}{#if botError}<p role="alert">{botError}</p><button onclick={scheduleBot}>Retry computer move</button>{/if}{#if mode==='computer'&&(variant==='chess'?boardMovable!==undefined||botThinking||!!botError:checkers.result==='*')&&!resigned}<button onclick={()=>{cancelBot();mode='local';syncChess();persist();}}>Continue as two players</button>{/if}{#if variant==='chess'&&mode==='computer'&&!resigned&&status.startsWith('Game ended:')===false}<button onclick={resign}>Resign game</button>{/if}{#if mode!=='computer'&&!finished&&!flagged}<details><summary>Finish game</summary><div class="controls"><button onclick={()=>resignSide('white')}>White resigns</button><button onclick={()=>resignSide('black')}>Black resigns</button><button onclick={agreeDraw}>Agree draw</button></div></details>{/if}<p class="game-status" role="status">{variant==='chess'?status:checkers.result!=='*'?'Game ended: '+checkers.result+(recordedEnd?' · '+(recordedEnd.reason==='resignation'?'Resignation':'Draw agreed'):''):(checkers.turn===1?'Black':'White')+' to move'+(legal(checkers).some(m=>m.captures.length)?' · Capture required':'')}</p>{/snippet}
+
+{#if incompleteIndex}
+ <p role="alert">The last save in this tab is missing from the game list. No new game was created.</p>
+ <button onclick={()=>location.reload()}>Retry saved games</button>
+ <a href={base+'/my-games'}>Check the library</a> · <a href={base+'/'}>Return home</a>
+{:else if invalidPairing}
+ <p role="alert">{message} No other game was loaded.</p>
+ <a href={base+'/tournaments'}>Return to tournaments</a>
+{:else if ready&&!id}
+ {#if fit}<section class="play-panel"><h1>New game</h1>{@render setupControls()}</section>{/if}
+{:else if ready}<div class="columns adaptive-columns"><div class="playing-column adaptive-board-column"><h2>{variant==='chess'?'Chess':'English checkers'}</h2><p class="mode-description">{mode==='computer'?'Computer · '+difficulty+' · You play '+humanColor:mode==='record'?'Physical game recording':'Local two players'}</p>{#if !fit}{@render gameState()}{/if}
+{#if prototype&&variant==='chess'}<div class="player-strip opponent"><PlayerStrip color={boardOrientation==='white'?'black':'white'} name={boardOrientation==='white'?black:white} profile={profiles.find(p=>p.id===(boardOrientation==='white'?blackPlayerId:whitePlayerId))} active={liveChess&&boardTurn!==boardOrientation} detail={clockLabel(boardOrientation==='white'?'black':'white')}/></div>{/if}
+{#if variant==='chess'}{#if !fit}{@render openingLabel()}{/if}<div class="chessboard">{#key boardRevision}<Board fen={boardFen} turnColor={boardTurn} orientation={boardOrientation} dests={boardDests} movableColor={boardMovable} check={boardCheck} lastMove={boardLast} allowDrawing onUserMove={after}/>{/key}</div>{#if prototype}<div class="player-strip own"><PlayerStrip color={boardOrientation} name={boardOrientation==='white'?white:black} profile={profiles.find(p=>p.id===(boardOrientation==='white'?whitePlayerId:blackPlayerId))} active={liveChess&&boardTurn===boardOrientation} detail={clockLabel(boardOrientation)}/></div>{/if}{#if promotion}<div class="controls">Promote to: {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)moveChess(promotion.from,promotion.to,p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;syncChess();}}>Cancel</button></div>{/if}{:else}<div class="checkers-frame"><CheckersBoard position={preview} flipped={checkersFlipped} selected={prefix.at(-1)??-1} targets={computerTurn()?[]:targets} lastPath={prefix.length?[]:paths.at(-1)??[]} onclick={checkClick}/></div>{/if}
+ {#if distance&&variant==='chess'}<DistanceControls fen={boardFen} orientation={boardOrientation} contextKey={id+':'+boardFen+':'+chessMoves.length} enabled={!!id&&!!boardMovable&&!busy&&!botThinking&&!promotion} message={botThinking?'Computer thinking…':status} onMove={uci=>{if(!id||!boardMovable||busy||botThinking||promotion||computerTurn()||chessResult()!=='*')return;moveChess(uci.slice(0,2) as Square,uci.slice(2,4) as Square,uci[4]);}} actions={[
+ {id:'flip',label:'Flip display',enabled:true,run:()=>{boardOrientation=boardOrientation==='white'?'black':'white';}}
+ ]}/>{/if}
+ {#if variant==='checkers'}
+  {#if drawReason}<p role="status">{drawReason}</p>{/if}
+  {#if checkers.result==='*'&&!computerTurn()&&!prefix.length}
+   <div class="controls">
+    {#if mode!=='computer'&&paths.length}
+     {#if drawOffer==='pending'}
+      <span>Draw offered. Moving declines.</span>
+      <button onclick={()=>finishDraw('Draw agreed')}>Accept draw</button>
+      <button onclick={()=>{drawOffer='declined';persist();}}>Decline draw</button>
+     {:else if !drawOffer}
+      <button onclick={()=>{drawOffer='pending';persist();}}>Offer draw as {checkers.turn===1?'White':'Black'}</button>
+     {/if}
+    {/if}
+    {#if claims.quiet}<button onclick={()=>finishDraw('40 moves each without progress')}>Claim 40-move draw</button>{/if}
+    {#each claims.repeat as move}
+     <button onclick={()=>finishDraw('Third occurrence with intended move '+move)}>Claim repetition with {move}</button>
+    {/each}
+   </div>
+  {/if}
+ {/if}
+<div class="controls play-primary"><button onclick={undo} disabled={!!clock||!!recordedEnd||((!!series||!!tournament)&&finished)||(variant==='chess'?resigned||!chessMoves.length:!paths.length)}>Undo turn</button>{#if variant==='chess'}<button onclick={()=>boardOrientation=boardOrientation==='white'?'black':'white'}>Flip board</button>{:else}<button onclick={()=>checkersFlipped=!checkersFlipped}>Flip checkers board</button>{/if}</div>{#if variant==='checkers'}<p>{paths.length} recorded turns{checkersRoot?' · Custom checkers start':''}</p>{/if}</div>
+<div class="game-sidebar adaptive-context">{#if fit}<section class="play-panel fit-header"><div class="play-context-heading"><h1>Local play</h1><details class="play-options"><summary>Options</summary><div class="options-body"><QuickBoardSettings/>{@render createCardButton()}<button aria-pressed={distance} onclick={e=>{distance=!distance;e.currentTarget.closest('details')?.removeAttribute('open');}}>{distance?'Exit distance mode':'Distance play mode'}</button><button class="secondary-button" onclick={e=>{compareLayouts=!compareLayouts;e.currentTarget.closest('details')?.removeAttribute('open');}}>Compare layouts</button></div></details></div><p class="fit-mode">{variant==='chess'?'Chess':'English checkers'} · {mode==='computer'?'Computer · '+difficulty+' · You play '+humanColor:mode==='record'?'Physical game recording':'Two players'}</p>{@render gameState()}{#if activeSeries}<section class="series-score"><strong>{activeSeries.series.format==='fixed'?'Fixed':'Best-of'} {activeSeries.series.limit} · Round {series?.round}</strong><p>{profiles.find(p=>p.id===activeSeries.series.first)?.name??(whitePlayerId===activeSeries.series.first?white:black)} {activeSeries.first} – {activeSeries.second} {profiles.find(p=>p.id===activeSeries.series.second)?.name??(whitePlayerId===activeSeries.series.second?white:black)}</p><p>{activeSeries.invalid?'Series records conflict':activeSeries.complete?(activeSeries.first===activeSeries.second?'Series drawn':'Series complete'):activeSeries.completed+' games completed'}</p><a href={base+'/players'}>Match history</a></section>{/if}{#if variant==='chess'}{@render openingLabel()}{/if}{@render quickActions()}{#if finished}<div class="result-actions"><strong>Game complete</strong>{#if !busy&&!saveFailed}<a href={variant==='chess'?base+'/analysis?game='+encodeURIComponent(id)+'&ply='+chessMoves.length:base+'/checkers-review?game='+encodeURIComponent(id)}>Review game</a>{/if}{#if tournament}<a href={base+'/tournaments?id='+encodeURIComponent(tournament?.plan.id??'')}>Return to tournament</a>{:else if series}{#if activeSeries?.nextRound}<button disabled={busy||saveFailed} onclick={nextSeriesGame}>Start next round</button>{/if}{:else}<button disabled={busy||saveFailed} onclick={()=>rematch()}>Rematch</button><button disabled={busy||saveFailed} onclick={()=>rematch(true)}>Rematch · swap colours</button>{/if}</div>{/if}{@render setupControls()}</section>{/if}{#if variant==='chess'}<section class="play-panel"><h2>Move scoresheet</h2><ScoreSheet moves={scoreMoves}/></section>{/if}<section class="play-panel player-panel"><h2 hidden={prototype&&!playersOpen}>Players</h2><div hidden={prototype&&!playersOpen}><label>White <input bind:value={white} disabled={!!series||!!tournament} onchange={()=>renamePlayer('white')}/></label>{#if whitePlayerId}<small>Linked to saved player. Changing this name unlinks the profile.</small>{/if}{#if !series&&!tournament&&mode!=='computer'&&!whitePlayerId}{#each whiteMatches as p (p.id)}<button disabled={contactBusy||busy||saveFailed} onclick={()=>linkContact('white',p)}>Link white to {p.name} · {p.id.slice(0,4)}</button>{:else}<button disabled={contactBusy||busy||saveFailed||!white.trim()||['white','black','guest','computer','you'].includes(white.trim().toLowerCase())} onclick={()=>createContact('white')}>Create white contact</button>{/each}{/if}<label>Black <input bind:value={black} disabled={!!series||!!tournament} onchange={()=>renamePlayer('black')}/></label>{#if blackPlayerId}<small>Linked to saved player. Changing this name unlinks the profile.</small>{/if}{#if !series&&!tournament&&mode!=='computer'&&!blackPlayerId}{#each blackMatches as p (p.id)}<button disabled={contactBusy||busy||saveFailed} onclick={()=>linkContact('black',p)}>Link black to {p.name} · {p.id.slice(0,4)}</button>{:else}<button disabled={contactBusy||busy||saveFailed||!black.trim()||['white','black','guest','computer','you'].includes(black.trim().toLowerCase())} onclick={()=>createContact('black')}>Create black contact</button>{/each}{/if}{#if contactMessage}<p role="status">{contactMessage}</p>{/if}<a href={base+'/players'}>Manage contacts and aliases</a></div><p class="save-feedback" role="status">{busy?'Saving…':message}</p>{#if saveFailed&&!busy}<button onclick={persist}>Retry save</button>{/if}</section><section class="play-panel" hidden={prototype&&!libraryOpen}><h2>Saved local games</h2><div class="saved-list">{#each games.filter(g=>g.source==='local') as g (g.id)}<button class="saved" disabled={busy||saveFailed} onclick={()=>resume(g)}>{g.variant||'chess'} · {g.mode||'local'} · {g.white} vs {g.black} · {g.result} · {g.date}</button>{/each}</div></section></div></div>{:else if missingSeries}
+ <p role="alert">Series unavailable or inconsistent. No other game was loaded.</p>
+ <a href={base+'/players'}>Open Players &amp; matches</a> · <a href={base+'/'}>Return home</a>
+ {:else if missingResume}
+ <p role="alert">This saved game is unavailable or already finished. No other game was loaded.</p>
+ <a href={base+'/my-games'}>Find a game in the library</a> · <a href={base+'/'}>Return home</a>
+ {:else}<p>{message||'Loading local storage…'}</p>{/if}</section>
+{#if cardSource}<PositionCard source={cardSource} onclose={()=>cardSource=null}/>{/if}
+<style>.wrap{max-width:1150px;margin:auto}.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}.chessboard{width:100%;max-width:min(620px,calc(100dvh - 170px));aspect-ratio:1;position:relative;margin:12px auto}.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}label{display:grid;gap:4px;margin:10px 0}.game-sidebar{min-width:0}.play-panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}.play-panel h2{font-size:18px;margin:0 0 12px}.game-status{font-size:18px;font-weight:700;margin:12px 0}.save-feedback{color:var(--text-dim);font-size:13px;border-left:2px solid var(--accent);padding-left:8px}.saved-list{max-height:260px;overflow:auto;overscroll-behavior:contain}.saved{display:block;width:100%;text-align:left;margin:6px 0}button{padding:8px 12px} @media(max-width:720px){.columns{grid-template-columns:minmax(0,1fr)}.chessboard{max-width:100%}}.distance .columns{grid-template-columns:minmax(0,1fr)}.distance .chessboard{max-width:min(80dvh,840px)}.distance .columns>div:last-child{max-width:900px;width:100%;margin:auto}
+/* Isolated reversible prototype: CSS and disclosure only; no new game store. */
+.layout-comparison{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:5px 8px;background:var(--panel);border-radius:6px;font-size:12px;color:var(--text-dim)}
+.layout-comparison button{font-size:12px;min-height:32px;padding:5px 9px}
+.layout-comparison button[aria-pressed=true]{border-color:var(--accent);color:var(--text);background:var(--panel-raised)}
+.prototype{max-width:1300px}
+.prototype .play-heading{justify-content:space-between;gap:6px}
+.prototype .play-heading h1{font-size:20px;margin:0}
+.prototype .play-intro,.prototype .playing-column>h2,.prototype .mode-description{display:none}
+.prototype .quick-actions{gap:6px;margin:6px 0 10px}
+.prototype .quick-actions button{font-size:13px;padding:7px 10px}
+.prototype .setup:not([hidden]){padding:10px 14px;background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:12px}
+.prototype .columns{gap:16px;align-items:start}
+.prototype .playing-column{min-width:0}
+.prototype .game-status{font-size:17px;margin:0 0 6px;line-height:1.4}
+.prototype .opening-label{font-size:13px;margin:2px auto 6px;overflow-wrap:anywhere}
+.prototype .chessboard{max-width:min(680px,max(180px,calc(100dvh - 310px)));margin:5px auto}
+.prototype .player-strip{display:flex;gap:8px;align-items:center;max-width:min(680px,max(180px,calc(100dvh - 310px)));margin:0 auto;min-height:27px;overflow-wrap:anywhere}
+.prototype .player-strip span{font-size:11px;color:var(--text-dim);text-transform:uppercase;font-weight:600}
+.prototype .player-strip strong{font-size:15px;min-width:0}
+.prototype .game-sidebar{max-height:max(180px,calc(100dvh - 225px));overflow:auto;overscroll-behavior:contain;padding:0 2px 2px}
+.prototype .play-panel{padding:10px;margin-bottom:8px}
+.prototype .play-panel h2{font-size:15px;margin-bottom:8px}
+.prototype .save-feedback{font-size:12px;margin:0}
+.prototype .bot-thinking{font-size:13px;margin:4px 0}
+.workspace .columns{grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr)}
+.focus .columns{grid-template-columns:minmax(0,1fr) minmax(200px,260px);max-width:1120px;margin:auto}
+.focus .chessboard,.focus .player-strip{max-width:min(760px,max(180px,calc(100dvh - 310px)))}
+.focus .play-panel{background:transparent;border-color:var(--border);padding:8px}
+.prototype .playing-column>.controls{margin-top:6px;justify-content:center}
+.prototype .playing-column>.controls button{min-height:36px}
+.prototype.distance .columns{grid-template-columns:minmax(0,1fr)}
+.prototype.distance .game-sidebar{max-height:none}
+.prototype.distance .chessboard,.prototype.distance .player-strip{max-width:min(80dvh,840px)}
+@media(max-width:760px){
+ .prototype .columns{grid-template-columns:minmax(0,1fr)}
+ .prototype .game-sidebar{max-height:none;overflow:visible}
+ .prototype .chessboard,.prototype .player-strip{max-width:min(100%,max(180px,calc(100dvh - 300px)))}
+ .prototype .play-heading h1{font-size:17px}
+ .prototype .layout-comparison span{display:none}
+ .prototype .quick-actions button,.prototype .layout-comparison button,.prototype .playing-column>.controls button{min-height:44px}
+ .prototype .layout-comparison{padding:0;margin-bottom:6px;background:transparent}
+ .prototype .quick-actions{margin:4px 0 8px}
+ .prototype .opening-label{font-size:12px}
+}
+@media(max-height:500px) and (orientation:landscape) and (min-width:600px){
+ .prototype .columns{grid-template-columns:minmax(0,1fr) minmax(180px,1fr)}
+ .prototype .chessboard,.prototype .player-strip{max-width:min(100%,max(160px,calc(100dvh - 180px)))}
+ .prototype .game-sidebar{max-height:none}
+}
+
+/* C: use the actual viewport budget rather than fixed 620–760px board caps.
+   Keep variable status and setup in the context panel so ordinary moves
+   cannot shift the board down. Explicit distance mode keeps its own layout. */
+.fit{max-width:none;--fit-edge:max(180px,calc(100dvh - 232px));--fit-panel:clamp(260px,24vw,380px)}
+.fit:not(.distance) .columns{width:min(100%,calc(var(--fit-edge) + var(--fit-panel) + 16px));grid-template-columns:minmax(0,1fr) var(--fit-panel);margin:0 auto;gap:16px;align-items:start}
+.fit:not(.distance) .chessboard,.fit:not(.distance) .player-strip{max-width:var(--fit-edge)}
+.fit .player-strip{height:27px;min-height:27px;overflow:hidden}
+.fit .player-strip strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fit .game-sidebar{max-height:max(180px,calc(100dvh - 152px))}
+.fit .fit-header h1{margin:0;font-size:20px}
+.fit .fit-mode{color:var(--text-dim);font-size:13px;margin:4px 0 10px}
+.fit .fit-header .quick-actions{margin:10px 0;flex-wrap:wrap}
+.fit .fit-header button{min-height:36px}
+.fit .setup:not([hidden]){padding:8px;margin:8px 0;background:var(--panel-raised)}
+.fit .setup label{min-width:0;max-width:100%}
+.fit .setup select{max-width:100%}
+.fit .layout-comparison{margin-bottom:8px}
+.fit .playing-column>.controls{margin-top:4px}
+.fit .fit-header .game-status{margin-bottom:6px}
+@media(max-width:760px){
+ .fit{--fit-edge:max(180px,calc(100dvh - 260px))}
+ .fit:not(.distance) .columns{width:100%;grid-template-columns:minmax(0,1fr)}
+ .fit .game-sidebar{max-height:none;overflow:visible}
+ .fit .layout-comparison button{min-height:44px}
+}
+@media(max-height:500px) and (orientation:landscape) and (min-width:600px){
+ .fit{--fit-edge:max(160px,calc(100dvh - 180px));--fit-panel:clamp(180px,40vw,300px)}
+ .fit:not(.distance) .columns{width:min(100%,calc(var(--fit-edge) + var(--fit-panel) + 16px));grid-template-columns:minmax(0,1fr) var(--fit-panel)}
+ .fit .game-sidebar{max-height:max(140px,calc(100dvh - 125px));overflow:auto}
+}
+
+/* C uses the same proportional geometry as Analysis; legacy A/B stay as comparisons. */
+.fit.adaptive-board-workspace{--workspace-reserve:232px;--fit-edge:var(--workspace-edge);--fit-panel:var(--workspace-panel)}
+.fit.adaptive-board-workspace .columns{width:min(100%,calc(var(--workspace-edge) + var(--workspace-panel) + var(--workspace-gap)));gap:var(--workspace-gap);grid-template-columns:minmax(0,1fr) var(--workspace-panel)}
+.fit.adaptive-board-workspace .chessboard,.fit.adaptive-board-workspace .player-strip{max-width:var(--workspace-edge)}
+@media(max-width:780px){
+ .fit.adaptive-board-workspace{--workspace-reserve:260px}
+ .fit.adaptive-board-workspace .columns{width:100%;grid-template-columns:minmax(0,1fr)}
+}
+@media(max-height:480px){
+ .fit.adaptive-board-workspace{--workspace-reserve:190px}
+}
+
+/* Reference workspace is now the default, with comparison available on demand. */
+.layout-comparison[hidden]{display:none}
+.fit.adaptive-board-workspace{--workspace-reserve:180px}
+.fit.adaptive-board-workspace .columns{grid-template-columns:minmax(0,1fr) minmax(230px,min(var(--workspace-panel),35%))}
+.fit .player-strip{height:30px;min-height:30px}
+.fit .checkers-frame{width:min(100%,var(--workspace-edge,620px));margin:5px auto}
+.fit .checkers-frame :global(.board){max-width:none;margin:0}
+.fit .play-context-heading{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.fit .play-context-heading h1{font-size:18px}
+.fit .secondary-button{font-size:12px;padding:6px 8px;background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;color:var(--text-dim)}
+.fit .play-primary button{min-height:40px}
+.fit .game-sidebar{max-height:max(180px,calc(100dvh - 80px))}
+.fit .player-panel input{width:100%}
+.fit .game-status{overflow-wrap:anywhere}
+@media(max-width:780px){
+ .fit.adaptive-board-workspace{--workspace-reserve:220px}
+ .fit.adaptive-board-workspace .columns{grid-template-columns:minmax(0,1fr)}
+ .fit .game-sidebar{max-height:none;overflow:visible}
+ .fit .play-primary button{min-height:44px}
+}
+
+/* Match Analysis chrome; options and board settings stay off the playing surface. */
+.fit .play-panel button,.fit .play-primary button,.fit .play-options summary{font:inherit;font-size:13px;color:var(--text);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px 10px}
+.fit .play-panel button:disabled,.fit .play-primary button:disabled{opacity:.5;cursor:default}
+.fit .play-panel button.primary-action{background:var(--accent);color:#16200e;border-color:var(--accent);font-weight:700}
+.fit .play-options{min-width:0}
+.fit .play-options summary{cursor:pointer}
+.fit .options-body{display:grid;gap:8px;margin-top:8px}
+.fit .play-context-heading:has(.play-options[open]){align-items:flex-start}
+.fit .play-context-heading .play-options[open]{flex:1 1 100%}
+.fit .result-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:9px}
+.fit .result-actions a{color:var(--accent);font-weight:600}
+.fit .result-actions strong{flex-basis:100%}
+@media(max-width:780px){.fit .result-actions :is(a,button){min-height:44px;display:inline-flex;align-items:center}}
+.setup textarea{width:100%;box-sizing:border-box;resize:vertical;background:var(--panel-raised);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px;font:inherit}.setup details{margin:8px 0}.setup details summary{cursor:pointer;font-weight:600}
+.series-score{border:1px solid var(--border);border-radius:6px;padding:8px;margin:8px 0}.series-score p{margin:4px 0;font-size:13px}
+.clock-panel{padding:8px;border:1px solid var(--border);border-radius:6px;margin:6px 0}.clock-values{display:flex;gap:8px;justify-content:space-between}.clock-values span{font-size:12px}.clock-values strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+</style>

@@ -1,5 +1,16 @@
 <script lang="ts">
+ import PositionCard from '$lib/board/PositionCard.svelte';
+ import type {CardSource} from '$lib/board/position-card';
+ let cardSource=$state<CardSource|null>(null);
+ import {onMount,tick} from 'svelte';
+ import {decodeTrainCheckpoint,maxTrainCheckpointSize,trainCheckpointKey,type TrainCheckpoint} from '$lib/trainer/checkpoint';
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ let distance=$state(false);
+ import Explore from '$lib/board/Explore.svelte';
+ import {blocksNavigation} from '$lib/browse';
 	import Board from '$lib/board/Board.svelte';
+ import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
+ import '$lib/board/workspace-fit.css';
 	import EvalBar from '$lib/board/EvalBar.svelte';
 	import GameOverOverlay from '$lib/board/GameOverOverlay.svelte';
 	import { engine } from '$lib/engine/engine';
@@ -16,7 +27,7 @@
 	import type { OpeningIndexEntry, OpeningVariation } from '$lib/openings/types';
 	import type { DrawShape } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
-	import { positionAt, isTypingTarget, type BrowsePosition } from '$lib/browse';
+	import { positionAt, type BrowsePosition } from '$lib/browse';
 	import { pgnDate, fileStamp } from '$lib/date';
 	import { VERDICT_GLYPH } from '$lib/verdict';
 	import { getPractice, clearPractice } from '$lib/practice';
@@ -24,8 +35,8 @@
 	import { setReviewRequest } from '$lib/review/handoff';
 	import { decodeShare, encodeShare } from '$lib/share';
 	import ShareDialog from '$lib/ShareDialog.svelte';
-	import { browser } from '$app/environment';
-	import { base } from '$app/paths';
+	import { browser } from '$app/env';
+	import { base } from '$lib/base';
 	import { goto, replaceState } from '$app/navigation';
 	import { Chess } from 'chess.js';
 	import type { PlayedMove } from '$lib/game.svelte';
@@ -37,10 +48,13 @@
 
 	// Arriving from review with a "practice from here" request: start immediately.
 	const practiceRequest = getPractice();
+ const sharedEntry=browser&&location.hash.length>1;
+ let checkpointReady=$state(false),recoveryError=$state(''),restoredSession=$state(false);
+ let alive=true;
 	if (practiceRequest) {
 		trainer.practice = practiceRequest;
 		void trainer.start();
-	} else if (browser && location.hash.length > 1) {
+	} else if (sharedEntry) {
 		// Shared link: the whole practice state lives in the URL fragment.
 		void startShared(location.hash);
 	}
@@ -121,19 +135,86 @@
 
 	const SETTINGS_KEY = 'oct:train:settings';
 	const DEFAULT_OPENING = 'london';
-	let settingsLoaded = false;
+	let settingsLoaded = $state(false);
 
-	$effect(() => {
-		loadIndex().then(
-			(idx) => {
-				openings = idx.openings;
-				restoreSettings(idx.openings);
-			},
-			() => (indexError = true)
-		);
-	});
+ onMount(()=>{
+  function persist(){
+   if(!checkpointReady)return;
+   try{
+    if(trainer.phase==='idle'){
+     if(!recoveryError)sessionStorage.removeItem(trainCheckpointKey);
+     return;
+    }
+    const data:TrainCheckpoint={
+     version:1,opening:selectedOpening,variation:selectedVariation,
+     root:game.history[0]?.fenBefore??trainer.practice?.fen??game.fen,
+     moves:game.uciMoves,basePly:game.basePly,fen:game.fen,
+     mode:trainer.mode,manualSide:trainer.manualSide,userSide:trainer.userSide,
+     practiceLabel:trainer.practice?.label??null,elo:trainer.elo,variability:trainer.variability,
+     pin:trainer.pinnedLine,pinName:trainer.pinnedName,
+     feedback:trainer.feedback,hint:trainer.hint,takebacks:trainer.takebacks,reversed,viewPly
+    };
+    const serialized=JSON.stringify(data);
+    if(data.moves.length>512||serialized.length>maxTrainCheckpointSize)throw Error('Training checkpoint is too large.');
+    sessionStorage.setItem(trainCheckpointKey,serialized);
+   }catch{recoveryError='Could not save training recovery in this tab.';}
+  }
+  const stop=$effect.root(()=>{$effect(persist);});
+  window.addEventListener('pagehide',persist);
+  void initialize();
+  return ()=>{
+   persist();
+   alive=false;
+   trainer.invalidate();
+   stop();
+   window.removeEventListener('pagehide',persist);
+  };
+ });
 
-	function restoreSettings(available: OpeningIndexEntry[]) {
+ async function initialize(){
+  try{
+   const index=await loadIndex();
+   if(!alive)return;
+   openings=index.openings;
+   if(!practiceRequest&&!sharedEntry){
+    const raw=sessionStorage.getItem(trainCheckpointKey);
+    if(raw){
+     const {data,history}=decodeTrainCheckpoint(raw);
+     const opening=index.openings.find(entry=>entry.id===data.opening);
+     if(data.opening&&!opening)throw Error('The saved opening is unavailable.');
+     const expectedSide=data.practiceLabel!==null
+      ?((history[data.basePly]?.fenBefore??history[data.basePly-1]?.fenAfter??data.root).split(' ')[1]==='b'?'black':'white')
+      :opening?(data.mode==='play'?opening.side:opening.side==='white'?'black':'white'):data.manualSide;
+     if(expectedSide!==data.userSide)throw Error('The saved side does not match the opening.');
+     await pickOpening(data.opening);
+     if(!alive)return;
+     trainer.mode=data.mode;
+     trainer.manualSide=data.manualSide;
+     trainer.elo=Math.max(MIN_ELO,Math.min(MAX_ELO,data.elo));
+     trainer.variability=Math.max(0,Math.min(1,data.variability));
+     selectedVariation=data.variation;
+     trainer.restoreGame(data,history);
+     reversed=data.reversed;
+     await tick();
+     if(!alive)return;
+     if(data.viewPly!==null)navTo(data.viewPly);
+     restoredSession=true;
+     trainer.resumeRecoveredTurn();
+     settingsLoaded=true;
+     return;
+    }
+   }
+   await restoreSettings(index.openings);
+  }catch(e){
+   if(!alive)return;
+   recoveryError='Training recovery unavailable. '+(e instanceof Error?e.message:'');
+   indexError=!openings.length;
+  }finally{
+   if(alive)checkpointReady=true;
+  }
+ }
+
+	async function restoreSettings(available: OpeningIndexEntry[]) {
 		let stored: Record<string, unknown> = {};
 		try {
 			stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
@@ -157,9 +238,9 @@
 		const wantVariation = typeof stored.variation === 'string' ? stored.variation : '';
 		if (openingId) {
 			// Restore the pinned variation once the tree (with its variations) has loaded.
-			void pickOpening(openingId).then(() => {
-				if (wantVariation) pickVariation(wantVariation);
-			});
+   await pickOpening(openingId);
+   if(!alive)return;
+   if(wantVariation)pickVariation(wantVariation);
 		}
 		settingsLoaded = true;
 	}
@@ -175,7 +256,7 @@
 			showSuggestions: trainer.showSuggestions,
 			showEval
 		};
-		if (settingsLoaded) localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+		if(settingsLoaded){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));}catch{/* optional preferences */}}
 	});
 
 	const game = trainer.game;
@@ -221,7 +302,10 @@
 				? { fen: game.fen, lastMove: game.lastMove, check: game.inCheck, turn: game.turn }
 				: positionAt(game.history, shownPly)
 	);
-	const shownFen = $derived(shown.fen);
+	const exploration = $derived(excursion
+  ? [...game.history.slice(0, excursion.sourcePly + (excursion.line === 'refutation' ? 1 : 0)), ...excursion.steps.slice(0, excursion.step)]
+  : game.history.slice(0, shownPly));
+ const shownFen = $derived(shown.fen);
 	const shownLastMove = $derived(shown.lastMove);
 	const shownCheck = $derived(shown.check);
 	const shownTurn = $derived(shown.turn);
@@ -298,8 +382,10 @@
 		viewPly = clamped >= game.history.length ? null : clamped;
 	}
 
-	function onKeydown(e: KeyboardEvent) {
-		if (isTypingTarget(e)) return;
+	let reversed = $state(false);
+ const boardSide = $derived(reversed ? (trainer.userSide === 'white' ? 'black' : 'white') : trainer.userSide);
+ function onKeydown(e: KeyboardEvent) {
+		if (cardSource || blocksNavigation(e)) return;
 		// Inside an excursion the arrows walk the engine line, not the game.
 		if (excursion) {
 			if (e.key === 'ArrowLeft') {
@@ -315,7 +401,10 @@
 			}
 			return;
 		}
-		if (e.key === 'ArrowLeft') {
+		if (e.key === 'Home' || e.key === 'End') {
+    navTo(e.key === 'Home' ? 0 : game.history.length);
+    e.preventDefault();
+   } else if (e.key === 'ArrowLeft') {
 			navTo(shownPly - 1);
 			e.preventDefault();
 		} else if (e.key === 'ArrowRight') {
@@ -574,20 +663,47 @@
 </script>
 
 <svelte:window onkeydown={onKeydown} />
+{#if recoveryError}<p role="status">{recoveryError}</p>{/if}
 
-<div class="train">
-	<div class="board-col">
-		<div class="board-row">
+{#snippet moveActions(placement:string)}
+			<div class="actions {placement}" role="group" aria-label="Move actions">
+				{#if !postGame}
+					<button
+						class="btn btn-secondary"
+						onclick={() => trainer.showHint()}
+						disabled={trainer.phase !== 'userTurn' || trainer.hintLoading}
+					>
+						{trainer.hintLoading ? 'Hint…' : 'Hint'}
+					</button>
+				{/if}
+				<button
+					class="btn {trainer.retrySuggested ? 'retry' : 'btn-secondary'}"
+					onclick={() => trainer.takeBack()}
+					disabled={!trainer.canTakeBack}
+				>
+					{trainer.retrySuggested ? 'Undo & retry' : 'Take back'}
+				</button>
+				{#if postGame}
+					<button class="btn" onclick={() => trainer.start()}>
+						{trainer.practice ? 'Retry position' : 'New game'}
+					</button>
+				{/if}
+			</div>
+{/snippet}
+
+<div class="train adaptive-board-workspace" class:with-rail={showEval} class:distance>
+	<div class="board-col adaptive-board-column">
+		<div class="board-row adaptive-board-group">
 			{#if showEval}
 				<!-- Mounts with the toggle, not with the first eval result, so the
 				     board doesn't shift sideways when the engine answers. -->
-				<EvalBar score={liveEval} flipped={trainer.userSide === 'black'} />
+				<div class="trainer-eval-rail"><EvalBar score={liveEval} flipped={boardSide === 'black'} /></div>
 			{/if}
 			<div class="board-wrap" class:excursion={!!excursion}>
-				<Board
+				<Board allowDrawing
 					fen={shownFen}
 					turnColor={shownTurn}
-					orientation={trainer.userSide}
+					orientation={boardSide}
 					dests={game.dests}
 					movableColor={viewingLive && userTurn ? trainer.userSide : undefined}
 					lastMove={shownLastMove}
@@ -604,7 +720,12 @@
 				{/if}
 			</div>
 		</div>
-		{#if excursion}
+  {#if !inSetup}{@render moveActions('compact-actions')}{/if}
+
+		<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={boardSide}/>
+
+ {#if distance}<DistanceControls fen={shownFen} orientation={boardSide} contextKey={shownFen+':'+trainer.phase+':'+shownPly+':'+(excursion?.step??'live')} enabled={viewingLive&&userTurn} message={postGame?(resultText??'Game over'):trainer.phase==='botThinking'?'Computer thinking':viewingLive&&userTurn?'Your move':summary} onMove={uci=>{if(viewingLive&&userTurn)trainer.onUserMove(uci);}} actions={[{id:'hint',label:'Request opening hint',enabled:viewingLive&&userTurn&&!trainer.hintLoading,run:()=>trainer.showHint()},{id:'undo',label:'Take back turn',enabled:viewingLive&&trainer.canTakeBack,run:()=>trainer.takeBack()},{id:'start',label:'Start training',enabled:inSetup||postGame,run:()=>trainer.start()},{id:'previous',label:'Previous position',enabled:!!excursion?excursion.step>0:shownPly>0,run:()=>{if(excursion)excursion.step=Math.max(0,excursion.step-1);else navTo(shownPly-1);}},{id:'next',label:'Next position',enabled:!!excursion?excursion.step<excursion.steps.length:shownPly<game.history.length,run:()=>{if(excursion)excursion.step=Math.min(excursion.steps.length,excursion.step+1);else navTo(shownPly+1);}},{id:'end',label:'Return to live position',enabled:!viewingLive,run:()=>navTo(game.history.length)}]}/>{/if}
+   {#if excursion}
 			<div class="browse-note excursion-note">
 				Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
 				<button class="link" onclick={() => exitExcursion(true)}>Back to game</button>
@@ -622,7 +743,10 @@
 		{/if}
 	</div>
 
-	<aside class="panel">
+	<aside class="panel adaptive-context">
+ <details class="trainer-options"><summary>Options</summary><QuickBoardSettings/>
+ {#if !inSetup}<button class="btn btn-secondary" onclick={()=>cardSource={fen:shownFen,orientation:boardSide,root:game.history[0]?.fenBefore??shownFen,moves:exploration.map(move=>move.uci)}}>Create position card</button>{/if}
+ <button class="btn btn-secondary" aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance opening trainer mode'}</button></details>
 		{#if resultText}
 			<div class="banner">{resultText}</div>
 		{/if}
@@ -749,7 +873,7 @@
 				</label>
 			{/if}
 
-			<button class="btn" onclick={() => trainer.start()}>
+			<button class="btn" disabled={!checkpointReady} onclick={() => trainer.start()}>
 				New Game
 			</button>
 		{:else}
@@ -763,29 +887,11 @@
 				{postGame ? 'Game over' : trainer.phase === 'botThinking' ? 'Thinking…' : 'Your move'}
 			</p>
 
-			<div class="actions" role="group" aria-label="Move actions">
-				{#if !postGame}
-					<button
-						class="btn btn-secondary"
-						onclick={() => trainer.showHint()}
-						disabled={trainer.phase !== 'userTurn' || trainer.hintLoading}
-					>
-						{trainer.hintLoading ? 'Hint…' : 'Hint'}
-					</button>
-				{/if}
-				<button
-					class="btn {trainer.retrySuggested ? 'retry' : 'btn-secondary'}"
-					onclick={() => trainer.takeBack()}
-					disabled={!trainer.canTakeBack}
-				>
-					{trainer.retrySuggested ? 'Undo & retry' : 'Take back'}
-				</button>
-				{#if postGame}
-					<button class="btn" onclick={() => trainer.start()}>
-						{trainer.practice ? 'Retry position' : 'New game'}
-					</button>
-				{/if}
-			</div>
+   {#if trainer.hint}<p role="status">{trainer.hint.source==='book'?'Opening book hint':'Engine hint'}</p>{/if}
+   {#if restoredSession}<p role="status">Training session resumed.</p>{/if}
+   {#if trainer.takebacks}<p>Takebacks: {trainer.takebacks}</p>{/if}
+   {#if trainer.computerError}<p role="alert">{trainer.computerError}</p><button onclick={()=>trainer.retryComputer()}>Retry computer turn</button>{/if}
+			{@render moveActions('wide-actions')}
 
 			{@render navButtons()}
 
@@ -868,7 +974,8 @@
 
 		{#snippet navButtons()}
 			<div class="nav" role="group" aria-label="Move navigation">
-				<button title="First move" onclick={() => navTo(0)} disabled={shownPly === 0}>⏮</button>
+				<button title="Flip board" aria-label="Flip board" onclick={() => reversed = !reversed}>⇅</button>
+    <button title="First move" onclick={() => navTo(0)} disabled={shownPly === 0}>⏮</button>
 				<button title="Previous move (←)" onclick={() => navTo(shownPly - 1)} disabled={shownPly === 0}>←</button>
 				<button title="Next move (→)" onclick={() => navTo(shownPly + 1)} disabled={viewingLive}>→</button>
 				<button title="Back to live" onclick={() => navTo(game.history.length)} disabled={viewingLive}>⏭</button>
@@ -907,6 +1014,7 @@
 	</aside>
 </div>
 
+{#if cardSource}<PositionCard source={cardSource} onclose={()=>cardSource=null}/>{/if}
 <ShareDialog
 	open={shareOpen}
 	title={trainer.practice ? 'Share position' : 'Share game'}
@@ -1197,4 +1305,26 @@
 			width: 100%;
 		}
 	}
+
+ /* Share the reference board budget; retain upstream trainer phase controls. */
+ .train.adaptive-board-workspace{--workspace-reserve:220px;display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,min(var(--workspace-panel),35%));width:min(100%,calc(var(--workspace-group) + var(--workspace-panel) + var(--workspace-gap)));max-width:none;gap:var(--workspace-gap)}
+ .train.with-rail{--workspace-rail:24px}
+ .train .board-col{width:100%;max-width:none}
+ .train .board-row{gap:8px}
+ .train .panel{width:auto;max-width:100%;box-sizing:border-box;gap:10px;padding:12px;overflow-wrap:anywhere}
+ .trainer-eval-rail{width:16px;min-width:16px;display:flex;flex:0 0 16px;align-items:stretch}
+ .trainer-eval-rail :global(.eval-bar){width:100%;min-width:0}
+ .trainer-options{font-size:13px}
+ .trainer-options summary{cursor:pointer;font-weight:600;padding:6px 0}
+ .trainer-options button{margin-top:8px}
+ .train .nav button,.train .actions button{min-height:40px}
+ .train .board-hint{inset:0;align-items:flex-start;padding-top:12px}
+ .train.distance{grid-template-columns:minmax(0,1fr)}
+ .train.distance .panel{width:100%}
+ .train .compact-actions{display:none}
+ @media(max-width:780px){
+  .train .wide-actions{display:none}
+  .train .compact-actions{display:flex;flex-wrap:wrap;margin-block:6px}
+ }
+ @media(max-width:780px){.train.adaptive-board-workspace{--workspace-reserve:240px;grid-template-columns:minmax(0,1fr);width:100%}.train .nav button,.train .actions button{min-height:44px}}
 </style>

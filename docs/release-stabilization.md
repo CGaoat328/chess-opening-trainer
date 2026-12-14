@@ -55,3 +55,39 @@ The audit-proposed SvelteKit 3.5.2 and adapter-static 4.0.1 are tested by a sepa
 ## Phases 70–72 — published local-first beta
 Pages configuration was saved by repository owner. Retry 48945940128 succeeded. PR #13 was merged as bd5fa388260635f3505f03506e5679a6f22cd3bc, including PR #12. Integrated deploy 48958972709 succeeded and reported https://cgaoat328.github.io/chess-opening-trainer/ . The beta is intended for real-device acceptance, not final certification. The old main cc168136958078ec266572b22332b6484d9c855f is the rollback reference; preserve private backups before testing upgrades. Do not clear site data to update. Cloud remains disabled; framework advisories remain open.
 A separate Published beta smoke workflow tests the hosted address on Chromium and WebKit using fresh synthetic browser contexts, checks homepage/build identity, dashboard, analysis, settings and offline cache readiness. It neither uploads personal data nor deploys the candidate. Physical iPhone Home Screen, airplane mode, real history import, and upgrade/backup recovery remain manual gates. A successful deploy is not by itself confirmation of user-visible functionality.
+
+## Second beta and local review of phases 84–85
+
+Commit `2bd7da2` merged the second beta through phase 83. See the [roadmap](roadmap.md) for the implementation inventory and outstanding decisions.
+
+Local Linux validation on 12 December 2026 used Node 24.22.3 and Playwright 1.56.1. The default unit run passed 419 tests. The separate opt-in benchmark passed at 1,000, 5,000 and 10,000 synthetic games. Svelte and TypeScript reported zero errors and warnings. The production build succeeded at `/chess-opening-trainer`.
+
+The core browser run passed 55 cases with three intentional WebKit skips. Both browsers passed the disconnected-origin test. After the result and identity changes, the affected account, filter and PDN cases passed again on Chromium and mobile WebKit. Both also passed the extended checkers transfer and backup test. The isolated simulated Supabase pilot passed on both browsers. No hosted release, real device, live account or database verification was performed.
+
+The runtime npm audit found zero vulnerabilities. The full audit reported one high finding in SvelteKit and two low findings in adapter-static and cookie. Keep the dependency review open. No dependency or deployment changes are included.
+
+## Phase 86 — dependency review
+
+The 2.x line ended at the installed Kit 2.70.4 in the registry checked on 12 December 2026. Its audit included Kit ranges through 3.1.0 and cookie below 0.7.0. An override for cookie alone would leave the framework advisories open. The candidate uses exact versions of Kit 3.5.2, adapter-static 4.0.1 and Svelte 5.60.2 with normal peer resolution. Both locked npm audits returned zero findings. No forced fixes, ignored advisories or runtime dependency changes.
+
+Migration checks cover the TypeScript parent config, browser flag, static route base and service worker. Kit 3 emits paths relative to the worker scope. Joining each to that scope preserves both root and subpath deployment. The supported compatibility alias for existing $lib imports emits a deprecation notice. Convert to package subpath imports before removing the alias in a future upgrade. The earlier major candidate workflow now tests the same pinned framework versions.
+
+## Phases 87–90 — local verification on 12 December 2026
+
+The final Node 24 run passed all 428 tests across 68 files with both benchmark flags enabled. Type checking reported zero errors and warnings. The Kit alias deprecation still appears during setup. Both root and Pages-path builds succeeded. A fresh npm ci and Pages build were exercised in an isolated checkout.
+
+Browser results came from separate local runs. Core and checkers passed 57 cases with three intentional WebKit skips after migration. Import and PWA acceptance passed eight cases on a clean candidate build. The simulated sync pilot exposed an illegal fetch receiver during authentication. Binding the default fetch to the global object fixed it. Both pilot projects passed on rerun. See [import measurements](library-benchmark.md) and [mobile acceptance boundaries](offline-pwa.md). The deployed site, real accounts and production database were untouched.
+
+## Phase 105 extended candidate — acceptance boundaries
+
+The QR/LAN baseline at `850ba6f` passed all six workflows, including the separate LAN browser suite. Later work adds private proposals, shared annotations, remappable directional controls, two-stage voice sessions, presenter layouts, annotated study import/export, bot checkpoints and a configured HTTPS companion. The TLS candidate `b8edbc0` passed application validation, dependency audit, benchmark, major dependency checks and isolated sync. Browser acceptance was still running at review. A subsequent candidate adds synthetic speech/gamepad input tests, correct board orientation on distance panels and an HTTPS capability probe before sending the creation key. All final-head checks must pass; prior green builds are not a substitute.
+
+Release gates still open:
+
+- Repeat intermittent disconnected-origin WebKit navigation failures; preserve existing assertions and logs. Test actual iPhone Safari and installed Home Screen, with offline engine, cache/IndexedDB, storage and upgrade/restore scenarios.
+- Use physical phones and a shared display on trusted Wi-Fi. Scan QR codes, exercise each role, private proposals, annotations, comparison, game save/reset, disconnect/rejoin and stale commands. Record OS, browser, build and network isolation.
+- Test real microphone permission, recognition, TTS, ambient noise, PiP, focus loss and a paired controller. Synthetic input tests do not certify these APIs or hardware. Keyboard-style controls and typed commands remain fallbacks.
+- Verify actual Chess.com/Lichess imports and PGN/PDN exchange using authorized accounts and disposable data. Retain private backups and validate update/rollback against the existing beta.
+- HTTPS hosting is an opt-in pilot requiring trusted certificate, authorized host, network/security/cost review and cross-network acceptance. OpenSSL is needed for the ephemeral-certificate integration test. No public service, database or production sync changes. Keep the PR draft until release gates and owner approval are recorded.
+
+Deliberately deferred: durable room recovery/host migration, tournament clock/adjudication, automatic personal-puzzle history/scoring across rooms, physical checkers-specific gamepad/voice movement, and unrestricted public room creation. Manual group challenges do not write individual training records. This is a scoped local-first release candidate, not a claim that every optional enhancement or device is complete.

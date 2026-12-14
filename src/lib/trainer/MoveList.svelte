@@ -1,4 +1,5 @@
 <script lang="ts">
+ import {notationPixels,preferences} from '$lib/board/preferences';
 	import type { PlayedMove } from '$lib/game.svelte';
 	import { BADGE_LABEL, type FeedbackItem } from './trainer.svelte';
 
@@ -79,7 +80,7 @@
 	{/if}
 {/snippet}
 
-<ol class="moves" class:fixed bind:this={list}>
+<ol class="moves" class:fixed bind:this={list} style:--notation-size={notationPixels($preferences)+'px'}>
 	{#each rows as row (row.num)}
 		<li>
 			<span class="num">{row.num}.</span>
@@ -96,7 +97,7 @@
 		list-style: none;
 		max-height: 14rem;
 		overflow-y: auto;
-		font-size: 0.9rem;
+		font-size: var(--notation-size);
 	}
 
 	.moves.fixed {
@@ -105,7 +106,7 @@
 
 	.moves li {
 		display: grid;
-		grid-template-columns: 2rem 1fr 1fr;
+		grid-template-columns: 2rem minmax(0,1fr) minmax(0,1fr);
 		padding: 0.15rem 0.3rem;
 	}
 
@@ -131,6 +132,7 @@
 		padding: 0 0.25rem;
 		border-radius: 4px;
 		justify-content: flex-start;
+		overflow-wrap: anywhere;
 	}
 
 	button.san:hover {

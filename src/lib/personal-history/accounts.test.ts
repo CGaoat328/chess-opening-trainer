@@ -5,3 +5,6 @@ describe('shared accounts',()=>{
  it('supports unqualified and local display names',()=>{expect(formatAccounts(parseAccounts('Alice\nlocal:My Name'))).toBe('any:Alice\nlocal:My Name');});
  it('rejects unknown sources and invalid online usernames',()=>{expect(()=>parseAccounts('unknown:me')).toThrow();expect(safeAccounts('lichess:bad name')).toEqual([]);});
 });
+it('keeps imported checkers identities distinct from local names',()=>{
+ expect(formatAccounts(parseAccounts('pdn:Player One,local:Player One'))).toBe('pdn:Player One\nlocal:Player One');
+});

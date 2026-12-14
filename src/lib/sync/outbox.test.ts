@@ -37,3 +37,35 @@ describe('durable conflict handling',()=>{
   expect(await o.list(scope)).toEqual([pending]);
  });
 });
+
+it('refuses mixed owners, repeated cursors and malformed tombstones before ingest',async()=>{
+ const row={owner_id:'user-a',record_id:'one',revision:1,kind:'repertoire',deleted:true,payload:null};
+ for(const [after,rows] of [[null,[row,{...row,owner_id:'user-b',record_id:'two'}]],[null,[row,row]],['one',[row]],[null,[{...row,payload:'unexpected'}]]] as const){
+  const req=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:'user-a'})).mockResolvedValueOnce(Response.json(rows));
+  const transport=await connectTransport(config,'token','user-a',req);
+  await expect(transport.pull(after,25)).rejects.toThrow();
+ }
+});
+
+
+describe('exact cloud inspection',()=>{
+ const row={owner_id:'user-a',record_id:'line-1',revision:2,kind:'repertoire',deleted:true,payload:null};
+ it('reads a specific owner-scoped record without issuing a mutation',async()=>{
+  const req=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:'user-a'})).mockResolvedValueOnce(Response.json([row]));
+  const t=await connectTransport(config,'token','user-a',req);
+  expect(await t.inspect('line-1')).toEqual({kind:'repertoire',id:'line-1',revision:2,value:{deleted:true}});
+  const url=new URL(String(req.mock.calls[1][0]));
+  expect(url.searchParams.get('record_id')).toBe('eq."line-1"');
+  expect(url.searchParams.get('owner_id')).toBe('eq.user-a');
+  expect(req.mock.calls[1][1]?.method).toBeUndefined();
+ });
+ it('rejects other owners, IDs and duplicate results; missing remains missing',async()=>{
+  for(const rows of [[{...row,owner_id:'user-b'}],[{...row,record_id:'other'}],[row,row]]){
+   const req=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:'user-a'})).mockResolvedValueOnce(Response.json(rows));
+   const t=await connectTransport(config,'token','user-a',req);
+   await expect(t.inspect('line-1')).rejects.toThrow();
+  }
+  const req=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:'user-a'})).mockResolvedValueOnce(Response.json([]));
+  expect(await (await connectTransport(config,'token','user-a',req)).inspect('line-1')).toBeNull();
+ });
+});

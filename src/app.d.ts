@@ -2,6 +2,8 @@
 // for information about these interfaces
 declare global {
 	/** Injected at build time via Vite `define` (see vite.config.ts). */
+	const __APP_BASE__: string;
+	const __APP_CHANNEL__: 'preview' | 'standard';
 	const __APP_VERSION__: string;
 	const __GIT_SHA__: string;
 	const __BUILD_DATE__: string;
