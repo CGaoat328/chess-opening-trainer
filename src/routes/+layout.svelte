@@ -67,6 +67,9 @@
 		{#if activity}<span class="activity" title={activity}>{activity}</span>{/if}
   <nav id="primary-navigation" class:nav-open={navOpen} aria-label="Main navigation">
 			{#each navigation as group}
+{#if group.links.length===1}
+          <a class="direct-link" href={base+group.links[0].path} title={group.name} aria-label={group.name} aria-current={currentPath(group.links[0].path)?'page':undefined} onclick={()=>{closeMenus();navOpen=false;}}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></a>
+        {:else}
 				<details ontoggle={(event)=>{if(event.currentTarget.open)closeMenus(event.currentTarget);}} class:active={group.links.some(link=>currentPath(link.path))}>
 					<summary title={group.name} aria-label={group.name}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></summary>
 					<div class="menu">
@@ -75,6 +78,7 @@
 						{/each}
 					</div>
 				</details>
+        {/if}
 			{/each}
 		</nav>
   <button class="collapse-nav" disabled={!navReady} aria-label={navCollapsed?'Expand navigation':'Collapse navigation'} aria-expanded={!navCollapsed} onclick={()=>{closeMenus();navCollapsed=!navCollapsed;}}>{navCollapsed?'»':'«'}<span class="nav-label"> {navCollapsed?'Expand':'Collapse'}</span></button>
@@ -219,5 +223,9 @@ nav{gap:8px;align-items:center}nav details{position:relative}nav summary{padding
  .app-header nav .menu a{min-height:44px}
  main{padding-block:8px}
 }
-.update-note{color:var(--accent);font-weight:600}
+.direct-link{display:flex;align-items:center;gap:9px;padding:10px;min-height:44px;border-radius:6px;font-weight:600;box-sizing:border-box}
+ .direct-link[aria-current=page],.direct-link:hover{background:var(--panel-raised);color:var(--accent)}
+ @media(min-width:1200px){.nav-collapsed .direct-link{justify-content:center}}
+ @media(max-width:1199px){.direct-link{padding:8px}}
+ .update-note{color:var(--accent);font-weight:600}
 </style>

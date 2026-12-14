@@ -31,9 +31,8 @@ test('compact navigation names the current task and exposes Connect without losi
  const menu=page.getByRole('button',{name:'Main menu',exact:true});
  await menu.click();
  const nav=page.getByRole('navigation',{name:'Main navigation'});
- await nav.locator('summary[aria-label="Connect"]').click();
- await expect(nav.getByRole('link',{name:'Shared TV rooms'})).toHaveAttribute('href','/chess-opening-trainer/rooms');
- await page.keyboard.press('Escape');
+ await expect(nav.getByRole('link',{name:'Connect',exact:true})).toHaveAttribute('href','/chess-opening-trainer/rooms');
+ await expect(nav.getByRole('link',{name:'Statistics',exact:true})).toHaveAttribute('href','/chess-opening-trainer/statistics');
  await page.keyboard.press('Escape');
  await expect(menu).toBeFocused();
  await expect(page.locator('cg-board')).toBeVisible();

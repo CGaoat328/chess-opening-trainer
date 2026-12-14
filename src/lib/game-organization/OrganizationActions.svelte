@@ -7,15 +7,22 @@
 
  let {ids,position,bulk=false}:{ids:string[];position?:Bookmark;bulk?:boolean}=$props();
  let name=$state(''),tag=$state(''),collectionId=$state(''),busy=$state(false),message=$state('');
+ const fieldId=$props.id();
+ let nameError=$state(''),tagError=$state('');
+ let nameInput:HTMLInputElement,tagInput:HTMLInputElement;
+ function fieldError(field:'name'|'tag',error:string){
+  if(field==='name'){nameError=error;nameInput?.focus();}
+  else{tagError=error;tagInput?.focus();}
+ }
  let game=$derived(ids.length===1?$organization.games.find(row=>row.id===ids[0]):undefined);
  let savedPosition=$derived(!!position&&!!game?.bookmarks.some(mark=>bookmarkKey(mark)===bookmarkKey(position!)));
 
  onMount(watchOrganization);
  async function apply(edit:(data:Organization)=>void,success:string){
-  if(busy)return;
-  busy=true;
-  try{await editOrganization(edit);message=success;}
-  catch(e){message='Organization could not be saved. '+String(e);}
+  if(busy)return false;
+  busy=true;message='';
+  try{await editOrganization(edit);message=success;return true;}
+  catch(e){message='Organization could not be saved. '+String(e);return false;}
   finally{busy=false;}
  }
  function editGames(edit:(row:GameOrganization)=>void,success:string){
@@ -33,7 +40,9 @@
  }
  function createCollection(){
   const label=name.trim();
-  if(!label)return;
+  if(!label){fieldError('name','Enter a collection name.');return;}
+  if($organization.collections.some(entry=>entry.name.toLowerCase()===label.toLowerCase())){fieldError('name','A collection already has that name.');return;}
+  nameError='';
   const id=randomId();
   void apply(data=>{
    if(data.collections.some(entry=>entry.name.toLowerCase()===label.toLowerCase()))throw Error('A collection already has that name.');
@@ -52,10 +61,12 @@
  }
  function addTag(){
   const text=tag.trim();
-  if(!text)return;
+  if(!text){fieldError('tag','Enter a tag name.');return;}
+  if(ids.length&&ids.every(id=>$organization.games.find(row=>row.id===id)?.tags.some(value=>value.toLowerCase()===text.toLowerCase()))){fieldError('tag','This tag is already added.');return;}
+  tagError='';
   void editGames(row=>{
    if(!row.tags.some(value=>value.toLowerCase()===text.toLowerCase()))row.tags.push(text);
-  },'Tag added.');
+  },'Tag added.')?.then(saved=>{if(saved)tag='';});
  }
  function toggleBookmark(){
   const mark=position?{...position}:undefined;
@@ -79,8 +90,9 @@
  {#if $organizationError}<p role="alert">{$organizationError}</p>{/if}
  {#if bulk}<p>{ids.length} selected</p>{/if}
  <div class="actions">
-  <label>New collection <input maxlength="80" bind:value={name}/></label>
-  <button onclick={createCollection} disabled={busy||!name.trim()}>Create collection</button>
+  <div class="field"><label>New collection <input maxlength="80" bind:this={nameInput} bind:value={name} oninput={()=>nameError=''} aria-invalid={!!nameError} aria-describedby={nameError?fieldId+'-name-error':undefined}/></label>
+   {#if nameError}<span class="field-error" id={fieldId+'-name-error'} role="alert">{nameError}</span>{/if}</div>
+  <button onclick={createCollection} disabled={busy||!!$organizationError}>Create collection</button>
  </div>
  <fieldset disabled={busy||!ids.length||!!$organizationError}>
   <div class="actions">
@@ -101,8 +113,9 @@
    </div>
   {/if}
   <div class="actions">
-   <label>Tag <input maxlength="40" bind:value={tag}/></label>
-   <button onclick={addTag} disabled={!tag.trim()}>Add tag</button>
+   <div class="field"><label>Tag <input maxlength="40" bind:this={tagInput} bind:value={tag} oninput={()=>tagError=''} aria-invalid={!!tagError} aria-describedby={tagError?fieldId+'-tag-error':undefined}/></label>
+    {#if tagError}<span class="field-error" id={fieldId+'-tag-error'} role="alert">{tagError}</span>{/if}</div>
+   <button onclick={addTag}>Add tag</button>
    {#each game?.tags??[] as item (item)}
     <button onclick={()=>editGames(row=>row.tags=row.tags.filter(value=>value!==item),'Tag removed.')} aria-label={'Remove tag '+item}>{item} ×</button>
    {/each}
@@ -112,7 +125,7 @@
  {#if game?.bookmarks.length}
   <ul aria-label="Saved positions">
    {#each game.bookmarks as mark (bookmarkKey(mark))}
-    <li><a href={bookmarkLink(game.id,mark)} data-sveltekit-reload>{mark.kind==='chess'?'Ply':'Turn'} {mark.ply} · {mark.side}{mark.branch!==undefined&&mark.branch>=0?' · Variation '+(mark.branch+1):''}</a></li>
+    <li><a href={bookmarkLink(game.id,mark)} data-sveltekit-reload>{mark.ply===0?'Starting position':(mark.kind==='chess'?'Ply ':'Turn ')+mark.ply} · {mark.side}{mark.branch!==undefined&&mark.branch>=0?' · Variation '+(mark.branch+1):''}</a></li>
    {/each}
   </ul>
  {/if}
@@ -126,6 +139,10 @@
  .actions{display:flex;align-items:end;gap:6px;flex-wrap:wrap;margin-block:6px}
  label{display:grid;min-width:0;gap:3px;max-width:100%}
  input,select,button{max-width:100%;font:inherit;color:inherit;background:var(--panel-raised);border:1px solid var(--border);border-radius:5px;padding:6px;min-height:36px}
+ .field{min-width:0;flex:1 1 140px;display:grid;gap:4px}
+ .field input{width:100%;box-sizing:border-box}
+ .field input[aria-invalid=true]{border-color:#e27d7d;outline:1px solid #e27d7d}
+ .field-error{font-size:12px;color:#e99a9a;overflow-wrap:anywhere}
  p,li{overflow-wrap:anywhere}
  a{color:var(--accent)}
 </style>

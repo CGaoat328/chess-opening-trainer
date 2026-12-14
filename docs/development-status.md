@@ -7,6 +7,13 @@
 | Current revision | `git log -1 --format='%H %s'` gives the exact tip including this ledger. Use [PR checks](https://github.com/CGaoat328/chess-opening-trainer/pull/21/checks) for that SHA. A documentation commit cannot embed its own hash. |
 | Active package | Assignment 05 position cards on draft #21. Owner-device acceptance is tracked separately. |
 
+## Assignment 06 · owner usability checkpoint (integration checks pending)
+
+- Based on owner laptop testing: half-screen Train appearance accepted; PGN import and repeat deduplication, organization actions, combined synthetic statistics, FixtureB filtering and two PDN imports observed. These observations do not close D1–D8.
+- Single-destination navigation links go directly to Statistics and Connect. Normal Statistics entry starts with all accounts; browser history snapshots retain the selected scope. Library records expose existing Event/Opening metadata and explicit chess/checkers and outcome labels. No guessed opening classifications, changes to original files, storage migration or extra dependencies.
+- Organization controls follow the replay board rather than preceding it. Blank and duplicate collection/tag inputs show a field-specific error; valid tag creation clears the text. Import panel collapses on returning to a populated library. Checkbox alignment improved. Existing CI scenarios extended for inline validation, record identity and navigation.
+- Next: review CI on the new head, then validate the revised library at owner half/quarter widths; continue selected-ply card and interoperability acceptance, native sharing, real account reconciliation and physical recovery. Existing WebKit incidents remain open. Release and production synchronization remain unauthorized.
+
 ## Assignment 05 checkpoint
 
 - Local chess Play and the active Train workspace now open the shared card editor at the current board or viewed ply. The question PNG stays the same when answers are added. Each answer PNG uses the selected legal line and includes its SAN and optional explanation.

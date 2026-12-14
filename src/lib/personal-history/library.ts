@@ -9,7 +9,25 @@ export function playMode(game:Game){
 export type Filters={mode:keyof typeof playModes;from:string;to:string;query:string;kind:string;source:string;side:string;result:string;speed:string;year:string;sort:'newest'|'oldest'|'imported'|'opening'};
 export const defaults:Filters={mode:'all',from:'',to:'',query:'',kind:'all',source:'all',side:'all',result:'all',speed:'all',year:'all',sort:'newest'};
 export function validDate(raw:string){const d=raw.replaceAll('.','-');if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return '';const time=Date.parse(d+'T00:00:00Z');return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===d?d:'';}
-export function indexLibrary(games:Game[],accounts:Account[]):LibraryRow[]{return games.map(game=>{const side=owner(game,accounts),known=side==='white'||side==='black';const h=game.variant==='checkers'?{}:tags(game.pgn);return {game,side,result:known?outcome(game,side):'unassigned',speed:game.variant==='checkers'?'unknown':speedOf(game),date:validDate(game.date),search:[game.white,game.black,game.opening,game.eco,game.source,h.Event,h.Site,game.url].filter(Boolean).join(' ').toLowerCase()};});}
+/** Human-readable identity from existing record metadata, not a guessed opening. */
+export function gameTitle(game:Game){
+ const event=tags(game.variant==='checkers'?(game.pdn??game.pgn):game.pgn).Event?.trim();
+ if(game.variant==='checkers')return game.startFen?'Custom checkers position':event&&event!=='?'?event:'English checkers game';
+ const opening=game.opening.trim();
+ if(opening)return opening;
+ if(event&&event!=='?')return event;
+ return game.eco?'Chess game · '+game.eco:game.white+' – '+game.black;
+}
+export function gameResultLabel(game:Game,owned:string){
+ if(owned==='win')return 'Win';
+ if(owned==='loss')return 'Loss';
+ if(game.result==='1/2-1/2')return 'Draw';
+ if(game.result==='*')return 'Unfinished / unknown';
+ if(game.result==='1-0')return game.variant==='checkers'?'Black wins':'White wins';
+ if(game.result==='0-1')return game.variant==='checkers'?'White wins':'Black wins';
+ return 'Unknown result';
+}
+export function indexLibrary(games:Game[],accounts:Account[]):LibraryRow[]{return games.map(game=>{const side=owner(game,accounts),known=side==='white'||side==='black';const h=game.variant==='checkers'?{}:tags(game.pgn);return {game,side,result:known?outcome(game,side):'unassigned',speed:game.variant==='checkers'?'unknown':speedOf(game),date:validDate(game.date),search:[game.white,game.black,game.opening,game.eco,game.source,gameTitle(game),h.Event,h.Site,game.url].filter(Boolean).join(' ').toLowerCase()};});}
 export function filterLibrary(rows:LibraryRow[],f:Filters){
  const words=f.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
  const matches=rows.filter(r=>

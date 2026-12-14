@@ -1838,10 +1838,17 @@ test('organizes originals, restores bookmarks and transfers organization without
  const pgn='[Event "Organization fixture"]\n[White "Owner"]\n[Black "Guest"]\n[Result "1-0"]\n\n1. e4 e5 1-0';
  await page.locator('input[type=file]').setInputFiles({name:'fixture.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
  await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await expect(page.locator('.game').filter({hasText:'Owner'})).toContainText('Organization fixture');
  await page.locator('.game').filter({hasText:'Owner'}).click();
  await page.getByRole('button',{name:'1. e4',exact:true}).click();
  const organize=(name='Organize game')=>page.getByText(name,{exact:true});
  await organize().click();
+ await page.getByRole('button',{name:'Create collection',exact:true}).click();
+ await expect(page.getByText('Enter a collection name.',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('New collection',{exact:true})).toBeFocused();
+ await page.getByRole('button',{name:'Add tag',exact:true}).click();
+ await expect(page.getByText('Enter a tag name.',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('Tag',{exact:true})).toBeFocused();
  for(const name of ['Study set','Opening set']){
   await page.getByLabel('New collection',{exact:true}).fill(name);
   await page.getByRole('button',{name:'Create collection',exact:true}).click();
@@ -1854,6 +1861,7 @@ test('organizes originals, restores bookmarks and transfers organization without
   await page.getByLabel('Tag',{exact:true}).fill(tag);
   await page.getByRole('button',{name:'Add tag',exact:true}).click();
   await expect(page.getByRole('button',{name:'Remove tag '+tag})).toBeVisible();
+   await expect(page.getByLabel('Tag',{exact:true})).toHaveValue('');
  }
  await page.getByRole('button',{name:'Bookmark this position',exact:true}).click();
  await expect(page.getByRole('link',{name:'Ply 1 · white',exact:true})).toBeVisible();

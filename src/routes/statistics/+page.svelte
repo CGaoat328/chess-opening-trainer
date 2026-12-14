@@ -22,11 +22,13 @@
  let scoped=$derived(identity?rows.filter(row=>selectedAccount&&
   (selectedAccount.source==='any'||selectedAccount.source===row.game.source)&&
   (row.side==='white'?row.game.white:row.game.black).toLowerCase()===selectedAccount.username.toLowerCase()):rows);
+ let restoredHistory=false;
  snapshot({
-  id:'statistics-history-v1',
-  capture:()=>({groupSelection,drillPage,groupPage,opening,seriesKey}),
-  restore(view:{groupSelection:string;drillPage:number;groupPage:number;opening:string;seriesKey:string}){
-   ({groupSelection,drillPage,groupPage,opening,seriesKey}=view);
+  id:'statistics-history-v2',
+  capture:()=>({groupSelection,drillPage,groupPage,opening,seriesKey,identity,filters:{...filters},from,to,priorFrom,priorTo,dimension,groupQuery}),
+  restore(view:{groupSelection:string;drillPage:number;groupPage:number;opening:string;seriesKey:string;identity:string;filters:Filters;from:string;to:string;priorFrom:string;priorTo:string;dimension:string;groupQuery:string}){
+   restoredHistory=true;
+   ({groupSelection,drillPage,groupPage,opening,seriesKey,identity,filters,from,to,priorFrom,priorTo,dimension,groupQuery}=view);
   }
  });
  let baseMatching=$derived(filterLibrary(scoped,filters));
@@ -59,12 +61,12 @@
    ...(search?visibleGroups:groups).map(({key,counts:c})=>[key,c.games,c.wins,c.draws,c.losses,c.unknown,pct(c),completed(c),pct(c,winRate),...scope])
   ];
   const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='chess-statistics-'+dimension+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
- async function refresh(){busy=true;error='';try{accounts=safeAccounts(readAccounts());games=await readLibraryIndex();libraryRevision++;}catch(e){error=String(e);}finally{busy=false;}}
+ async function refresh(){busy=true;error='';try{accounts=safeAccounts(readAccounts());if(identity&&!accounts.some(a=>JSON.stringify([a.source,a.username])===identity))identity='';games=await readLibraryIndex();libraryRevision++;}catch(e){error=String(e);}finally{busy=false;}}
  onMount(()=>{
   // refresh reads account identities synchronously before loading the library.
   void refresh();
   const saved=statisticsView(accounts.map(a=>JSON.stringify([a.source,a.username])));
-  if(saved)({filters,identity,from,to,priorFrom,priorTo,dimension,groupQuery}=saved);
+  if(saved&&!restoredHistory)({filters,from,to,priorFrom,priorTo,dimension,groupQuery}=saved);
   function remember(){rememberView('statistics',{filters,identity,from,to,priorFrom,priorTo,dimension,groupQuery});}
   window.addEventListener('pagehide',remember);
   return ()=>{window.removeEventListener('pagehide',remember);remember();};
