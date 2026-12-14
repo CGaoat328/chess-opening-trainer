@@ -8,7 +8,11 @@
  import type {LibraryRow} from '$lib/personal-history/library';
  import {prepareReview,applyReview,type ReviewPack} from './targeted-review';
  import {editOrganization} from '$lib/game-organization/storage';
- import {engineMetrics,type MoveMetrics,type ErrorExample,type Group} from './engine-metrics';
+ import {engineMetrics,MOVE_GRADES,type MoveMetrics,type ErrorExample,type Group} from './engine-metrics';
+ const gradeLabels={great:'Great',best:'Best',excellent:'Excellent',good:'Good',inaccuracy:'Inaccuracies',miss:'Misses',mistake:'Mistakes',blunder:'Blunders'};
+ let outcomeView=$state<'comebacks'|'lost'|null>(null),outcomePage=$state(0);
+ let outcomeGames=$derived.by(()=>outcomeView==='comebacks'?summary.comebackGames:outcomeView==='lost'?summary.lostAdvantageGames:[]);
+ function selectOutcome(view:'comebacks'|'lost'){outcomeView=outcomeView===view?null:view;outcomePage=0;}
  let {rows,libraryRows,revision}:{rows:LibraryRow[];libraryRows:LibraryRow[];revision:number}=$props();
  let reported=$state.raw(new Set<string>());
  let saved=$state.raw<SavedReport[]>([]),loadedRevision=$state(-1),loadedQuality=$state<Quality|null>(null),loading=$state(false),message=$state(''),quality=$state<Quality>(100),dimension=$state<'phases'|'openings'|'numbers'|'months'>('phases');
@@ -44,6 +48,7 @@
  function avg(n:number,d:number){return d?(n/d).toFixed(1):'—';}
  function cp(g:MoveMetrics){return avg(g.cpLoss,g.cpPairs);}
  async function load(){
+  outcomeView=null;outcomePage=0;
   const job=++token,version=revision,budget=quality;loading=true;message='';saved=[];loadedRevision=-1;loadedQuality=null;
   try{
    const ids=[...new Set(libraryRows.map(r=>r.game.id))],valid:SavedReport[]=[],candidates=new Set<string>();
@@ -64,7 +69,7 @@
   finally{if(alive&&job===token){loading=false;if(version!==revision||budget!==quality)message='Library or search budget changed. Load analysis again.';}}
  }
  function cancel(){token++;loading=false;message='Report check cancelled. No data changed.';}
- function changeQuality(){cancel();saved=[];loadedRevision=-1;loadedQuality=null;selected='';message='Load saved analysis for this search budget.';}
+ function changeQuality(){outcomeView=null;outcomePage=0;cancel();saved=[];loadedRevision=-1;loadedQuality=null;selected='';message='Load saved analysis for this search budget.';}
  onDestroy(()=>{alive=false;token++;});
 </script>
 <section class="panel">
@@ -77,6 +82,17 @@
   <p class="muted">{summary.eligible-summary.covered-invalid} games have no saved report at this budget. {invalid} saved reports could not be verified.</p>
   <p class="muted">{summary.book} book moves and {summary.ungraded} unavailable/invalid own move evaluations excluded. Centipawn loss uses {summary.total.cpPairs} finite non-mate evaluation pairs only; improvements count as zero loss. Mean move accuracy is not the app's weighted game accuracy. Search budget and position classification affect results.</p>
   {#if summary.total.moves}
+   <details class="analytics-detail"><summary>Move quality · {summary.total.errors} serious errors</summary>
+    <div class="grade-list">{#each MOVE_GRADES as grade}<div><span>{gradeLabels[grade]}</span><progress max={summary.total.moves} value={summary.qualityCounts[grade]} aria-label={gradeLabels[grade]}></progress><strong>{summary.qualityCounts[grade]}</strong></div>{/each}<div><span>Book moves</span><span></span><strong>{summary.book}</strong></div></div>
+    <p class="muted">App-defined classifications from verified engine reports. Great moves identify a critical best move; brilliant moves are not graded by the current engine model.</p>
+   </details>
+   <h3>Comebacks and conversion</h3>
+   <div class="metrics outcome-metrics"><button aria-pressed={outcomeView==='comebacks'} onclick={()=>selectOutcome('comebacks')}><span>Wins from disadvantage</span><strong>{summary.disadvantage.wins}</strong><small>View games</small></button><button aria-pressed={outcomeView==='lost'} onclick={()=>selectOutcome('lost')}><span>Losses from advantage</span><strong>{summary.advantage.losses}</strong><small>View games</small></button></div>
+   {#if outcomeView}<section aria-label="Outcome game evidence"><h4>{outcomeView==='comebacks'?'Wins from disadvantage':'Losses from advantage'}</h4>
+   <p class="muted">First qualifying position on your turn in each game. Threshold: ±2 pawns or a mate evaluation. Open the actual saved game at that position.</p>
+   {#each outcomeGames.slice(outcomePage*20,outcomePage*20+20) as game (game.gameId)}<p><a href={base+'/analysis?'+new URLSearchParams({game:game.gameId,ply:String(game.ply),fen:game.fen,side:game.side})}>{game.date||'Undated'} · vs {game.opponent} · Review position</a></p>{:else}<p>No matching games in the current results.</p>{/each}
+   {#if outcomeGames.length>20}<div class="row"><button disabled={outcomePage===0} onclick={()=>outcomePage--}>Previous</button><span>{outcomePage*20+1}–{Math.min((outcomePage+1)*20,outcomeGames.length)} of {outcomeGames.length}</span><button disabled={(outcomePage+1)*20>=outcomeGames.length} onclick={()=>outcomePage++}>Next</button></div>{/if}
+   </section>{/if}
    <h3>Performance breakdown</h3><label>Group engine performance by <select bind:value={dimension} onchange={()=>selected=''}><option value="phases">Game phase</option><option value="openings">Opening</option><option value="numbers">Move number</option><option value="months">Month</option></select></label>
    <div class="table"><table><thead><tr><th>Group</th><th>Moves</th><th>Errors</th><th>Error rate</th><th>Mean CPL</th><th>CP pairs</th><th>Mean accuracy</th></tr></thead><tbody>{#each groups as g (g.key)}<tr><td><button aria-pressed={selected===g.key} onclick={()=>selected=g.key}>{g.key}</button></td><td>{g.moves}</td><td>{g.errors}</td><td>{pct(g.errors,g.moves)}</td><td>{cp(g)}</td><td>{g.cpPairs}</td><td>{avg(g.accuracySum,g.moves)}</td></tr>{/each}</tbody></table></div>
    <p class="muted">Phase is a heuristic based on non-pawn material and elapsed plies; serious errors are saved miss, mistake and blunder classifications.</p>
@@ -89,4 +105,5 @@
 </section>
 <style>
  .panel{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px;margin:12px 0;min-width:0}.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h2{font-size:18px;margin:4px 0}h3{font-size:16px;margin:16px 0 8px}p{line-height:1.45;margin:8px 0}.muted,small{font-size:13px;color:var(--text-dim)}label{display:grid;gap:4px;font-size:13px;margin:8px 0;max-width:320px}button,select{font:inherit;color:inherit;background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;max-width:100%}button[aria-pressed=true]{border-color:var(--accent)}button:disabled{opacity:.5}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.metrics div{display:grid;gap:5px;background:var(--panel-raised);padding:10px;border-radius:6px}.metrics span{font-size:13px;color:var(--text-dim)}.metrics strong{font-size:22px;font-variant-numeric:tabular-nums}.table{overflow:auto;max-height:420px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:8px;border-bottom:1px solid var(--border);text-align:left}td button{text-align:left;overflow-wrap:anywhere}a{color:var(--accent)}
+ .analytics-detail{margin:12px 0;border:1px solid var(--border);padding:10px;border-radius:8px}.analytics-detail summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650}.grade-list{display:grid;gap:6px}.grade-list>div{display:grid;grid-template-columns:minmax(90px,1fr) minmax(40px,2fr) auto;gap:8px;align-items:center;font-size:13px}.grade-list progress{width:100%;height:10px;accent-color:var(--accent)}.outcome-metrics button{display:grid;gap:5px;text-align:left;min-height:88px}.outcome-metrics button strong{font-size:22px}.outcome-metrics button span{font-size:13px;color:var(--text-dim)}
 </style>
