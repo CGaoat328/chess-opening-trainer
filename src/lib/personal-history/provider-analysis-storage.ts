@@ -28,3 +28,16 @@ export async function saveProviderAnalysis(row:ProviderAnalysis){
   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error??Error('Annotation save aborted'));tx.onerror=()=>reject(tx.error);
  });}finally{db.close();}
 }
+
+/** Bounded read of annotation sidecars for the selected library population. */
+export async function readProviderAnalyses(ids:string[]):Promise<ProviderAnalysis[]>{
+ const keys=[...new Set(ids)];
+ if(keys.length>128)throw Error('Provider annotation batch exceeds 128 games.');
+ if(!keys.length)return [];
+ const db=await openDb();
+ try{return await new Promise<ProviderAnalysis[]>((resolve,reject)=>{
+  const tx=db.transaction('annotations','readonly'),store=tx.objectStore('annotations'),rows:ProviderAnalysis[]=[];
+  tx.oncomplete=()=>resolve(rows);tx.onabort=()=>reject(tx.error??Error('Annotation scan interrupted'));tx.onerror=()=>reject(tx.error);
+  for(const key of keys){const req=store.get(key);req.onsuccess=()=>{if(req.result)rows.push(req.result as ProviderAnalysis);};}
+ });}finally{db.close();}
+}

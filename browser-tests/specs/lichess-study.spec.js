@@ -69,4 +69,16 @@ test('retrieve matching existing public Lichess analysis without replacing origi
  await page.locator('button.game').filter({hasText:'Provider fixture'}).click();
  await expect(page.getByText('Existing PGN evaluations · 2/3 positions',{exact:true})).toBeVisible();
  expect(calls).toBe(1);
+ await page.evaluate(()=>localStorage.setItem('personal-explorer-accounts','lichess:A'));
+ await page.goto('./statistics');
+ const panel=page.getByRole('region',{name:'Analysis coverage',exact:true});
+ await panel.getByRole('button',{name:'Check analysis coverage'}).click();
+ await expect(panel.getByText('Coverage checked for 1 selected games. No data changed.',{exact:true})).toBeVisible();
+ await expect(panel.locator('[data-coverage="partial"]')).toHaveText('1');
+ await expect(panel.locator('[data-coverage="local"]')).toHaveText('0');
+ await panel.getByLabel('Coverage category').selectOption('partial');
+ await expect(panel.getByRole('row').filter({hasText:'A – B'})).toContainText('2/3 PGN positions');
+ await page.getByLabel('Game population').selectOption('rated');
+ await expect(panel.getByText('Selection changed. Check coverage again for the current filters.',{exact:true})).toBeVisible();
+ expect(calls).toBe(1);
 });
