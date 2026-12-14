@@ -1,5 +1,5 @@
 import {tags,type Game} from '$lib/personal-history/history';
-import {owner,outcome,speedOf,counts,type Counts} from '$lib/personal-explorer/index';
+import {owner,outcome,speedOf,counts,selectPersonalGames,type Counts} from '$lib/personal-explorer/index';
 import type {Account} from '$lib/personal-history/accounts';
 import type {Puzzle} from '$lib/personal-puzzles/model';
 import {dueOrder,type Progress} from '$lib/personal-puzzles/schedule';
@@ -8,8 +8,8 @@ export type RatingSeries={key:string;source:string;username:string;speed:string;
 export function gameDay(date:string):string|null{const s=date.replaceAll('.','-');if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const d=new Date(s+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s?s:null;}
 export function personalStats(games:Game[],accounts:Account[],now=Date.now()){
  const totals=counts(),recent=counts(),series=new Map<string,{source:string;username:string;speed:string;days:Map<string,{sum:number;min:number;max:number;games:number}>;games:number}>();
- const eligible:Game[]=[];const cutoff=new Date(now-29*86400000).toISOString().slice(0,10),today=new Date(now).toISOString().slice(0,10);
- for(const g of games){if(g.variant==='checkers')continue;const side=owner(g,accounts);if(side!=='white'&&side!=='black')continue;const h=tags(g.pgn);if(!['standard','chess','normal'].includes((h.Variant||'Standard').toLowerCase()))continue;eligible.push(g);
+ const {eligible,audit}=selectPersonalGames(games,accounts);const cutoff=new Date(now-29*86400000).toISOString().slice(0,10),today=new Date(now).toISOString().slice(0,10);
+ for(const g of eligible){const side=owner(g,accounts);if(side!=='white'&&side!=='black')continue;const h=tags(g.pgn);
   const result=outcome(g,side);const tally=(c:Counts)=>{c.games++;if(result==='win')c.wins++;else if(result==='loss')c.losses++;else if(result==='draw')c.draws++;else c.unknown++;};tally(totals);
   const day=gameDay(g.date);if(day&&day>=cutoff&&day<=today)tally(recent);
   const value=side==='white'?h.WhiteElo:h.BlackElo,username=side==='white'?g.white:g.black;
@@ -17,7 +17,7 @@ export function personalStats(games:Game[],accounts:Account[],now=Date.now()){
   const rating=Number(value),speed=speedOf(g),key=JSON.stringify([g.source,username.toLowerCase(),speed]);const group=series.get(key)||{source:g.source,username,speed,days:new Map(),games:0};const d=group.days.get(day)||{sum:0,min:rating,max:rating,games:0};d.sum+=rating;d.min=Math.min(d.min,rating);d.max=Math.max(d.max,rating);d.games++;group.days.set(day,d);group.games++;series.set(key,group);
  }
  const ratings:RatingSeries[]=[...series].map(([key,s])=>({key,source:s.source,username:s.username,speed:s.speed,games:s.games,days:[...s.days].sort(([a],[b])=>a.localeCompare(b)).map(([date,d])=>({date,average:Math.round(d.sum/d.games),min:d.min,max:d.max,games:d.games}))})).sort((a,b)=>b.games-a.games||a.key.localeCompare(b.key));
- return {totals,recent,ratings,eligible};
+ return {totals,recent,ratings,eligible,audit};
 }
 export type Task={label:string;description:string;path:string};
 export function trainingPlan(input:{accounts:number;games:number;analyzed:number;lines:number;puzzles:Puzzle[];progress:Map<string,Progress>;now:number}):{due:number;newCount:number;reviewed:number;tasks:Task[]}{

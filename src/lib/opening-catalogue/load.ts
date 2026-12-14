@@ -1,4 +1,4 @@
-import {base} from '$app/paths';
+import {base} from '$lib/base';
 import {buildCatalogue,type Catalogue} from './catalogue';
 import {readIndex,writeIndex} from './cache';
 let pending:Promise<Catalogue>|undefined;

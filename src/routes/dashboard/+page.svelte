@@ -1,11 +1,16 @@
 <script lang="ts">
  import {onMount} from 'svelte';
  import TrainingLog from '$lib/training-dashboard/TrainingLog.svelte';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import {loadDashboard} from '$lib/training-dashboard/load';
  import {score} from '$lib/personal-explorer/index';
  import type {Counts} from '$lib/personal-explorer/index';
  import type {RatingDay} from '$lib/training-dashboard/model';
+ import {DIMENSIONS,type Dimension} from '$lib/training-dashboard/performance';
+ import DailyPractice from '$lib/training-dashboard/DailyPractice.svelte';
+ import ProgressTrends from '$lib/training-dashboard/ProgressTrends.svelte';
+ let dimension=$state<Dimension>('account');
+ let showAllGroups=$state(false);
  let data=$state.raw<Awaited<ReturnType<typeof loadDashboard>>|null>(null),busy=$state(false),error=$state(''),seriesKey=$state(''),alive=true;
  let series=$derived(data?.ratings.find(s=>s.key===seriesKey)||data?.ratings[0]);
  let days=$derived(series?.days.slice(-90)||[]);
@@ -27,17 +32,41 @@
   <div class="metric"><span>Previously studied, due</span><strong>{data.plan.due}</strong><small>{data.plan.newCount} new exercises available</small></div>
   <div class="metric"><span>Repertoire lines</span><strong>{data.lines}</strong><small>White and Black</small></div>
  </div>
+ <p class="muted">Library: {data.audit.libraryRecords} records · {data.audit.duplicates} duplicates · {data.audit.checkers} checkers · {data.audit.unsupported} nonstandard chess · {data.audit.unmatched} unmatched · {data.audit.ambiguous} between selected accounts (excluded from personal scores). {data.populationExcluded} additional games excluded by personal population (bots, friends, local or explicit casual). <a href={base+'/community'}>Manage opponent classifications</a>.</p>
+ <p class="muted">Analysis coverage: {data.analyzed} verified · {data.coverage.pending} without a saved report · {data.coverage.unverified} with only stale or invalid reports. Failed attempts without a report are not distinguishable from pending games.</p>
+ <section class="panel"><h2>Prepare your next training session</h2>
+ {#if !data.accounts}<p>Add your public playing accounts so the dashboard can identify your own games.</p><a class="task" href={base+'/accounts'}><strong>Add accounts</strong></a>
+ {:else if !data.totals.games}<p>Import games matching your saved identities to start personalized training.</p><a class="task" href={base+'/my-games'}><strong>Import games</strong></a>
+ {:else if data.coverage.pending||data.coverage.unverified}<p>{data.coverage.pending+data.coverage.unverified} matching games need verified analysis. Start with a small session on your phone to build your personal exercise library.</p><a class="task" href={base+'/bulk-analysis'}><strong>Analyze pending games</strong></a>
+ {:else}<p>Matching games have verified reports. Continue your practice or import newer games.</p><a class="task" href={base+'/my-games'}><strong>Update game history</strong></a>{/if}
+ </section>
  <TrainingLog due={data.plan.due} fresh={data.plan.newCount}/>
+ <DailyPractice candidates={data.candidates} evidence={data.sessionEvidence} {refresh} refreshing={busy}/>
  <div class="layout">
   <section class="panel"><h2>Suggested training today</h2><p class="muted">Recommendations reflect your local data, not a claim about your skill level.</p>{#each data.plan.tasks as task}<a class="task" href={base+task.path}><strong>{task.label}</strong><span>{task.description}</span></a>{/each}</section>
   <section class="panel"><h2>Game results</h2><table><thead><tr><th>Period</th><th>W / D / L</th><th>Score</th></tr></thead><tbody>{#each [{label:'All saved',c:data.totals},{label:'Last 30 UTC dates',c:data.recent}] as row}<tr><td>{row.label}</td><td>{row.c.wins} / {row.c.draws} / {row.c.losses}</td><td>{scoreText(row.c)}</td></tr>{/each}</tbody></table><p class="muted">Score = wins plus half of draws divided by finished games. Unfinished / unknown results excluded from score: {data.totals.unknown} all-time.</p><h2>Puzzle review progress</h2><p>{data.plan.reviewed} of {data.puzzles} current exercises reviewed · {data.reviewTotals.reviews} recorded reviews</p><p>{data.reviewTotals.solved} solved attempts ({pct(data.reviewTotals.solved,data.reviewTotals.reviews)}) · {data.reviewTotals.wrong} incorrect moves · {data.reviewTotals.hints} hints</p><p class="muted">Solved includes assisted attempts; this is not a rating estimate.</p></section>
  </div>
- <section class="panel"><h2>Personalized curriculum</h2><p class="muted">Based on your currently matched games with valid analysis, and saved opening drills. Frequency is observed mistakes, not an error rate or proof of weakness.</p>
+ <section class="panel"><h2>History breakdown</h2>
+ <p class="muted">Each view counts the same reconciled games once. Rating bands are separated by platform and estimated time control. Only the highest-quality verified report per game contributes graded moves; book moves and opponent decisions are excluded.</p>
+ <label>Group by <select bind:value={dimension} onchange={()=>showAllGroups=false}>{#each DIMENSIONS as d}<option value={d}>{d==='rating'?'Rating band':d==='speed'?'Time control':d==='color'?'Playing side':d==='month'?'Game month':'Account'}</option>{/each}</select></label>
+ <div class="scroll"><table><thead><tr><th>Group</th><th>Games</th><th>W / D / L</th><th>Score</th><th>Verified</th><th>Missing / unverified</th><th>Serious errors / graded moves</th></tr></thead><tbody>
+ {#each (showAllGroups?data.performance.groups[dimension]:data.performance.groups[dimension].slice(0,20)) as row (row.key)}
+ <tr><td>{row.label}</td><td>{row.games}</td><td>{row.wins} / {row.draws} / {row.losses}</td><td>{scoreText(row)}</td><td>{row.verified} ({pct(row.verified,row.games)})</td><td>{row.pending} / {row.unverified}</td><td>{row.errors} / {row.graded} ({pct(row.errors,row.graded)})</td></tr>
+ {:else}<tr><td colspan="7">No matched games.</td></tr>{/each}
+ </tbody></table></div>
+ {#if data.performance.groups[dimension].length>20}<button onclick={()=>showAllGroups=!showAllGroups}>{showAllGroups?'Show first 20':'Show all '+data.performance.groups[dimension].length+' groups'}</button>{/if}
+ <p class="muted">{data.performance.unknownDate} games have missing, invalid or future dates. Verified reports by search budget: {data.performance.qualityCounts[100]} quick · {data.performance.qualityCounts[300]} standard · {data.performance.qualityCounts[800]} deep. Small samples and mixed search budgets limit comparisons.</p>
+ <h3>Errors by game phase</h3><p class="muted">Misses, mistakes and blunders divided by your graded moves. Phase uses the existing move-count and material heuristic. These are observed rates, not diagnoses or predictions.</p>
+ <div class="scroll"><table><thead><tr><th>Phase</th><th>Games</th><th>Errors / moves</th><th>Error rate</th><th>Example positions</th></tr></thead><tbody>
+ {#each data.performance.phases as row (row.label)}<tr><td>{row.label}</td><td>{row.games}</td><td>{row.errors} / {row.graded}</td><td>{pct(row.errors,row.graded)}</td><td>{#each row.examples as e (e.gameId+'|'+e.ply)}<div><a href={base+'/analysis?game='+encodeURIComponent(e.gameId)+'&ply='+e.ply}>{e.played} · {e.quality}</a></div>{:else}—{/each}</td></tr>{:else}<tr><td colspan="5">No verified graded moves yet.</td></tr>{/each}
+ </tbody></table></div></section>
+ <section class="panel" aria-labelledby="curriculum-heading"><h2 id="curriculum-heading">Personalized curriculum</h2><p class="muted">Based on your currently matched games with valid analysis, and saved opening drills. Frequency is observed mistakes, not an error rate or proof of weakness.</p>
  <h3>Recurring mistake themes</h3>{#each data.recommendations.themes as t}<a class="task" href={base+'/personal-puzzles?theme='+encodeURIComponent(t.theme)}><strong>{t.label}</strong><span>{t.occurrences} occurrences · {t.positions} unique positions · {t.due} due · {t.newCount} new · {t.struggling} struggling</span></a>{:else}<p>No analyzed mistake themes available yet.</p>{/each}
  <h3>Opening recall</h3>{#if data.recallError}<p role="alert">{data.recallError}</p>{:else}<p>{data.recommendations.dueLineCount} of {data.recommendations.lineCount} lines due or unpractised</p>{#each data.recommendations.dueLines as l}<a class="task" href={base+'/repertoire?line='+encodeURIComponent(l.id)}><strong>{l.name} · {l.color}</strong><span>{l.status} · {l.clean}/{l.attempts} clean completions</span></a>{:else}<p>No saved lines currently due.</p>{/each}{/if}
  </section>
  <section class="panel"><h2>Training performance over time</h2><p class="muted">Exact puzzle review events are recorded from this version forward. Older aggregate counts cannot tell which attempts were assisted. Opening figures include completed drills from all saved historical line versions.</p><div class="scroll"><table><thead><tr><th>Period</th><th>Puzzle reviews</th><th>Clean solves</th><th>Assisted solves</th><th>Unsolved</th><th>Clean opening drills</th></tr></thead><tbody>{#each data.analytics.periods as p}<tr><td>{p.label}</td><td>{p.reviews}</td><td>{p.clean} ({pct(p.clean,p.reviews)})</td><td>{p.assisted}</td><td>{p.unsolved}</td><td>{data.recallError?'Unavailable':p.cleanDrills+' / '+p.drills}</td></tr>{/each}</tbody></table></div><p class="muted">These are observed practice results, not proof that training caused a rating change.</p>
  <h3>Results by opening</h3><p class="muted">Opening names or ECO codes from imported game tags, grouped by account, platform, estimated speed and side. Up to 100 most-played groups; small samples are not reliable estimates.</p><div class="scroll"><table><thead><tr><th>Opening</th><th>Account / speed</th><th>Side</th><th>Games</th><th>W / D / L</th><th>Score</th></tr></thead><tbody>{#each data.analytics.openings as o}<tr><td>{o.opening}</td><td>{o.source} · {o.username} · {o.speed}</td><td>{o.color}</td><td>{o.games}</td><td>{o.wins} / {o.draws} / {o.losses}</td><td>{scoreText(o)}</td></tr>{:else}<tr><td colspan="6">No matched games yet.</td></tr>{/each}</tbody></table></div></section>
+ <ProgressTrends data={data.trends} recallError={data.recallError}/>
  <section class="panel"><h2>Rating history</h2><p class="muted">Observed PGN rating tags, grouped by platform, username and estimated time control. Ratings are not necessarily post-game ratings; daily averages avoid inventing an order for games without timestamps. Separate platforms and time controls are never combined.</p>
  {#if series&&graph}<label>Rating series <select bind:value={seriesKey}>{#each data.ratings as s}<option value={s.key}>{s.source} · {s.username} · {s.speed} ({s.games} games)</option>{/each}</select></label><p><strong>{series.days[series.days.length-1].average}</strong> latest observed daily average · {series.days[series.days.length-1].date} · {series.days.length} observed dates</p>
  <svg class="chart" viewBox="0 0 360 145" role="img" aria-label="Observed daily average rating over the last 90 recorded dates">

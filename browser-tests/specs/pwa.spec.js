@@ -1,0 +1,171 @@
+import {test,expect,devices,request as apiRequest} from '@playwright/test';
+
+// Restore the shared proxy even if the browser fixture was disposed by a timeout.
+// A failed offline scenario must not leave later unrelated tests disconnected.
+test.afterEach(async({baseURL},info)=>{
+ if(!info.title.startsWith('disconnected app '))return;
+ const control=await apiRequest.newContext();
+ try{
+  const response=await control.post(new URL('/__test_network',baseURL).href,{headers:{'x-test-offline':'false'},timeout:10000});
+  expect(response.status()).toBe(204);
+ }finally{await control.dispose();}
+});
+
+test('mobile manifest resolves under Pages and supplies install icons',async({browser,browserName,baseURL})=>{
+ const profile=browserName==='chromium'?devices['Pixel 5']:devices['iPhone 13'];
+ const context=await browser.newContext({...profile,baseURL});
+ try{
+  const p=await context.newPage();
+  await p.goto('./');
+  await expect(p.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
+  const manifestURL=await p.locator('link[rel=manifest]').evaluate(el=>el.href);
+  const manifest=await (await context.request.get(manifestURL)).json();
+  expect(new URL(manifest.start_url,manifestURL).href).toBe(baseURL);
+  expect(new URL(manifest.scope,manifestURL).href).toBe(baseURL);
+  expect(manifest.display).toBe('standalone');
+  const apple=await p.locator('link[rel=apple-touch-icon]').evaluate(el=>el.href);
+  for(const size of [180,192,512]){
+   const url=size===180?apple:new URL(manifest.icons.find(icon=>icon.sizes===size+'x'+size).src,manifestURL).href;
+   expect(url.startsWith(baseURL)).toBeTruthy();
+   expect(await p.evaluate(async src=>{
+    const img=new Image();
+    img.src=src;
+    await img.decode();
+    return [img.naturalWidth,img.naturalHeight];
+   },url)).toEqual([size,size]);
+  }
+  if(browserName==='chromium'){
+   const session=await context.newCDPSession(p);
+   const {installabilityErrors}=await session.send('Page.getInstallabilityErrors');
+   expect(installabilityErrors).toEqual([]);
+  }
+ }finally{await context.close();}
+});
+
+test('disconnected app loads a book, starts Stockfish and persists checkers',async({page,request,baseURL})=>{
+ test.setTimeout(180000);
+ await page.goto('./');
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
+ const control=new URL('/__test_network',baseURL).href;
+ expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
+ try{
+  await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
+  await page.goto('./analysis',{waitUntil:'domcontentloaded'});
+  expect(await page.evaluate(async()=>{
+   const response=await fetch('./openings/italian.json');
+   return response.ok&&Object.keys(await response.json()).length>0;
+  })).toBe(true);
+  await page.getByRole('button',{name:'Engine',exact:true}).click();
+  await page.getByLabel('Live evaluation').check();
+  await expect(page.locator('.pv strong').first()).toBeVisible({timeout:30000});
+  // Record cache state before navigation. Keep the original failure and trace.
+  const evidence=await page.evaluate(async()=>({
+   controlled:!!navigator.serviceWorker.controller,
+   playRoutes:(await Promise.all((await caches.keys()).map(async name=>
+    (await (await caches.open(name)).keys()).map(r=>new URL(r.url).pathname)
+   ))).flat().filter(path=>/\/play(\/index.html|\/)?$/.test(path))
+  }));
+  await test.info().attach('offline navigation',{body:JSON.stringify(evidence),contentType:'application/json'});
+  expect(evidence.controlled).toBe(true);
+  await page.goto('./play',{waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'New game',exact:true}).click();
+ await page.getByRole('button',{name:'New checkers game'}).click();
+  await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+  await page.getByRole('button',{name:'Square 13',exact:true}).click();
+  await expect(page.getByText('1 recorded turns')).toBeVisible();
+  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+  // Newly added local-first tools must be available from the same installed cache.
+  for(const [route,title] of [['cards','My cards'],['guided-learning','Guided games & notation'],['checkers-editor','Checkers editor'],['curriculum','Opening curriculum'],['backup','Backup & restore']]){
+   await page.goto('./'+route,{waitUntil:'domcontentloaded'});
+   await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+  }
+ }finally{
+  // Do not reuse the browser-bound request fixture during failure recovery.
+  const cleanup=await apiRequest.newContext();
+  try{expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);}
+  finally{await cleanup.dispose();}
+ }
+});
+
+test('temporary database disconnect retries once and a lasting outage remains visible',async({page})=>{
+ await page.goto('./play');
+ await page.getByRole('button',{name:'New game',exact:true}).click();
+ await page.getByRole('button',{name:'New checkers game'}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.evaluate(()=>{
+  const open=IDBFactory.prototype.open;
+  window.failures=1;
+  IDBFactory.prototype.open=function(name,...args){
+   if(name==='personal-chess-history'&&window.failures>0){
+    window.failures--;
+    throw new DOMException('Database connection lost','UnknownError');
+   }
+   return open.call(this,name,...args);
+  };
+ });
+ const click=async name=>page.getByRole('button',{name,exact:true}).click();
+ await click('Square 9, Black man');
+ await click('Square 13');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>window.failures)).toBe(0);
+ await page.evaluate(()=>window.failures=3);
+ await click('Square 21, White man');
+ await click('Square 17');
+ await expect(page.getByText(/Save failed. Keep this tab/)).toBeVisible();
+ expect(await page.evaluate(()=>window.failures)).toBe(1);
+ await page.evaluate(()=>window.failures=0);
+ await click('Retry save');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('2 recorded turns')).toBeVisible();
+});
+
+// WebKit's setOffline also prevents new File(['fixture'],'x').text() on a
+// blank page. Disconnect the origin and verify it independently for this test.
+test('disconnected app imports a local PGN and preserves it on reload',async({page,request,baseURL})=>{
+ await page.goto('./my-games');
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
+ const control=new URL('/__test_network',baseURL).href;
+ expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
+ await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
+  await page.locator('input[type=file]').setInputFiles({
+   name:'offline.pgn',mimeType:'text/plain',
+   buffer:Buffer.from('[Event "Offline fixture"]\n[White "Local A"]\n[Black "Local B"]\n[Result "*"]\n\n1. d4 *')
+  });
+  await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('.game').filter({hasText:'Local A'})).toBeVisible();
+});
+
+test('an incomplete local game index after reload never creates a replacement game',async({page})=>{
+ await page.goto('./play#start=checkers');
+ const click=name=>page.getByRole('button',{name,exact:true}).click();
+ await click('Square 9, Black man');
+ await click('Square 13');
+ await expect(page.getByText('1 recorded turns')).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.addInitScript(()=>{
+  const getAll=IDBIndex.prototype.getAll;
+  IDBIndex.prototype.getAll=function(key,...args){
+   const count=Number(sessionStorage.getItem('test.missing'));
+   if(this.name==='source'&&key==='local'&&count>0){
+    sessionStorage.setItem('test.missing',String(count-1));
+    return getAll.call(this,'no-matches',...args);
+   }
+   return getAll.call(this,key,...args);
+  };
+ });
+ await page.evaluate(()=>sessionStorage.setItem('test.missing','1'));
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ await page.evaluate(()=>sessionStorage.setItem('test.missing','10'));
+ await page.reload();
+ await expect(page.getByRole('alert')).toContainText('No new game was created');
+ await page.evaluate(()=>sessionStorage.removeItem('test.missing'));
+ await click('Retry saved games');
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ await page.goto('./my-games');
+ await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+});

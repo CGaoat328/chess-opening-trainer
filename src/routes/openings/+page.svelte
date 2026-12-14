@@ -1,22 +1,34 @@
 <script lang="ts">
+ import PositionCardAction from '$lib/board/PositionCardAction.svelte';
  import {onMount} from 'svelte';
- import {base} from '$app/paths';
+ import {base} from '$lib/base';
  import {Chess} from 'chess.js';
+ import type {Key} from 'chessground/types';
+ import {legalDestinations} from '$lib/board/interaction';
+ import {createTree,addMove,selectNode,fromPgn,pathTo,type Tree} from '$lib/analysis/tree';
  import Board from '$lib/board/Board.svelte';
  import {loadCatalogue} from '$lib/opening-catalogue/load';
- import {searchCatalogue,type Catalogue,type Opening} from '$lib/opening-catalogue/catalogue';
+ import {searchCatalogue,identify,positionKey,type Catalogue,type Opening} from '$lib/opening-catalogue/catalogue';
  let catalogue=$state.raw<Catalogue|null>(null),query=$state(''),eco=$state('all'),page=$state(0),selected=$state<Opening|null>(null),error=$state(''),loading=$state(true);
  let filtered=$derived(searchCatalogue(catalogue?.entries||[],query).filter(e=>eco==='all'||e.eco.startsWith(eco)));
- let fen=$derived.by(()=>{const c=new Chess();if(selected)c.loadPgn(selected.pgn);return c.fen();});
+ let tree=$state.raw<Tree>(createTree()),boardRevision=$state(0),promotion=$state<{from:Key;to:Key}|null>(null),notice=$state('');
+ let node=$derived(tree.nodes[tree.current]),fen=$derived(node.fen),position=$derived(new Chess(fen)),turn=$derived(position.turn()==='w'?'white' as const:'black' as const),dests=$derived(legalDestinations(position)),path=$derived(pathTo(tree));
+ let named=$derived(catalogue?identify(catalogue,path.map(n=>n.fen)):[]),exact=$derived(catalogue?.positions.get(positionKey(fen))??[]),continuations=$derived((catalogue?.continuations.get(positionKey(fen))??[]).filter(m=>position.moves({verbose:true}).some(v=>v.from+v.to+(v.promotion??'')===m.uci)));
+ let lastMove=$derived(node.uci?[node.uci.slice(0,2) as Key,node.uci.slice(2,4) as Key] as [Key,Key]:undefined);
+ function go(id:number){tree=selectNode(tree,id);promotion=null;notice='';boardRevision++;}
+ function reset(){tree=createTree();selected=null;promotion=null;notice='';boardRevision++;}
+ function play(uci:string){try{tree=addMove(tree,uci);promotion=null;notice='';}catch(e){notice=String(e);promotion=null;}boardRevision++;}
+ function move(from:Key,to:Key){const options=position.moves({verbose:true}).filter(m=>m.from===from&&m.to===to);if(options.some(m=>m.promotion)){promotion={from,to};boardRevision++;return;}play(from+to);}
  let orientation=$state<'white'|'black'>('white');
+ let analysisHref=$derived(base+'/analysis?prep='+encodeURIComponent(path.slice(1).map(n=>n.uci).join(' '))+'&side='+orientation);
  function load(){loading=true;error='';loadCatalogue().then(c=>catalogue=c).catch(e=>error=String(e)).finally(()=>loading=false);}
  onMount(load);
- function choose(e:Opening){selected=e;}
+ function choose(e:Opening){try{const t=fromPgn(e.pgn);selected=e;tree=selectNode(t,t.nodes.length-1);promotion=null;notice='';boardRevision++;}catch(err){notice=String(err);}}
 </script>
 <svelte:head><title>Opening Explorer | Chess Opening Trainer</title></svelte:head>
 <section class="wrap">
  <h1>Opening explorer</h1>
- <p>Search opening names, variations, ECO codes and example moves. Explore any entry in the analysis board.</p>
+ <p>Play any legal moves for either side and discover the opening as you go, or choose a named line from the catalogue.</p>
  {#if loading}<p aria-live="polite">Preparing the local opening index…</p>{/if}
  {#if error}<p role="alert">{error}</p><button onclick={load}>Retry</button>{/if}
  {#if catalogue}
@@ -31,12 +43,23 @@
    <div class="controls"><button disabled={page===0} onclick={()=>page--}>Previous</button><span>{page+1} / {Math.max(1,Math.ceil(filtered.length/40))}</span><button disabled={(page+1)*40>=filtered.length} onclick={()=>page++}>Next</button></div>
   </div>
   <div class="panel detail">
-   {#if selected}<h2>{selected.name}</h2><p>{selected.eco} · {selected.plies} half-moves</p><div class="board"><Board {fen} {orientation} turnColor={new Chess(fen).turn()==='w'?'white':'black'}/></div><p class="moves">{selected.pgn}</p><div class="controls"><a class="action" href={base+'/analysis?opening='+encodeURIComponent(selected.id)}>Explore moves and practice</a><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>{:else}<h2>Select an opening</h2><p>Choose a variation to preview its position and move sequence.</p>{/if}
+   <h2>Explore the position</h2>
+   <div aria-label="Current opening">{#if named.length}<strong>{named[0].eco} · {named[0].name}</strong><p class="muted">{exact.length?'Named current position':'Last named opening on this line'}</p>{#if named.length>1}<details><summary>Other opening names ({named.length-1})</summary>{#each named.slice(1) as e}<p>{e.eco} · {e.name}</p>{/each}</details>{/if}{:else}<p>Starting position or no named opening reached yet.</p>{/if}</div>
+   <p>{turn==='white'?'White':'Black'} to move{position.isCheck()?' · Check':''}</p>
+   <div class="board">{#key boardRevision}<Board {fen} {orientation} turnColor={turn} {dests} movableColor={promotion?undefined:turn} {lastMove} check={position.isCheck()} allowDrawing onUserMove={move}/>{/key}</div>
+   {#if promotion}<div class="controls">Promote to: {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)play(promotion.from+promotion.to+p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
+   <div class="controls"><button onclick={reset}>Starting position</button><button disabled={node.parent===null} onclick={()=>{if(node.parent!==null)go(node.parent);}}>Back</button><button disabled={!node.children.length} onclick={()=>go(node.children[0])}>Forward</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
+   <div class="controls" aria-label="Played opening moves">{#each path.slice(1) as n,i}<button class:active={n.id===tree.current} onclick={()=>go(n.id)}>{Math.floor(i/2)+1}{i%2?'…':'.'} {n.san}</button>{/each}</div>
+   {#if node.children.length>1}<div class="controls"><span>Explored branches:</span>{#each node.children as id}<button onclick={()=>go(id)}>{tree.nodes[id].san}</button>{/each}</div>{/if}
+   <h3>Named continuations</h3>
+   {#if continuations.length}<p class="muted">Choose a move or play directly on the board. Counts are catalogue lines, not popularity or evaluation.</p><div class="continuations">{#each continuations as m}<button disabled={!!promotion} onclick={()=>play(m.uci)}><strong>{m.san}</strong><span>{m.openings} {m.openings===1?'line':'lines'}</span></button>{/each}</div>{:else}<p class="muted">No further named catalogue moves here. You can still play any legal move.</p>{/if}
+   {#if notice}<p role="alert">{notice}</p>{/if}
+   <div class="controls">{#if path.length<=41}<a class="action" href={analysisHref}>Analyze current line</a>{:else}<p class="muted">Analysis handoff supports up to 40 half-moves. Go back to an earlier position to transfer the line.</p>{/if}<PositionCardAction disabled={!!promotion} source={()=>({fen,orientation,root:path[0].fen,moves:path.slice(1).map(move=>move.uci!)})}/></div>
    <p class="muted">Source: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noreferrer">Lichess opening names (CC0)</a>. Example lines describe named openings, not necessarily the strongest moves or most popular replies.</p>
   </div>
  </div>
  {/if}
 </section>
 <style>
-.wrap{max-width:1260px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;min-width:0}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.quick{margin-top:10px}.list{display:grid;gap:6px;max-height:580px;overflow:auto;margin:12px 0}.entry{display:grid;text-align:left;gap:4px;min-width:0}.entry span,.muted{font-size:13px;color:var(--text-dim)}.entry.active{border-color:var(--accent)}button,input,select,.action{font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised);color:var(--text);max-width:100%}button,.action{cursor:pointer}button:disabled{opacity:.45;cursor:default}.action{color:var(--accent);text-decoration:none}.board{width:100%;max-width:560px;margin:auto}.moves{line-height:1.6}a{color:var(--accent)}@media(max-width:760px){.layout{grid-template-columns:1fr}.list{max-height:300px}}
+.wrap{max-width:1260px;margin:auto}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;min-width:0}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.quick{margin-top:10px}.list{display:grid;gap:6px;max-height:580px;overflow:auto;margin:12px 0}.entry{display:grid;text-align:left;gap:4px;min-width:0}.entry span,.muted{font-size:13px;color:var(--text-dim)}.entry.active{border-color:var(--accent)}button,input,select,.action{font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised);color:var(--text);max-width:100%}button,.action{cursor:pointer}button:disabled{opacity:.45;cursor:default}.action{color:var(--accent);text-decoration:none}.board{width:100%;max-width:560px;margin:auto}.continuations{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.continuations button{display:grid;gap:2px;min-width:76px;text-align:left}.continuations span{font-size:12px;color:var(--text-dim)}.controls button.active{border-color:var(--accent)}a{color:var(--accent)}@media(max-width:760px){.layout{grid-template-columns:1fr}.detail{grid-row:1}.list{max-height:300px}}
 </style>

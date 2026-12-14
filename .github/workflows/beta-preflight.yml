@@ -1,0 +1,26 @@
+name: Beta preflight
+on:
+  push:
+    branches: ['feature/quick-play-entry']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: beta-preflight-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build:phone-preview
