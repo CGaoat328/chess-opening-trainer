@@ -67,7 +67,7 @@
   </nav>
  {/if}
  {#if recoveryError}<p role="status">Unable to check all saved sessions. Open the relevant tool to retry.</p>{/if}
- <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><span class="game-symbol" aria-hidden="true">♞</span><strong>Chess vs computer</strong><span>Choose side and level</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><span class="game-symbol" aria-hidden="true">⛀</span><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div><p>Local bot · No account needed. <a href={base+'/play#start=chess&opponent=computer'}>Quick start: White · Medium</a></p></section>
+ <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><span class="game-symbol" aria-hidden="true">♞</span><strong>Chess vs computer</strong><span>Choose side, rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><span class="game-symbol" aria-hidden="true">⛀</span><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div><p>Local bot · No account needed. <a href={base+'/play#start=chess&opponent=computer'}>Quick start: White · 1200 target · Balanced</a></p></section>
  <div class="shortcuts" aria-label="Quick starts">
   <a href={base+'/play#start=chess'}>Play chess</a>
   <a href={base+'/play#start=checkers'}>Play checkers</a>
