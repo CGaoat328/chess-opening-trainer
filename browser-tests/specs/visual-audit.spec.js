@@ -103,7 +103,7 @@ test('visual audit: game workspace history and info',async({page},info)=>{
  await page.goto('/chess-opening-trainer/play');
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  const board=page.locator('cg-board');await expect(board).toBeVisible();
- const square=async(file,rank)=>{const size=await board.boundingBox();if(!size)throw Error('Missing board bounds');const position={x:size.width*(file+0.5)/8,y:size.height*(8-rank+0.5)/8};if(info.project.name==='mobile-webkit')await board.tap({position});else await board.click({position});};
+ const square=async(file,rank)=>{const size=await board.boundingBox();if(!size)throw Error('Missing board bounds');const position={x:size.width*(file+0.5)/8,y:size.height*(8-rank+0.5)/8};if(info.project.name==='mobile-webkit')await board.tap({position});else{await board.scrollIntoViewIfNeeded();const rect=await board.boundingBox();if(!rect)throw Error('Missing board bounds');await page.mouse.move(rect.x+position.x,rect.y+position.y);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));await page.mouse.down();await page.mouse.up();}};
  await square(4,2);await square(4,4);
  await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  await capture(page,info,'workspace-live');
