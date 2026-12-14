@@ -27,7 +27,21 @@ test('visual audit: opponent selection and focus mode',async({page},info)=>{
  await page.getByRole('group',{name:'Choose opponent'}).getByText('Computer',{exact:true}).click();
  await capture(page,info,'computer-setup');
  await page.getByRole('button',{name:'New game',exact:true}).click();
- await page.getByRole('button',{name:'Focus mode',exact:true}).click();
+ await page.getByRole('button',{name:'Focus',exact:true}).click();
  await expect(page.getByRole('button',{name:'Exit focus'})).toBeVisible();
  await capture(page,info,'focus-mode');
+ await page.getByRole('button',{name:'Exit focus',exact:true}).click();
+ await page.locator('.play-options').getByText('Options',{exact:true}).click();
+ await page.getByLabel('Board display',{exact:true}).selectOption('private-board');
+ await expect(page.getByRole('button',{name:'Exit private board',exact:true})).toBeVisible();
+ await capture(page,info,'private-board');
+});
+test('visual audit: narrow phone board',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','Narrow mobile viewport only');
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/chess-opening-trainer/play');
+ await expect(page.locator('cg-board')).toBeVisible();
+ await capture(page,info,'narrow-phone-play');
+ await page.getByRole('button',{name:'New game',exact:true}).click();
+ await capture(page,info,'narrow-phone-setup');
 });
