@@ -21,7 +21,15 @@
 	let aboutOpen = $state(false);
  let navOpen=$state(false),navCollapsed=$state(false),navReady=$state(false);
 	let offlineReady = $state(false);
- let updateWaiting=$state(false);
+ let updateWaiting=$state(false),updateOpen=$state(false),checking=$state(false),updateInstalling=$state(false);
+ let autoCheck=$state(true),updateMessage=$state(''),lastChecked=$state('');
+ let checkUpdates:()=>Promise<void>=async()=>{};
+ const updatePreferenceKey='oct:automatic-update-checks';
+ function changeAutoCheck(value:boolean){
+  autoCheck=value;
+  try{localStorage.setItem(updatePreferenceKey,value?'1':'0');}catch{updateMessage='Preference could not be saved on this device.';}
+  if(value)void checkUpdates();
+ }
 	let online = $state(true);
 	function closeMenus(except?:Element){if(typeof document==='undefined')return;for(const el of document.querySelectorAll('nav details[open]'))if(el!==except)el.removeAttribute('open');}
 	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('.app-header')){closeMenus();navOpen=false;}}
@@ -37,15 +45,42 @@
   else loadPreferences();
 		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
   let alive=true,registration:ServiceWorkerRegistration|undefined,installing:ServiceWorker|null=null;
-  const inspectUpdate=()=>{if(alive)updateWaiting=!!registration?.waiting;};
+  try{autoCheck=localStorage.getItem(updatePreferenceKey)!=='0';}catch{/* storage unavailable */}
+  let lastAttempt=0;
+  const inspectUpdate=()=>{if(alive){updateWaiting=!!registration?.waiting;updateInstalling=!!registration?.installing;}};
+  checkUpdates=async()=>{
+   if(!alive||checking)return;
+   if(!navigator.onLine){updateMessage='Offline — reconnect to check for updates.';return;}
+   if(!registration){updateMessage='Offline installation is still being prepared. Try again shortly.';return;}
+   checking=true;updateMessage='Checking for updates…';lastAttempt=Date.now();
+   try{
+    await registration.update();
+    if(!alive)return;
+    lastChecked=new Date().toLocaleString();
+    inspectUpdate();
+    updateMessage=updateWaiting?'Update downloaded and ready.':updateInstalling?'Downloading an update…':'No new update detected.';
+   }catch{if(alive)updateMessage='Could not check for updates. Try again when connected.';}
+   finally{if(alive)checking=false;}
+  };
+  const automaticCheck=()=>{if(autoCheck&&document.visibilityState==='visible'&&Date.now()-lastAttempt>=60000)void checkUpdates();};
   const trackInstall=()=>{installing?.removeEventListener('statechange',inspectUpdate);installing=registration?.installing??null;installing?.addEventListener('statechange',inspectUpdate);inspectUpdate();};
-  if(navigator.serviceWorker)void navigator.serviceWorker.getRegistration().then(r=>{if(!alive||!r)return;registration=r;registration.addEventListener('updatefound',trackInstall);trackInstall();}).catch(()=>{});
+  if(navigator.serviceWorker)void navigator.serviceWorker.getRegistration().then(r=>{if(!alive||!r)return;registration=r;registration.addEventListener('updatefound',trackInstall);trackInstall();automaticCheck();}).catch(()=>{});
+  // Registration can finish after the layout mounts on a first visit.
+  if(navigator.serviceWorker)void navigator.serviceWorker.ready.then(r=>{
+   if(!alive||registration===r)return;
+   registration?.removeEventListener('updatefound',trackInstall);
+   registration=r;registration.addEventListener('updatefound',trackInstall);trackInstall();automaticCheck();
+  }).catch(()=>{});
+  window.addEventListener('focus',automaticCheck);
+  window.addEventListener('online',automaticCheck);
+  document.addEventListener('visibilitychange',automaticCheck);
+  const updateTimer=window.setInterval(automaticCheck,15*60*1000);
   const controllerChanged=()=>{refresh();inspectUpdate();};
 		refresh();
 		window.addEventListener('online', refresh);
 		window.addEventListener('offline', refresh);
 		navigator.serviceWorker?.addEventListener('controllerchange', controllerChanged);
-		return () => { alive=false;registration?.removeEventListener('updatefound',trackInstall);installing?.removeEventListener('statechange',inspectUpdate);stopWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', controllerChanged); };
+		return () => { alive=false;window.clearInterval(updateTimer);window.removeEventListener('focus',automaticCheck);window.removeEventListener('online',automaticCheck);document.removeEventListener('visibilitychange',automaticCheck);registration?.removeEventListener('updatefound',trackInstall);installing?.removeEventListener('statechange',inspectUpdate);stopWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', controllerChanged); };
 	});
 </script>
 
@@ -84,6 +119,7 @@
 			{/each}
 		</nav>
   <button class="collapse-nav" disabled={!navReady} aria-label={navCollapsed?'Expand navigation':'Collapse navigation'} aria-expanded={!navCollapsed} onclick={()=>{closeMenus();navCollapsed=!navCollapsed;}}>{navCollapsed?'»':'«'}<span class="nav-label"> {navCollapsed?'Expand':'Collapse'}</span></button>
+  {#if updateWaiting}<button class="update-indicator" onclick={()=>updateOpen=true} aria-label="App update ready" title="App update ready">↑ <span>Update</span></button>{/if}
 		<button
 			class="iconbtn"
 			title="About OpenChessTrainer"
@@ -100,12 +136,27 @@
 	<footer>
 		<span title="Initial online download required">{offlineReady ? (online ? 'Offline files ready' : 'Offline mode') : (online ? 'Offline files not ready' : 'Disconnected')}</span> ·
 {#if updateWaiting}<span class="update-note" role="status">Update ready. Save your work, close all trainer tabs and reopen.</span> · {/if}
+  <button class="update-link" onclick={()=>updateOpen=true}>App updates</button> ·
 		{#if __APP_CHANNEL__==='preview'}<strong>Preview · test data only</strong> · {/if}v{VERSION} ·
 		<a href="{REPO_URL}/commit/{GIT_SHA}" target="_blank" rel="noopener">{GIT_SHA}</a>
 	</footer>
 </div>
 
 <About open={aboutOpen} onclose={() => (aboutOpen = false)} />
+{#if updateOpen}
+ <section class="update-panel" aria-label="App updates">
+  <div class="update-heading"><h2>App updates</h2><button onclick={()=>updateOpen=false} aria-label="Close app updates">Close</button></div>
+  <p><strong>Installed:</strong> v{VERSION} · {GIT_SHA} · {__APP_CHANNEL__==='preview'?'Beta':'Standard'}</p>
+  <p role="status">{updateWaiting?'Update ready to install.':updateInstalling?'Downloading app files…':updateMessage||'Check for a newer build.'}</p>
+  {#if lastChecked}<p>Last checked: {lastChecked}</p>{/if}
+  <label><input type="checkbox" checked={autoCheck} onchange={e=>changeAutoCheck(e.currentTarget.checked)}/> Automatic app update checks</label>
+  <p>Checks on opening, returning to the app, and periodically while online. Your browser may also check independently.</p>
+  <button disabled={checking||!online} onclick={()=>void checkUpdates()}>{checking?'Checking…':'Check for updates'}</button>
+  {#if updateWaiting}<p><strong>Install safely:</strong> save any active game or exercise, close all Chess Trainer tabs and the installed app, then reopen. No forced reload or data reset.</p>{/if}
+  <p>Updates do not intentionally clear saved games or settings. Keep portable backups of important data.</p>
+  <a href="{REPO_URL}/commits/{GIT_SHA}" target="_blank" rel="noopener">View changes on GitHub</a>
+ </section>
+{/if}
 
 <style>
 	.app {
@@ -230,4 +281,8 @@ nav{gap:8px;align-items:center}nav details{position:relative}nav summary{padding
  @media(min-width:1200px){.nav-collapsed .direct-link{justify-content:center}}
  @media(max-width:1199px){.direct-link{padding:8px}}
  .update-note{color:var(--accent);font-weight:600}
+ .update-link{border:0;background:none;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:5px}
+ .update-indicator{color:var(--accent);background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;min-height:44px;padding:6px;white-space:nowrap}
+ .update-panel{position:fixed;z-index:150;bottom:max(12px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));left:auto;width:min(420px,calc(100vw - 24px));max-height:80dvh;overflow:auto;box-sizing:border-box;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 8px 32px #0008}
+ .update-panel p{margin:10px 0}.update-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.update-heading h2{margin:0;font-size:18px}.update-panel button{min-height:44px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--panel-raised);color:var(--text)}.update-panel label{display:flex;align-items:center;gap:8px;min-height:44px}
 </style>
