@@ -281,7 +281,7 @@ test('contextual position cards open on the other local training boards',async({
 });
 
 test('shared local chess board retains saved games and orientation controls',async({page})=>{
- await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('black to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Flip board'}).click();await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);await page.getByRole('button',{name:'Undo turn'}).click();await expect(page.getByText('white to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('white to move',{exact:true})).toBeVisible();
+ await go(page,'play');await page.getByRole('button',{name:'New game',exact:true}).click();await page.getByRole('radio',{name:/Casual Allow takebacks/}).check();await page.getByRole('button',{name:'New chess game',exact:true}).click();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('black to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Flip board'}).click();await expect(page.locator('.cg-wrap.orientation-black')).toHaveCount(1);await page.getByRole('button',{name:'Undo turn'}).click();await expect(page.getByText('white to move',{exact:true})).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByText('white to move',{exact:true})).toBeVisible();
 });
 
 test('analysis notation branches and position annotations survive workspace and backup',async({page,context})=>{
@@ -1027,7 +1027,7 @@ test('save a position card with a legal answer, practise it, reload and merge it
 
 
 test('contextual cards keep Play questions separate from PNG answers and practise a legal alternative',async({page})=>{
- await go(page,'play');
+ await go(page,'play');await page.getByRole('button',{name:'New game',exact:true}).click();await page.getByRole('radio',{name:/Casual Allow takebacks/}).check();await page.getByRole('button',{name:'New chess game',exact:true}).click();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await move(page,'e2','e4');
  await page.locator('.play-options').getByText('Options',{exact:true}).click();
  await page.getByRole('button',{name:'Create position card',exact:true}).click();
@@ -2048,3 +2048,7 @@ test('optional voice and controller switches persist independently without disab
  await expect(controls.getByRole('button',{name:'Remote control focus'})).toBeVisible();
  await expect(controls.getByLabel('Spoken feedback',{exact:true})).toHaveCount(0);
 });
+
+ test('standard chess hides opening and takebacks across reload',async({page})=>{
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await expect(page.locator('[aria-label="Current opening"]')).toHaveCount(0);await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();await page.reload();await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();await page.locator('.play-options').getByText('Options',{exact:true}).click();await expect(page.getByRole('button',{name:'Create position card',exact:true})).toHaveCount(0);
+ });
