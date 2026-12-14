@@ -31,6 +31,29 @@ begin
  a:=public.chess_sync_apply('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','game','fixture',0,false,'other owner');
  if a->>'revision'<>'1' or a->>'payload'<>'other owner' then raise exception 'Cross-owner write or receipt collision'; end if;
 end $$;
+-- A second owner cannot read the first owner's tombstone or spoof its revision.
+do $$
+declare b jsonb;
+begin
+ if exists(select 1 from public.chess_sync_records where owner_id<>auth.uid()) then raise exception 'Foreign row exposed'; end if;
+ b:=public.chess_sync_apply('dddddddd-dddd-4ddd-8ddd-dddddddddddd','game','fixture',2,true,null);
+ if b->>'status'<>'conflict' or b->>'revision'<>'1' then raise exception 'Foreign revision used'; end if;
+ begin
+  delete from public.chess_sync_records where false;
+  raise exception 'Direct delete allowed';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+select set_config('request.jwt.claim.sub','',true);
+do $$
+begin
+ if exists(select 1 from public.chess_sync_records) then raise exception 'Missing identity read'; end if;
+ begin
+  perform public.chess_sync_apply('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','game','fixture',0,false,'{}');
+  raise exception 'Missing identity write';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
 reset role;
 do $$
 begin

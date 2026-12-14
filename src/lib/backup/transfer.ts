@@ -1,34 +1,54 @@
-import {readGames,saveGames} from '$lib/personal-history/storage';
-import {listLines,saveLine} from '$lib/repertoire/storage';
-import {reports,saveReport} from '$lib/bulk-analysis/storage';
-import {readProgress,saveProgress,readReviewEvents,mergeReviewEvents} from '$lib/personal-puzzles/storage';
-import {missing,matchingReports,type Backup} from './model';
-import {readLog,storageKey,changeLog} from '$lib/training-dashboard/training-log';
+import {readGames} from '$lib/personal-history/storage';
+import {listLines,KEY as linesKey} from '$lib/repertoire/storage';
+import {reports} from '$lib/bulk-analysis/storage';
+import {readProgress,readReviewEvents} from '$lib/personal-puzzles/storage';
+import {decode,type Backup} from './model';
+import {readLog,storageKey,decode as decodeLog} from '$lib/training-dashboard/training-log';
 import {readEvents,masteryKey,decodeEvents} from '$lib/repertoire/mastery';
-import {KEY as boardKey,normalize,savePreferences} from '$lib/board/preferences';
-import {listWorkspaces,mergeWorkspaces} from '$lib/analysis/workspace-storage';
-import {mergeTrainingLog} from './training';
-export async function exportBackup():Promise<Backup>{const [games,engine,progress,reviewEvents,workspaces]=await Promise.all([readGames(),reports(),readProgress(),readReviewEvents(),listWorkspaces()]);return {format:'personal-chess-backup',version:1,createdAt:new Date().toISOString(),games,repertoire:listLines(),reports:engine,progress,accounts:localStorage.getItem('personal-explorer-accounts')||'',reviewEvents,workspaces,...(localStorage.getItem(boardKey)!==null?{boardPreferences:normalize(JSON.parse(localStorage.getItem(boardKey)!))}:{}),...(localStorage.getItem(storageKey)!==null?{trainingLog:readLog(localStorage)}:{}),...(localStorage.getItem(masteryKey)!==null?{drillEvents:readEvents(localStorage)}:{})};}
+import {KEY as boardKey,normalize,loadPreferences} from '$lib/board/preferences';
+import {listWorkspaces} from '$lib/analysis/workspace-storage';
+import {coordinated,exclusive,publish} from './journal';
+import {ACCOUNT_KEY} from '$lib/personal-history/accounts';
+import {planBackupMerge} from './merge-plan';
+import {listProfiles} from '$lib/players/storage';
+import {listCards} from '$lib/board/card-storage';
+import {decodeLearning,learningKey} from '$lib/lessons/learning';
+import {organizationKey,decodeOrganization} from '$lib/game-organization/model';
+export const exportBackup=coordinated(snapshot);
+async function snapshot():Promise<Backup>{const [games,engine,progress,reviewEvents,workspaces,players,cards]=await Promise.all([readGames(),reports(),readProgress(),readReviewEvents(),listWorkspaces(),listProfiles(),listCards()]);const metadata=localStorage.getItem(organizationKey);return {...(metadata!==null?{organization:decodeOrganization(metadata)}:{}),format:'personal-chess-backup',version:2,createdAt:new Date().toISOString(),games,repertoire:listLines(),reports:engine,progress,accounts:localStorage.getItem('personal-explorer-accounts')||'',reviewEvents,workspaces,players,cards,learning:decodeLearning(localStorage.getItem(learningKey)),...(localStorage.getItem(boardKey)!==null?{boardPreferences:normalize(JSON.parse(localStorage.getItem(boardKey)!))}:{}),...(localStorage.getItem(storageKey)!==null?{trainingLog:readLog(localStorage)}:{}),...(localStorage.getItem(masteryKey)!==null?{drillEvents:readEvents(localStorage)}:{})};}
+export const previewBackup=coordinated(async (b:Backup,replaceBoard:boolean=false)=>{
+ const plan=await planBackupMerge(decode(JSON.stringify(b)),await snapshot(),replaceBoard);
+ return plan.summary;
+});
 export async function restoreBackup(b:Backup,onProgress:(message:string)=>void,replaceBoard=false){
- const current=await exportBackup();
- const games=missing(b.games,current.games),repertoire=missing(b.repertoire,current.repertoire),progress=missing(b.progress,current.progress);
- const engine=await matchingReports(missing(b.reports,current.reports),[...current.games,...games]);
- const result={games:0,repertoire:0,reports:0,progress:0,accounts:false,sessions:0,sessionConflicts:0,goalsRestored:false,drills:0,reviewEvents:0,boardRestored:false,workspaces:0};
- onProgress('Restoring games…');result.games=await saveGames(games);
- onProgress('Restoring repertoire…');for(const line of repertoire){if(listLines().some(l=>l.id===line.id))continue;saveLine(line);result.repertoire++;}
- onProgress('Restoring engine reports…');for(const r of engine){await saveReport(r);result.reports++;}
- onProgress('Restoring training progress…');for(const p of progress){await saveProgress(p);result.progress++;}
- if(!localStorage.getItem('personal-explorer-accounts')&&b.accounts){localStorage.setItem('personal-explorer-accounts',b.accounts);result.accounts=true;}
- if(b.trainingLog){
-  const incoming=b.trainingLog;
-  const existing=localStorage.getItem(storageKey)!==null;
-  const merged=mergeTrainingLog(existing?readLog(localStorage):undefined,incoming);
-  if(!existing||merged.added>0)changeLog(localStorage,()=>merged.log);
-  result.sessions=merged.added;result.sessionConflicts=merged.conflicts;result.goalsRestored=!existing;
- }
- if(b.drillEvents){const existing=readEvents(localStorage),added=missing(b.drillEvents,existing);if(added.length){const merged=decodeEvents(JSON.stringify([...existing,...added]));localStorage.setItem(masteryKey,JSON.stringify(merged));result.drills=added.length;}}
- if(b.reviewEvents)result.reviewEvents=await mergeReviewEvents(b.reviewEvents);
- if(b.boardPreferences&&(replaceBoard||localStorage.getItem(boardKey)===null)){savePreferences(b.boardPreferences);result.boardRestored=true;}
- if(b.workspaces)result.workspaces=await mergeWorkspaces(b.workspaces);
- return result;
+ return exclusive(async()=>{
+ if(!navigator.locks&&!confirm('This browser cannot lock other tabs. Close every other trainer tab before restoring. Continue?'))throw Error('Restore cancelled.');
+ onProgress('Validating restore…');
+ b=decode(JSON.stringify(b));
+ const before=new Map([linesKey,ACCOUNT_KEY,storageKey,masteryKey,boardKey,learningKey,organizationKey].map(key=>[key,localStorage.getItem(key)] as const));
+ const current=await snapshot();
+ const plan=await planBackupMerge(b,current,replaceBoard),rows=plan.rows;
+ const edits:{key:string;before:string|null;after:string}[]=[];
+ function edit(key:string,after:string){const prior=before.get(key)??null;if(localStorage.getItem(key)!==prior)throw Error('Another tab changed this library. Close it and retry.');edits.push({key,before:prior,after});}
+ const lines=current.repertoire,added=plan.repertoire;
+ if(added.length)edit(linesKey,JSON.stringify([...lines,...added]));
+ const accounts=plan.summary.accounts;
+ if(accounts)edit(ACCOUNT_KEY,b.accounts);
+ const goalsRestored=plan.summary.goalsRestored;
+ const merged=plan.training;
+ if(merged&&(goalsRestored||merged.added))edit(storageKey,JSON.stringify(decodeLog(JSON.stringify(merged.log))));
+ const existing=current.drillEvents??[],drills=plan.drills;
+ if(drills.length)edit(masteryKey,JSON.stringify(decodeEvents(JSON.stringify([...existing,...drills]))));
+ if(plan.learning.length)edit(learningKey,JSON.stringify([...(current.learning??[]),...plan.learning]));
+ const boardRestored=plan.summary.boardRestored;
+ if(boardRestored&&b.boardPreferences)edit(boardKey,JSON.stringify(normalize(b.boardPreferences)));
+ if(plan.organization&&(plan.summary.organizationCollections||plan.summary.organizedGames))
+  edit(organizationKey,JSON.stringify(plan.organization.value));
+ onProgress('Saving validated backup…');
+ await publish({rows,edits});
+ if(boardRestored)loadPreferences();
+ return {organizedGames:plan.summary.organizedGames,organizationCollections:plan.summary.organizationCollections,games:rows.games.length,gameConflicts:plan.summary.gameConflicts,repertoire:added.length,reports:rows.reports.length,progress:rows.progress.length,
+  accounts,sessions:merged?.added??0,sessionConflicts:merged?.conflicts??0,goalsRestored,drills:drills.length,
+  reviewEvents:rows.events.length,boardRestored,workspaces:rows.workspaces.length,players:rows.players.length,cards:rows.cards.length,learning:plan.learning.length,playerConflicts:plan.summary.playerConflicts,cardConflicts:plan.summary.cardConflicts,missingPlayers:plan.summary.missingPlayers};
+ });
 }

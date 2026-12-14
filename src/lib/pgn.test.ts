@@ -40,6 +40,11 @@ describe('movesToPgn', () => {
 		expect(movesToPgn([])).not.toContain('1.');
 	});
 
+	it('retains an explicit starting FEN when exporting before the first move', () => {
+		const fen = '7k/8/8/8/8/8/6R1/K7 b - - 47 42';
+		expect(parsePgn(movesToPgn([], {}, fen))).toMatchObject({ moves: [], headers: { SetUp: '1', FEN: fen } });
+	});
+
 	it('transliterates tag values to printable ASCII (byte-naive parsers reject the file otherwise)', () => {
 		const pgn = movesToPgn(play(['d4']), {
 			Opening: 'Alice – Bob — Queen’s Gambit (early …Qf6), “Réti” ½-½'

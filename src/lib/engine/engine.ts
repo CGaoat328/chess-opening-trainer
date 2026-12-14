@@ -1,4 +1,4 @@
-import { base } from '$app/paths';
+import { base } from '$lib/base';
 import { normalizeToWhite, parseBestMove, parseInfoLine, type EvalScore } from './uci';
 
 export type Strength = { elo: number } | { full: true };
@@ -97,7 +97,7 @@ export class Engine {
 	 * second-best move to spot only-moves); it costs search speed, so leave it
 	 * at 1 unless those lines are used.
 	 */
-	evaluate(fen: string, opts: { movetimeMs?: number; multiPv?: number; signal?: AbortSignal } = {}): Promise<EvalResult> {
+	evaluate(fen: string, opts: { movetimeMs?: number; multiPv?: number; signal?: AbortSignal; history?: {start:string; moves:string[]} } = {}): Promise<EvalResult> {
 		const movetime = opts.movetimeMs ?? 400;
 		const multiPv = Math.max(1, opts.multiPv ?? 1);
 		const sideToMove = fen.split(' ')[1] as 'w' | 'b';
@@ -109,7 +109,8 @@ export class Engine {
 			this.setOption('MultiPV', String(multiPv));
 			await this.ready();
 			opts.signal?.throwIfAborted();
-			this.send(`position fen ${fen}`);
+			const line = opts.history;
+   this.send(line?.moves.length ? `position fen ${line.start} moves ${line.moves.join(' ')}` : `position fen ${fen}`);
 			// Deepest line seen per multipv rank; the engine re-emits all ranks each
 			// iteration, so the last one for a rank is its final line.
 			const byRank = new Map<number, { score: EvalScore; pv: string[]; depth: number }>();

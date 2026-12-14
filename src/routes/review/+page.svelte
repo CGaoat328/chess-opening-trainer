@@ -1,5 +1,18 @@
 <script lang="ts">
+ import OrganizationActions from '$lib/game-organization/OrganizationActions.svelte';
+ import {onMount} from 'svelte';
+ import {readGame} from '$lib/personal-history/storage';
+ import DistanceControls from '$lib/board/DistanceControls.svelte';
+ let distance=$state(false);
+ import Explore from '$lib/board/Explore.svelte';
+ import {blocksNavigation} from '$lib/browse';
 	import Board from '$lib/board/Board.svelte';
+ import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
+ import PlayerStrip from '$lib/board/PlayerStrip.svelte';
+ import PositionCard from '$lib/board/PositionCard.svelte';
+ import type {CardSource} from '$lib/board/position-card';
+ import '$lib/board/workspace-fit.css';
+ let cardSource=$state<CardSource|null>(null),showRail=$state(true);
 	import GameOverOverlay from '$lib/board/GameOverOverlay.svelte';
 	import MoveList from '$lib/trainer/MoveList.svelte';
 	import FeedbackPanel, { type PreviewLine } from '$lib/trainer/FeedbackPanel.svelte';
@@ -27,19 +40,19 @@
 		turnOfFen,
 		type PlayedMove
 	} from '$lib/game.svelte';
-	import { positionAt, isTypingTarget } from '$lib/browse';
+	import { positionAt } from '$lib/browse';
 	import type { DrawShape } from 'chessground/draw';
 	import type { Key } from 'chessground/types';
 	import { Chess, DEFAULT_POSITION } from 'chess.js';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { VERDICT_GLYPH } from '$lib/verdict';
 	import { formatEval } from '$lib/trainer/classify';
 	import { setPractice } from '$lib/practice';
 	import { decodeShare, encodeShare } from '$lib/share';
 	import ShareDialog from '$lib/ShareDialog.svelte';
 	import { fileStamp } from '$lib/date';
-	import { base } from '$app/paths';
-	import { goto, replaceState } from '$app/navigation';
+	import { base } from '$lib/base';
+	import { goto, replaceState, snapshot } from '$app/navigation';
 
 	// --- Fetch state ---
 	type Source = Site | 'import';
@@ -82,10 +95,43 @@
 		current = reviewRequest.game;
 		moves = reviewRequest.moves;
 		flipped = reviewRequest.orientation === 'black';
+		viewPly = Math.max(0, Math.min(reviewRequest.ply ?? 0, reviewRequest.moves.length));
 	} else if (browser && location.hash.length > 1) {
 		// Shared link: the whole game state lives in the URL fragment.
 		void openShared(location.hash);
 	}
+
+ let localReview=false;
+ let sourceGameId=$state('');
+ let localReviewError=$state('');
+ let restoredPosition:{ply:number;flipped:boolean}|undefined;
+ snapshot({
+  id:'review-history-v1',
+  capture:()=>localReview?{ply:viewPly,flipped}:null,
+  restore(position:{ply:number;flipped:boolean}|null){if(position)restoredPosition=position;}
+ });
+ onMount(async()=>{
+  const params=new URLSearchParams(location.search),id=params.get('game');
+  if(!id)return;
+  try{
+   const game=await readGame(id);
+   if(!game||game.variant==='checkers')throw Error('Saved chess game unavailable.');
+   const parsed=parsePgn(game.pgn);
+   if(!parsed.moves.length)throw Error('This game has no moves to review.');
+   current={
+    white:{name:game.white,rating:Number(parsed.headers.WhiteElo)||undefined},
+    black:{name:game.black,rating:Number(parsed.headers.BlackElo)||undefined},
+    result:game.result==='1/2-1/2'?'½-½':game.result==='1-0'||game.result==='0-1'?game.result:'*',
+    speed:parsed.headers.TimeControl||'import',opening:game.opening||game.eco||undefined,pgn:game.pgn
+   };
+   moves=parsed.moves;
+   flipped=restoredPosition?.flipped??params.get('side')==='black';
+   const ply=restoredPosition?.ply??Number(params.get('ply')??0);
+   viewPly=Number.isSafeInteger(ply)&&ply>=0&&ply<=moves.length?ply:0;
+   localReview=true;
+   sourceGameId=id;
+  }catch(e){localReviewError=String(e);}
+ });
 
 	async function openShared(fragment: string) {
 		const shared = await decodeShare(fragment);
@@ -142,7 +188,10 @@
 	// Board state for the browsed position. FEN-derived (not ply parity) so
 	// imported/training games that start mid-game render correctly.
 	const shown = $derived(excursion ? positionAt(excursion.steps, excursion.step) : positionAt(moves, viewPly));
-	const shownFen = $derived(shown.fen);
+	const exploration = $derived(excursion
+  ? [...moves.slice(0, excursion.sourcePly + (excursion.line === 'refutation' ? 1 : 0)), ...excursion.steps.slice(0, excursion.step)]
+  : moves.slice(0, viewPly));
+ const shownFen = $derived(shown.fen);
 	const shownLastMove = $derived(shown.lastMove);
 	const shownCheck = $derived(shown.check);
 	const shownTurn = $derived(shown.turn);
@@ -498,6 +547,9 @@
 		cancelToken && (cancelToken.cancelled = true);
 		analysing = false;
 		current = null;
+  localReview=false;
+  sourceGameId='';
+  if(new URLSearchParams(location.search).has('game'))replaceState(location.pathname,{});
 		report = null;
 		excursion = null;
 		// A shared-link fragment describes the game we just closed — drop it.
@@ -527,7 +579,7 @@
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		if (!current || isTypingTarget(e)) return;
+		if (cardSource || !current || blocksNavigation(e)) return;
 		if (excursion) {
 			if (e.key === 'ArrowLeft') {
 				if (excursion.step > 0) excursion.step--;
@@ -542,7 +594,10 @@
 			}
 			return;
 		}
-		if (e.key === 'ArrowLeft') {
+		if (e.key === 'Home' || e.key === 'End') {
+    navTo(e.key === 'Home' ? 0 : moves.length);
+    e.preventDefault();
+   } else if (e.key === 'ArrowLeft') {
 			navTo(viewPly - 1);
 			e.preventDefault();
 		} else if (e.key === 'ArrowRight') {
@@ -556,6 +611,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+{#if localReviewError}<p role="alert">{localReviewError} <a href={base+'/my-games'}>Open game library</a></p>{/if}
 {#if !current}
 	<section class="picker">
 		<h2>Game review</h2>
@@ -666,14 +722,14 @@
 		{/if}
 	</section>
 {:else}
-	<div class="review">
-		<div class="board-col">
-			<div class="board-row">
-				{#if report && barEval}
-					<EvalBar score={barEval} {flipped} />
+	<div class="review adaptive-board-workspace" class:with-rail={!!report&&showRail} class:distance>
+		<div class="board-col adaptive-board-column">
+			<div class="adaptive-board-group"><PlayerStrip color={flipped?'white':'black'} name={flipped?current.white.name:current.black.name} active={shownTurn===(flipped?'white':'black')}/><div class="board-row">
+				{#if report && showRail}
+					<div class="review-rail">{#if barEval}<EvalBar score={barEval} {flipped} />{/if}</div>
 				{/if}
 				<div class="board-wrap">
-					<Board
+					<Board allowDrawing
 						fen={shownFen}
 						turnColor={shownTurn}
 						orientation={flipped ? 'black' : 'white'}
@@ -686,7 +742,17 @@
 					{/if}
 				</div>
 			</div>
-			{#if excursion}
+<PlayerStrip color={flipped?'black':'white'} name={flipped?current.black.name:current.white.name} active={shownTurn===(flipped?'black':'white')}/>			<div class="nav" role="group" aria-label="Move navigation">
+				<button title="Start" onclick={() => navTo(0)} disabled={viewPly === 0}>⏮</button>
+				<button title="Previous (←)" onclick={() => navTo(viewPly - 1)} disabled={viewPly === 0}>←</button>
+				<button title="Next (→)" onclick={() => navTo(viewPly + 1)} disabled={viewPly >= moves.length}>→</button>
+				<button title="End" onclick={() => navTo(moves.length)} disabled={viewPly >= moves.length}>⏭</button>
+				<button title="Flip board" onclick={() => (flipped = !flipped)}>⇅</button>
+			</div>
+</div>
+			<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={flipped?'black':'white'}/>
+ {#if distance}<DistanceControls fen={shownFen} orientation={flipped?'black':'white'} contextKey={shownFen+':'+viewPly+':'+(excursion?.step??'game')} enabled={false} message={'Review position '+viewPly+' of '+moves.length} onMove={()=>{}} actions={[{id:'previous',label:'Previous recorded position',enabled:viewPly>0||!!excursion,run:()=>navTo(Math.max(0,viewPly-1))},{id:'next',label:'Next recorded position',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(Math.min(moves.length,viewPly+1))},{id:'start',label:'Start of game',enabled:viewPly>0||!!excursion,run:()=>navTo(0)},{id:'end',label:'End of game',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(moves.length)},{id:'flip',label:'Flip board',enabled:true,run:()=>{flipped=!flipped;}},{id:'engine-on',label:'Analyze game',enabled:!!current&&!analysing,run:analyse}]}/>{/if}
+   {#if excursion}
 				<div class="browse-note excursion-note">
 					Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
 					<button class="link" onclick={exitExcursion}>Back to game</button>
@@ -697,7 +763,11 @@
 			{/if}
 		</div>
 
-		<aside class="panel">
+		<aside class="panel adaptive-context workspace-scroll-panel"><div class="review-heading"><h2>Game review</h2><details><summary>Options</summary><QuickBoardSettings/><label class="arrows-toggle"><input type="checkbox" bind:checked={showRail}/> Show evaluation bar</label><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance game review mode'}</button></details></div>
+   {#if sourceGameId}
+    <OrganizationActions ids={[sourceGameId]} position={excursion?undefined:{kind:'chess',ply:viewPly,fen:shownFen,side:flipped?'black':'white'}}/>
+   {/if}
+
 			<button class="btn btn-secondary back" onclick={closeGame}>← Games</button>
 
 			{#snippet nameChip(p: { name: string }, chip: string)}
@@ -826,14 +896,8 @@
 				🔗 Share game
 			</button>
 
-			<div class="nav" role="group" aria-label="Move navigation">
-				<button title="Start" onclick={() => navTo(0)} disabled={viewPly === 0}>⏮</button>
-				<button title="Previous (←)" onclick={() => navTo(viewPly - 1)} disabled={viewPly === 0}>←</button>
-				<button title="Next (→)" onclick={() => navTo(viewPly + 1)} disabled={viewPly >= moves.length}>→</button>
-				<button title="End" onclick={() => navTo(moves.length)} disabled={viewPly >= moves.length}>⏭</button>
-				<button title="Flip board" onclick={() => (flipped = !flipped)}>⇅</button>
-			</div>
 
+			<button class="btn btn-secondary" onclick={()=>cardSource={fen:shownFen,orientation:flipped?'black':'white',root:startFen,moves:exploration.map(m=>m.uci)}}>Create position card</button>
 			<MoveList
 				history={moves}
 				{feedbackByPly}
@@ -855,6 +919,7 @@
 	onclose={() => (shareOpen = false)}
 />
 
+{#if cardSource}<PositionCard source={cardSource} onclose={()=>cardSource=null}/>{/if}
 <style>
 	.picker {
 		max-width: 34rem;
@@ -1340,4 +1405,19 @@
 			width: 100%;
 		}
 	}
-</style>
+
+ .review.adaptive-board-workspace{--workspace-reserve:180px;display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,min(var(--workspace-panel),35%));width:min(100%,calc(var(--workspace-group) + var(--workspace-panel) + var(--workspace-gap)));max-width:none;gap:var(--workspace-gap)}
+ .review.with-rail{--workspace-rail:24px}
+ .review .board-col{width:100%;max-width:none}
+ .review .board-row{gap:8px}
+ .review-rail{width:16px;min-width:16px;flex:0 0 16px;display:flex}
+ .review-rail :global(.eval-bar){width:100%;min-width:0}
+ .review .panel{width:auto;max-width:100%;box-sizing:border-box;gap:10px;padding:12px}
+ .review-heading{display:flex;justify-content:space-between;align-items:start;gap:8px;flex-wrap:wrap}
+ .review-heading summary{cursor:pointer;padding:4px}
+ .review-heading details[open]{flex-basis:100%}
+ .review .nav{margin-top:6px}
+ .review .nav button{min-height:40px}
+ .review.distance{grid-template-columns:minmax(0,1fr)}
+ @media(max-width:780px){.review.adaptive-board-workspace{--workspace-reserve:220px;grid-template-columns:minmax(0,1fr);width:100%}.review .nav button{min-height:44px;min-width:44px}.review .nav{flex-wrap:wrap}}
+ </style>

@@ -1,14 +1,38 @@
 name: Browser acceptance
 on:
   pull_request:
-    branches: [main, feature/board-settings-tactics]
+    branches: [main, feature/board-settings-tactics, feature/english-checkers-pdn, prototype/board-workspace]
   workflow_dispatch:
 permissions:
   contents: read
+# Keep a single acceptance run for the latest candidate per PR. Obsolete
+# intermediate design commits need not queue full browser/release rehearsals.
+concurrency:
+  group: browser-acceptance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chromium, mobile-webkit]
     env:
       BASE_PATH: /chess-opening-trainer
     steps:
@@ -20,6 +44,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - uses: actions/upload-artifact@v4
+        if: matrix.project == 'desktop-chromium'
         with:
           name: chess-trainer-static-site
           path: build
@@ -28,12 +53,113 @@ jobs:
       - run: npm install --prefix browser-tests --no-package-lock --ignore-scripts
       - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
         working-directory: .
-      - run: npm --prefix browser-tests test
+      - name: Core browser acceptance
+        id: core
+        run: npm --prefix browser-tests test -- --project=${{ matrix.project }}
+      - name: Build root-path LAN companion client
+        id: lan_build
+        if: ${{ !cancelled() && (steps.core.outcome == 'success' || steps.core.outcome == 'failure') }}
+        run: npm run build
+        env:
+          BASE_PATH: ''
+      - name: Independent-profile LAN browser acceptance
+        if: ${{ !cancelled() && steps.lan_build.outcome == 'success' }}
+        run: npm --prefix browser-tests test -- --config lan.config.js --project=${{ matrix.project }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.project }}
           path: |
             browser-tests/playwright-report
             browser-tests/test-results
+            browser-tests/lan-report
+            browser-tests/lan-results
+          retention-days: 14
+  release-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_PATH: /chess-opening-trainer
+      VITE_CHESS_SYNC_PILOT: '0'
+      VITE_CHESS_CLOUD_URL: ''
+      VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Checkout previous published beta
+        uses: actions/checkout@v7
+        with:
+          ref: 2bd7da263bfb0bf144dd25e6b7167f1d58ac4f13
+          path: .release-baseline
+          persist-credentials: false
+      - name: Build previous beta from its own lockfile
+        working-directory: .release-baseline
+        run: |
+          npm ci
+          npm run build
+      - run: npm install --prefix browser-tests --no-package-lock --ignore-scripts
+      - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
+      - name: Same-origin upgrade and rollback
+        run: npm --prefix browser-tests test -- --config release.config.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-rehearsal-results
+          path: |
+            browser-tests/release-report
+            browser-tests/release-results
+          retention-days: 14
+
+  ux-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_PATH: /chess-opening-trainer
+      VITE_CHESS_SYNC_PILOT: '0'
+      VITE_CHESS_CLOUD_URL: ''
+      VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Checkout exact original upstream baseline
+        uses: actions/checkout@v7
+        with:
+          repository: maximevince/OpenChessTrainer
+          ref: d8785a78adeafa84f798b29a59eab490a4aaca71
+          path: .ux-upstream
+          persist-credentials: false
+      - name: Build upstream from its own lockfile
+        working-directory: .ux-upstream
+        run: |
+          npm ci
+          npm run build
+      - run: npm install --prefix browser-tests --no-package-lock --ignore-scripts
+      - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
+      - name: Record comparison build identity
+        run: |
+          mkdir -p browser-tests/ux-evidence
+          git rev-parse HEAD > browser-tests/ux-evidence/candidate-sha.txt
+          git -C .ux-upstream rev-parse HEAD > browser-tests/ux-evidence/upstream-sha.txt
+      - name: Capture rendered UX comparison
+        run: npm --prefix browser-tests test -- --config ux.config.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ux-baseline-comparison
+          path: |
+            browser-tests/ux-evidence
+            browser-tests/ux-report
+            browser-tests/ux-results
           retention-days: 14

@@ -13,8 +13,11 @@ try {
 	// not a git checkout (e.g. tarball build) — keep the fallback
 }
 
+const base = (process.env.BASE_PATH ?? '') as '' | `/${string}`;
+
 export default defineConfig({
 	define: {
+		__APP_BASE__: JSON.stringify(base),
 		__APP_VERSION__: JSON.stringify(pkg.version),
 		__GIT_SHA__: JSON.stringify(gitSha),
 		__BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10))
@@ -26,8 +29,9 @@ export default defineConfig({
 				runes: ({ filename }) => filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter(),
+			alias: { '$lib': 'src/lib' },
 			paths: {
-				base: (process.env.BASE_PATH ?? '') as '' | `/${string}`
+				base
 			}
 		})
 	],

@@ -1,0 +1,75 @@
+name: Prototype scale acceptance
+on:
+  pull_request:
+    branches: [main, stabilization/browser-regressions]
+    paths:
+      - '.github/workflows/prototype-scale.yml'
+      - 'src/lib/personal-history/library-benchmark.test.ts'
+      - 'browser-tests/specs/scale.spec.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prototype-scale-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Synthetic CPU and correctness profile
+        run: npm run test:unit -- --run --reporter=verbose --silent=false src/lib/personal-history/library-benchmark.test.ts
+        env:
+          RUN_LIBRARY_BENCHMARK: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prototype-library-cpu
+          path: benchmark-results/library.json
+          retention-days: 14
+  browser-scale:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chromium, mobile-webkit]
+    env:
+      BASE_PATH: /chess-opening-trainer
+      VITE_CHESS_SYNC_PILOT: '0'
+      VITE_CHESS_CLOUD_URL: ''
+      VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
+      RUN_STORAGE_BENCHMARK: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --prefix browser-tests --no-package-lock --ignore-scripts
+      - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
+      - name: Browser library and cached-engine profile
+        run: |
+          set -o pipefail
+          npm --prefix browser-tests test -- scale.spec.js --project=${{ matrix.project }} 2>&1 | tee scale-results.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prototype-scale-${{ matrix.project }}
+          path: |
+            scale-results.log
+            browser-tests/playwright-report
+            browser-tests/test-results
+          retention-days: 14
