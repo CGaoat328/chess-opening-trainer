@@ -20,6 +20,8 @@
    game:e.gameId,ply:String(e.ply+(after?1:0)),fen:after?e.after:e.before,side:e.side
   });
  }
+ let groups=$derived(summary[dimension]);
+ let chosen=$derived(groups.find(g=>g.key===selected));
  let prepared=$state.raw<ReviewPack|null>(null),reviewBusy=$state(false),reviewMessage=$state(''),preparedGroup=$state.raw<Group|null>(null);
  const reviewCurrent=$derived(!!prepared&&preparedGroup===chosen&&loadedRevision===revision&&loadedQuality===quality);
  async function prepareExamples(){
@@ -38,8 +40,6 @@
   if(!reviewCurrent||!prepared)return;
   const url=URL.createObjectURL(new Blob([prepared.pgn],{type:'application/x-chess-pgn'}));const a=document.createElement('a');a.href=url;a.download='targeted-review.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- let groups=$derived(summary[dimension]);
- let chosen=$derived(groups.find(g=>g.key===selected));
  function pct(n:number,d:number){return d?(100*n/d).toFixed(1)+'%':'—';}
  function avg(n:number,d:number){return d?(n/d).toFixed(1):'—';}
  function cp(g:MoveMetrics){return avg(g.cpLoss,g.cpPairs);}
