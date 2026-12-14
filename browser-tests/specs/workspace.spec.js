@@ -201,3 +201,23 @@ test('Train board and immediate controls fit at full, half, quarter and mobile w
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
+
+
+test('Home quick computer games start on the human first turn and keep the standalone clock separate',async({page})=>{
+ const home=page.getByRole('link',{name:'OpenChessTrainer home'});
+ await page.goto('./');
+ await page.getByRole('link',{name:/Chess vs computer/}).click();
+ await expect(page.locator('.fit-mode')).toContainText('Computer · medium · You play white');
+ await expect(page.locator('cg-board')).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Chess clock (optional)',{exact:true})).toBeHidden();
+ await home.click();
+ await page.getByRole('link',{name:/Checkers vs computer/}).click();
+ await expect(page.locator('.fit-mode')).toContainText('Computer · medium · You play black');
+ await expect(page.getByRole('button',{name:'Square 9, Black man',exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Chess clock (optional)',{exact:true})).toBeHidden();
+ await home.click();
+ await page.getByRole('link',{name:/^Chess clock Standalone clock/}).click();
+ await expect(page).toHaveURL(/\/clock\/?$/);
+});

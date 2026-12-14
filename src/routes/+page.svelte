@@ -29,6 +29,7 @@
   {path:'/learn',name:'Learn to play chess',description:'New to chess? Learn the pieces, rules and your first moves.',symbol:'♔'},
   {path:'/play',name:'Play a game',description:'Chess or checkers, against a computer or another player.',symbol:'♟'},
   {path:'/analysis',name:'Analyze a position',description:'Explore moves, opening theory and Stockfish lines.',symbol:'♞'},
+  {path:'/clock',name:'Chess clock',description:'Standalone clock for physical games.',symbol:'◷'},
   {path:'/rooms',name:'Connect a TV or phone',description:'Play or study together with separate controllers.',symbol:'▣'}
  ];
  const library=[
@@ -72,6 +73,7 @@
   <a href={base+'/personal-puzzles'}>Solve puzzles</a>
   <a href={base+'/train'}>Practice openings</a>
  </div>
+ <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#start=chess&opponent=computer'}><strong>Chess vs computer</strong><span>White · Medium</span></a><a href={base+'/play#start=checkers&opponent=computer'}><strong>Checkers vs computer</strong><span>Black · Medium</span></a></div><p>For other difficulties, colours or custom starts, open <a href={base+'/play'}>Local play</a> and choose New game.</p></section>
  <div class="tasks" aria-label="Main activities">
   {#each tasks as task,i}
    <a href={base+task.path} class="task" class:primary={i===0}>
@@ -94,6 +96,7 @@
 </section>
 
 <style>
+ .opponent-starts{margin:0 0 16px}.opponent-starts h2{font-size:16px;margin:0 0 8px}.opponent-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.opponent-links a{display:grid;gap:3px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);text-decoration:none;min-height:44px;overflow-wrap:anywhere}.opponent-links a span,.opponent-starts p{font-size:13px;color:var(--text-dim)}.opponent-starts p{margin:6px 0}.opponent-starts p a{color:var(--accent)}
  .resume{margin-bottom:16px;border-inline-start:3px solid var(--accent);padding-inline:12px}
  .resume a{display:grid;gap:4px;overflow-wrap:anywhere;padding:6px 0;text-decoration:none;color:var(--text)}
  .resume span{font-size:14px;color:var(--text-dim)}

@@ -1,5 +1,9 @@
 # OpenChessTrainer · resume here · 14 December 2026
 
+## Quick-play follow-up · staged on separate draft
+
+Added direct Home computer starts for chess (White) and English checkers (Black), both medium and untimed, preserving the existing four quick shortcuts and explicit resume/custom/series/pairing handling. Added standalone clock as a Home destination; omit chess clock from explicitly requested checkers setup. Existing full setup remains available; complete variant-specific setup redesign, screenshot and physical verification remain pending. Tests authored, exact-head results pending. Based on 76d7723; do not merge independently or deploy.
+
 ## Stacked PR #23 · phone preview and feature preference checkpoint
 
 Owner requested a persistent iPhone preview and independently switchable optional modules. This candidate adds a root-path preview build with cloud disabled, distinct name/channel and two initial device-local feature preferences (voice/controller) that gate the existing distance controls. See [phone preview](phone-preview.md). Standard behavior is retained by default; preview defaults off. Exact-head tests pending. Hosting authorization and live deployment, physical acceptance, remaining feature registry and quick-play redesign remain open. No main/production changes. Previous offline WebKit failure retained; failed-job rerun requested on 8b2a116.
