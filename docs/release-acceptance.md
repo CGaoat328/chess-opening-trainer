@@ -8,6 +8,8 @@ This is an evidence register, not a declaration of release readiness. Record the
 
 ## Current integration evidence · Assignment 06
 
+- cd12d33: Chromium core 118 passed, four skipped, three failed; LAN 16 passed. Six other workflows and browser preflight, UX baseline and release rehearsal passed. The Lichess resume regression passed and all-PDN export reached the subsequent result label check. Fix separator whitespace in both checkers display strings and include the previously staged username test correction. Final verification remains open.
+
 - Last fully green integration before owner UX changes: `5216e9d`, seven workflows passed.
 - `b75e277`: six non-browser workflows passed. Browser preflight, UX baseline and same-origin release rehearsal passed. Chromium core: 118 passed, four skipped, two failed. Mobile WebKit core: 113 passed, nine skipped, two failed. Both engines failed on the hidden all-PDN export and Lichess resume controls after the import panel collapsed. The old LAN run was cancelled on advancement. [Original run](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49207679453).
 - `cd12d33` corrects the collapsed-panel workflows and integrates the checkers/statistics usability batch. [Exact-head checks](https://github.com/CGaoat328/chess-opening-trainer/pull/21/checks). A successful earlier run cannot certify this revision. The username field test's selector is corrected separately without changing application behavior.

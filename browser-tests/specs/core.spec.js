@@ -338,7 +338,7 @@ test('PDN files validate before saving, replay and round trip without duplicates
  await page.locator('.game').filter({hasText:'Hill'}).click();
  await page.getByRole('button',{name:'3. 9x18'}).click();
  await expect(page.locator('.nav span')).toHaveText('5 / 5');
- await expect(page.getByText('White to move · Last turn: 9x18',{exact:true})).toBeVisible();
+ await expect(page.locator('.turn-status')).toHaveText('White to move · Last turn: 9x18');
  await expect(page.locator('[aria-label="Checkers board"] button.played')).toHaveCount(2);
  await page.getByLabel('Show checkers square numbers',{exact:true}).check();
  await expect(page.locator('[aria-label="Checkers board"] small')).toHaveCount(32);

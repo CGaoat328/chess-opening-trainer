@@ -33,7 +33,7 @@ test('local checkers exports dated PDN for another library and scoped result fil
   await p.getByText('More library filters').click();
   await p.getByLabel('My result').selectOption('win');
   await expect(p.locator('.game')).toHaveCount(1);
-  await expect(p.locator('.game')).toContainText('Win · 1-0 · My black');
+  await expect(p.locator('.game .game-result')).toHaveText('Win · 1-0 · My black');
 
   await p.goto('./backup');
   const backup=p.waitForEvent('download');
