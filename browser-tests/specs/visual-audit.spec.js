@@ -1,0 +1,33 @@
+import {test,expect} from '@playwright/test';
+
+const routes=['','analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards','players','clock','tournaments','checkers-editor','guided-learning','curriculum'];
+
+async function capture(page,info,name){
+ await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));window.scrollTo(0,0);});
+ await page.screenshot({path:info.outputPath(name+'-viewport.png'),animations:'disabled'});
+ await page.screenshot({path:info.outputPath(name+'-full.png'),fullPage:true,animations:'disabled'});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:'Horizontal overflow on '+name}).toBeLessThanOrEqual(2);
+}
+for(const route of routes){
+ const name=route||'home';
+ test('visual audit: '+name,async({page},info)=>{
+  await page.goto('/chess-opening-trainer/'+route);
+  await expect(page.locator('main')).toBeVisible();
+  if(route==='play'||route==='analysis')await expect(page.locator('cg-board').first()).toBeVisible();
+  if(route==='play')await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+  await capture(page,info,name);
+ });
+}
+test('visual audit: opponent selection and focus mode',async({page},info)=>{
+ await page.goto('/chess-opening-trainer/play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'New game',exact:true}).click();
+ await expect(page.getByRole('group',{name:'Choose opponent'})).toBeVisible();
+ await capture(page,info,'game-setup');
+ await page.getByRole('group',{name:'Choose opponent'}).getByText('Computer',{exact:true}).click();
+ await capture(page,info,'computer-setup');
+ await page.getByRole('button',{name:'New game',exact:true}).click();
+ await page.getByRole('button',{name:'Focus mode',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Exit focus'})).toBeVisible();
+ await capture(page,info,'focus-mode');
+});
