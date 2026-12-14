@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {coordinated} from '$lib/backup/journal';
 import type {ProviderAnalysis} from './provider-analysis';
 function openDb():Promise<IDBDatabase>{
  return new Promise((resolve,reject)=>{
@@ -16,7 +17,7 @@ export async function readProviderAnalysis(id:string):Promise<ProviderAnalysis|u
   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
  });}finally{db.close();}
 }
-export async function saveProviderAnalysis(row:ProviderAnalysis){
+export const saveProviderAnalysis=coordinated(async(row:ProviderAnalysis)=>{
  const db=await openDb();
  try{await new Promise<void>((resolve,reject)=>{
   const tx=db.transaction('annotations','readwrite'),store=tx.objectStore('annotations');
@@ -27,7 +28,7 @@ export async function saveProviderAnalysis(row:ProviderAnalysis){
   };
   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error??Error('Annotation save aborted'));tx.onerror=()=>reject(tx.error);
  });}finally{db.close();}
-}
+});
 
 /** Bounded read of annotation sidecars for the selected library population. */
 export async function readProviderAnalyses(ids:string[]):Promise<ProviderAnalysis[]>{
@@ -40,4 +41,10 @@ export async function readProviderAnalyses(ids:string[]):Promise<ProviderAnalysi
   tx.oncomplete=()=>resolve(rows);tx.onabort=()=>reject(tx.error??Error('Annotation scan interrupted'));tx.onerror=()=>reject(tx.error);
   for(const key of keys){const req=store.get(key);req.onsuccess=()=>{if(req.result)rows.push(req.result as ProviderAnalysis);};}
  });}finally{db.close();}
+}
+
+/** Called inside the consolidated backup lock; initializes the store before journal publication. */
+export async function listProviderAnalyses():Promise<ProviderAnalysis[]>{
+ const db=await openDb();
+ try{return await new Promise((resolve,reject)=>{const req=db.transaction('annotations').objectStore('annotations').getAll();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}finally{db.close();}
 }

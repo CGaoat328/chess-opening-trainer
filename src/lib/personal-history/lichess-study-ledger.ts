@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {coordinated} from '$lib/backup/journal';
 import {createPrivateStudy,type StudyPack,type StudyReceipt} from './lichess-study';
 export const transferKey='oct:lichess-study-transfers:v1';
 const lockName='oct-lichess-study-transfer-v1';
@@ -11,13 +12,16 @@ function validEntry(v:unknown):v is TransferEntry{
  const e=v as TransferEntry;
  return typeof e.id==='string'&&/^[a-f0-9-]{36}$/.test(e.id)&&typeof e.account==='string'&&/^[a-z0-9_-]{1,50}$/.test(e.account)&&typeof e.name==='string'&&e.name.length>=2&&e.name.length<=100&&Number.isFinite(e.createdAt)&&Array.isArray(e.gameIds)&&e.gameIds.length>0&&e.gameIds.length<=50&&e.gameIds.every(x=>typeof x==='string'&&x.length>0&&x.length<=512)&&new Set(e.gameIds).size===e.gameIds.length&&Array.isArray(e.chapterIds)&&e.chapterIds.length<=64&&e.chapterIds.every(validRemoteId)&&new Set(e.chapterIds).size===e.chapterIds.length&&['reserved','created','complete','partial','uncertain'].includes(e.state)&&(e.state==='reserved'?e.studyId===undefined&&!e.chapterIds.length:validRemoteId(e.studyId))&&(e.state!=='complete'||e.chapterIds.length===e.gameIds.length);
 }
+export function validateTransfers(rows:unknown):TransferEntry[]{
+ if(!Array.isArray(rows)||rows.length>maxEntries||!rows.every(validEntry)||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Transfer ledger could not be validated. Direct uploads are disabled; keep it for recovery.');
+ // Copy only receipt fields, never arbitrary imported credentials or payloads.
+ return rows.map(r=>({id:r.id,account:r.account,name:r.name,createdAt:r.createdAt,gameIds:[...r.gameIds],...(r.studyId?{studyId:r.studyId}:{}),chapterIds:[...r.chapterIds],state:r.state}));
+}
 export function readTransfers(store:Store):TransferEntry[]{
  const raw=store.getItem(transferKey);
  if(raw===null)return [];
  if(raw.length>30_000_000)throw Error('Transfer ledger is too large. Export its history before further transfers.');
- const rows:unknown=JSON.parse(raw);
- if(!Array.isArray(rows)||rows.length>maxEntries||!rows.every(validEntry)||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Transfer ledger could not be validated. Direct uploads are disabled; keep it for recovery.');
- return rows;
+ return validateTransfers(JSON.parse(raw));
 }
 function put(store:Store,rows:TransferEntry[]){
  if(rows.length>maxEntries||!rows.every(validEntry))throw Error('Transfer ledger is full or invalid. Direct upload stopped.');
@@ -53,6 +57,6 @@ export async function uploadTrackedStudy(pack:StudyPack,name:string,account:stri
  if(!navigator.locks||!globalThis.crypto?.randomUUID)throw Error('Direct transfer needs a secure browser with Web Locks. Download the PGN instead.');
  return navigator.locks.request(lockName,{ifAvailable:true},async lock=>{
   if(!lock)throw Error('Another tab is transferring a study. Inspect transfer history first.');
-  return trackPrivateStudy(localStorage,pack,name,account,token,onReceipt,fetch,signal);
+  return coordinated(async()=>trackPrivateStudy(localStorage,pack,name,account,token,onReceipt,fetch,signal))();
  });
 }

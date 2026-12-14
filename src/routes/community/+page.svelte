@@ -1,4 +1,5 @@
 <script lang="ts">
+ import {coordinated} from '$lib/backup/journal';
  import {onMount} from 'svelte';
  import {base} from '$lib/base';
  import {readLibraryIndex} from '$lib/personal-history/storage';
@@ -18,11 +19,11 @@
  function rate(c:Parameters<typeof score>[0]){const n=score(c);return n===null?'—':(100*n).toFixed(1)+'%';}
  async function refresh(){busy=true;error='';try{opponents=readOpponents();accounts=safeAccounts(readAccounts());[games,profiles]=await Promise.all([readLibraryIndex(),listProfiles()]);}catch(e){error=String(e);}finally{busy=false;}}
  onMount(()=>{void refresh();});
- function change(remove?:Opponent){
+ async function change(remove?:Opponent){
   if(busy||error)return;
   try{
-   const current=readOpponents(),entry=remove??{source,username:username.trim(),kind};
-   const validated=changeOpponent(current,entry,!!remove);saveOpponentList(validated);opponents=validated;username='';
+   const entry=remove??{source,username:username.trim(),kind};
+   opponents=await coordinated(async()=>{const validated=changeOpponent(readOpponents(),entry,!!remove);saveOpponentList(validated);return validated;})();username='';
    message=remove?'Classification removed. Original games retained.':'Opponent classification saved on this device.';
   }catch(e){message=String(e);}
  }
@@ -31,9 +32,9 @@
   try{if(!file)return;if(file.size>500000)throw Error('Opponent file exceeds size limit.');const decoded=decodeOpponentFile(await file.text());mergeOpponentLists(opponents,decoded);incoming=decoded;message='Opponent file validated. Nothing written.';}
   catch(e){message=String(e);}finally{input.value='';}
  }
- function mergeFile(){
+ async function mergeFile(){
   if(!incoming||busy||error)return;
-  try{const result=mergeOpponentLists(readOpponents(),incoming);saveOpponentList(result.list);opponents=result.list;incoming=null;message='Added '+result.added+' classifications; kept '+result.retained+' existing ('+result.conflicts+' conflicts).';}catch(e){message=String(e);}
+  try{const items=incoming;const result=await coordinated(async()=>{const merged=mergeOpponentLists(readOpponents(),items);saveOpponentList(merged.list);return merged;})();opponents=result.list;incoming=null;message='Added '+result.added+' classifications; kept '+result.retained+' existing ('+result.conflicts+' conflicts).';}catch(e){message=String(e);}
  }
  function exportList(){const url=URL.createObjectURL(new Blob([JSON.stringify(opponents,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='oct-opponents.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 </script>
@@ -49,7 +50,7 @@
  {#each opponents as o (o.source+':'+o.username.toLowerCase())}<div class="row"><span><strong>{o.username}</strong> · {o.source} · {o.kind}</span><button onclick={()=>change(o)} aria-label={'Remove classification '+o.username}>Remove</button></div>{:else}<p>No marked opponents yet.</p>{/each}
  <p role="status">{message}</p><button disabled={!opponents.length} onclick={exportList}>Export opponent list</button><label>Import opponent list<input type="file" accept=".json,application/json" onchange={inspectFile} disabled={!!error}/></label>
  {#if preview}<p>Preview: {preview.added} new · {preview.retained} existing · {preview.conflicts} conflicting local choices retained.</p><button onclick={mergeFile}>Merge opponent list</button><button onclick={()=>incoming=null}>Cancel opponent import</button>{/if}
- <p class="muted">Transfer the separate JSON to another device. Matching platform usernames keep the receiving device's classification. Not included in the main backup yet.</p></section>
+ <p class="muted">Transfer the separate JSON to another device. Matching platform usernames keep the receiving device's classification. Also included in consolidated backups.</p></section>
  <section class="panel"><h2>Friend head-to-head</h2><p>Results from your saved account identities against marked online friends. Games between your own accounts remain excluded.</p><div class="scroll"><table><thead><tr><th>Opponent</th><th>Games</th><th>W</th><th>D</th><th>L</th><th>Unknown</th><th>Score</th></tr></thead><tbody>{#each friends as r}<tr><td>{r.opponent.username} · {r.opponent.source}</td><td>{r.totals.games}</td><td>{r.totals.wins}</td><td>{r.totals.draws}</td><td>{r.totals.losses}</td><td>{r.totals.unknown}</td><td>{rate(r.totals)}</td></tr>{:else}<tr><td colspan="7">Mark an online friend to see results.</td></tr>{/each}</tbody></table></div></section>
  <section class="panel"><h2>Local leaderboard</h2><label>Game<select aria-label="Leaderboard game" bind:value={variant}><option value="chess">Chess</option><option value="checkers">English checkers</option></select></label><p>Uses saved local games linked to two distinct player profiles, including physical recordings and tournaments. Bot games are excluded. Sorted by score rate then completed games; no invented ratings. Unknown results do not affect score.</p><div class="scroll"><table><thead><tr><th>Player</th><th>Finished</th><th>W</th><th>D</th><th>L</th><th>Unknown</th><th>Score</th></tr></thead><tbody>{#each board as r (r.profile.id)}<tr><td>{r.profile.name} · {r.profile.id.slice(0,4)}{r.profile.archived?' (archived)':''}</td><td>{completed(r.totals)}</td><td>{r.totals.wins}</td><td>{r.totals.draws}</td><td>{r.totals.losses}</td><td>{r.totals.unknown}</td><td>{rate(r.totals)}</td></tr>{:else}<tr><td colspan="7">No linked local games. <a href={base+'/players'}>Set up players</a> and record a game.</td></tr>{/each}</tbody></table></div></section>
  {/if}

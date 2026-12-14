@@ -19,9 +19,13 @@ import {decodeWorkspaces,type Workspace} from '$lib/analysis/workspace';
 import {decodeProfiles,type PlayerProfile} from '$lib/players/model';
 import {decodeCardCollection,type SavedCard} from '$lib/board/card-collection';
 import {decodeLearning} from '$lib/lessons/learning';
+import {validateOpponents,type Opponent} from '$lib/personal-history/population';
+import {validateTransfers,type TransferEntry} from '$lib/personal-history/lichess-study-ledger';
+import type {ProviderAnalysis} from '$lib/personal-history/provider-analysis';
+import {validateAnnotations} from './supplemental';
 import {validateOrganization,type Organization} from '$lib/game-organization/model';
 
-export type Backup={format:'personal-chess-backup';version:1|2;createdAt:string;games:Game[];repertoire:Line[];reports:SavedReport[];progress:Progress[];accounts:string;trainingLog?:TrainingLog;drillEvents?:DrillEvent[];reviewEvents?:ReviewEvent[];boardPreferences?:Preferences;workspaces?:Workspace[];players?:PlayerProfile[];cards?:SavedCard[];learning?:string[];organization?:Organization};
+export type Backup={format:'personal-chess-backup';version:1|2;createdAt:string;games:Game[];repertoire:Line[];reports:SavedReport[];progress:Progress[];accounts:string;trainingLog?:TrainingLog;drillEvents?:DrillEvent[];reviewEvents?:ReviewEvent[];boardPreferences?:Preferences;workspaces?:Workspace[];players?:PlayerProfile[];cards?:SavedCard[];learning?:string[];organization?:Organization;opponents?:Opponent[];annotations?:ProviderAnalysis[];studyTransfers?:TransferEntry[]};
 const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const text=(x:unknown):x is string=>typeof x==='string';
 const number=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
@@ -74,11 +78,14 @@ export function decode(raw:string):Backup{
  if(b.boardPreferences!==undefined)require(validPreferences(b.boardPreferences),'Invalid board preferences');
  if(b.reviewEvents!==undefined){require(Array.isArray(b.reviewEvents)&&b.reviewEvents.every(validReviewEvent),'Invalid review events');unique(b.reviewEvents,'review event');}
  if(b.workspaces!==undefined)b.workspaces=decodeWorkspaces(JSON.stringify(b.workspaces));
- if(b.version===1)require(b.players===undefined&&b.cards===undefined&&b.learning===undefined&&b.organization===undefined,'Extended backup requires version 2');
+ if(b.version===1)require(b.players===undefined&&b.cards===undefined&&b.learning===undefined&&b.organization===undefined&&b.opponents===undefined&&b.annotations===undefined&&b.studyTransfers===undefined,'Extended backup requires version 2');
  if(b.players!==undefined)b.players=decodeProfiles(JSON.stringify({format:'oct-player-profiles',version:1,players:b.players}));
  if(b.cards!==undefined)b.cards=decodeCardCollection(JSON.stringify({format:'oct-position-cards',version:2,cards:b.cards}));
  if(b.learning!==undefined)b.learning=decodeLearning(JSON.stringify(b.learning));
  if(b.organization!==undefined)b.organization=validateOrganization(b.organization);
+ if(b.opponents!==undefined)b.opponents=validateOpponents(b.opponents);
+ if(b.annotations!==undefined)b.annotations=validateAnnotations(b.annotations);
+ if(b.studyTransfers!==undefined)b.studyTransfers=validateTransfers(b.studyTransfers);
  const backup=b as unknown as Backup;unique(backup.games,'game');unique(backup.repertoire,'repertoire');unique(backup.reports,'report');unique(backup.progress,'progress');return backup;
 }
 export function missing<T extends {id:string}>(incoming:T[],existing:T[]){const ids=new Set(existing.map(r=>r.id));return incoming.filter(r=>!ids.has(r.id));}

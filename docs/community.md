@@ -17,3 +17,7 @@ Candidate a6d0a8c: five of seven workflows green, 122 Chromium and 117 WebKit co
 ## Provider metadata enrichment
 
 Chess.com archive and Lichess NDJSON imports retain explicitly supplied boolean rated status and positive bot evidence (matching named BOT title or Lichess AI level) as optional providerFacts on canonical online game records. No username heuristics or extra profile requests. A Full rescan may fill missing facts on existing records after matching source, canonical ID, participants, result and exact PGN or legal starting position and main-line moves. Conflicts keep previous facts; no PGN, local metadata, ID or engine signature rewrite. Duplicate counts remain duplicate records even if new facts were added. The compact library projection preserves the facts and the existing versioned game backup validates them; restore still preserves matching local IDs. Unknown status remains unknown; friend classification is manual. Actual user imports were not touched.
+
+## Consolidated backup extension
+
+Friend/bot classifications are now included in Version 2 backups. The preview shows additions, matching entries and conflicts. Local classifications win and repeated merge adds nothing. Separate list import/export remains available. Writes use the existing backup lock. Older trainer versions can omit these extensions on re-export; retain the original backup.

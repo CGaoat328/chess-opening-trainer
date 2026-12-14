@@ -8,7 +8,7 @@ export const recoveryBlocked=writable(false);
 const stores = {
  games:'personal-chess-history', reports:'personal-chess-reports',
  progress:'personal-chess-training', events:'personal-chess-training',
- workspaces:'oct-analysis-workspaces', players:'oct-player-profiles', cards:'oct-position-cards'
+ workspaces:'oct-analysis-workspaces', players:'oct-player-profiles', cards:'oct-position-cards', annotations:'oct-provider-analysis'
 } as const;
 type Group = keyof typeof stores;
 type Row = {id:string};

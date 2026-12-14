@@ -1,0 +1,31 @@
+import {expect,it} from 'vitest';
+import {decode,type Backup} from './model';
+import {planBackupMerge} from './merge-plan';
+import {sha256,type Game} from '$lib/personal-history/history';
+import type {TransferEntry} from '$lib/personal-history/lichess-study-ledger';
+const empty:Backup={format:'personal-chess-backup',version:2,createdAt:'2026-01-01',games:[],repertoire:[],reports:[],progress:[],accounts:''};
+const id='https://lichess.org/AbCd1234',header='[Site "'+id+'"]\n[White "A"]\n[Black "B"]\n[Result "1-0"]\n\n';
+const game:Game={id,url:id,source:'lichess',pgn:header+'1. e4 e5 1-0',white:'A',black:'B',result:'1-0',date:'',eco:'',opening:'',importedAt:0};
+const receipt:TransferEntry={id:'00000000-0000-4000-8000-000000000001',account:'owner',name:'Study',createdAt:1,gameIds:[id],chapterIds:[],state:'reserved'};
+it('validates portable supplemental records, strips arbitrary receipt fields, and restores only compatible annotations',async()=>{
+ const row={id,source:'lichess' as const,fingerprint:await sha256(game.pgn),retrievedAt:1,pgn:header+'1. e4 {[%eval 0.25]} e5 1-0'};
+ const incoming=decode(JSON.stringify({...empty,games:[game],annotations:[row],studyTransfers:[{...receipt,token:'never-store'}],opponents:[{source:'lichess',username:'B',kind:'friend'}]}));
+ expect(incoming.studyTransfers).toEqual([receipt]);
+ const p=await planBackupMerge(incoming,empty);
+ expect(p.rows.annotations).toEqual([row]);
+ expect(p.summary).toMatchObject({annotations:{add:1,existing:0,ineligible:0},studyTransfers:{add:1},opponents:{add:1}});
+ const repeat=await planBackupMerge(incoming,{...incoming});
+ expect(repeat.summary).toMatchObject({annotations:{add:0,existing:1},studyTransfers:{add:0,existing:1},opponents:{add:0,existing:1}});
+ const mismatch=await planBackupMerge(incoming,{...empty,games:[{...game,pgn:header+'1. d4 d5 1-0'}]});
+ expect(mismatch.summary.annotations.ineligible).toBe(1);
+ expect(mismatch.summary.studyTransfers.add).toBe(1);
+ expect(()=>decode(JSON.stringify({...incoming,version:1}))).toThrow('Extended backup');
+});
+it('retains local opponent choices and blocks identity conflicts without dropping reservations',async()=>{
+ const local:Backup={...empty,opponents:[{source:'lichess',username:'B',kind:'bot'}],studyTransfers:[receipt]};
+ const incoming:Backup={...empty,opponents:[{source:'lichess',username:'b',kind:'friend'}],studyTransfers:[{...receipt,state:'complete',studyId:'Study123',chapterIds:['Chapter1']}]};
+ const p=await planBackupMerge(incoming,local);
+ expect(p.summary).toMatchObject({opponentConflicts:1,transferConflicts:1});
+ expect(p.opponents.list).toEqual(local.opponents);expect(p.studyTransfers.list).toEqual([receipt]);
+ await expect(planBackupMerge({...incoming,studyTransfers:[{...receipt,account:'other'}]},local)).rejects.toThrow('Conflicting study transfer identity');
+});

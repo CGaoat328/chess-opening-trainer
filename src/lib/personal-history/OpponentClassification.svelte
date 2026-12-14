@@ -1,4 +1,5 @@
 <script lang="ts">
+ import {coordinated} from '$lib/backup/journal';
  import {onMount} from 'svelte';
  import {base} from '$lib/base';
  import type {Game} from './history';
@@ -16,9 +17,9 @@
   function changed(e:StorageEvent){if(e.key===opponentKey||e.key===null)refresh();}
   window.addEventListener('storage',changed);return ()=>window.removeEventListener('storage',changed);
  });
- function mark(kind:'friend'|'bot'|'clear'){
+ async function mark(kind:'friend'|'bot'|'clear'){
   if(!source||!username||!ready)return;
-  try{const next=changeOpponent(readOpponents(),{source,username,kind:kind==='clear'?'friend':kind},kind==='clear');saveOpponentList(next);opponents=next;message=kind==='clear'?'Manual classification removed.':'Opponent marked as '+kind+'. Personal statistics will update on refresh.';}
+  try{const entry:Opponent={source,username,kind:kind==='clear'?'friend':kind};opponents=await coordinated(async()=>{const next=changeOpponent(readOpponents(),entry,kind==='clear');saveOpponentList(next);return next;})();message=kind==='clear'?'Manual classification removed.':'Opponent marked as '+kind+'. Personal statistics will update on refresh.';}
   catch(e){message=String(e);}
  }
 </script>
