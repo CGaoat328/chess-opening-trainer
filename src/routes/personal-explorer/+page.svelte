@@ -3,6 +3,7 @@
  import {base} from '$lib/base';
  import {Chess} from 'chess.js';
  import Board from '$lib/board/Board.svelte';
+ import {scopedGames,readOpponents} from '$lib/personal-history/population';
  import {readGames} from '$lib/personal-history/storage';
  import {listLines} from '$lib/repertoire/storage';
  import {positionKey} from '$lib/opening-catalogue/catalogue';
@@ -31,7 +32,7 @@
  async function scan(){
   if(busy)return;const token=++generation;let db:IDBDatabase|null=null;
   try{const identities=parseAccounts(accounts);if(!identities.length)throw Error('Enter at least one account name.');const filters:Filters={accounts:identities,color,speed,maxPlies};const repertoire=listLines(),prepared=repertoireIndex(repertoire,color),data=createIndex();accounts=saveAccounts(accounts);busy=true;progress=0;scanTotal=0;message='Scanning saved games…';games=await readGames();if(token!==generation)return;
-   const selection=selectPersonalGames(games,identities);data.ambiguous=selection.audit.ambiguous;const selected=selection.eligible;scanTotal=selected.length;
+   const selection=selectPersonalGames(scopedGames(games,identities,readOpponents()),identities);data.ambiguous=selection.audit.ambiguous;const selected=selection.eligible;scanTotal=selected.length;
    const indexedIds=new Set<string>();
    db=await openHistoryCache();let reused=0,parsed=0;for(let i=0;i<selected.length;i+=25){if(token!==generation)return;const batch=selected.slice(i,i+25);const eligible=batch.filter(g=>g.variant!=='checkers'&&owner(g,identities)===filters.color&&(filters.speed==='all'||speedOf(g)===filters.speed));const cached=await openingBatch(db,eligible);if(token!==generation)return;reused+=cached.reused;parsed+=cached.parsed;for(const g of batch){const before=data.parsed;addGame(data,g,filters,prepared,cached.moves.get(g.id));if(data.parsed>before)indexedIds.add(g.id);}progress=Math.min(i+25,selected.length);await new Promise<void>(resolve=>setTimeout(resolve,0));}
    if(token!==generation)return;

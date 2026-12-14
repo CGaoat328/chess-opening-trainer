@@ -40,7 +40,7 @@ export async function readLibraryIndex():Promise<Game[]>{
      const batch:Game[]=request.result;
      for(const game of batch){
       const {pdn,paths,pgn,...metadata}=game;
-      const headers=(game.variant==='checkers'?(pdn??pgn):pgn).match(/^\s*\[(?:Event|Site|TimeControl|WhiteElo|BlackElo|Variant|SetUp|FEN)\s+"[^\n]*\]\s*$/gm);
+      const headers=(game.variant==='checkers'?(pdn??pgn):pgn).match(/^\s*\[(?:Event|Site|TimeControl|WhiteElo|BlackElo|WhiteTitle|BlackTitle|Rated|Variant|SetUp|FEN)\s+"[^\n]*\]\s*$/gm);
       rows.push({...metadata,pgn:headers?.join('\n')??''});
      }
      if(batch.length===256)next(batch[255].id);

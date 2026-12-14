@@ -68,10 +68,10 @@
   <nav id="primary-navigation" class:nav-open={navOpen} aria-label="Main navigation">
 			{#each navigation as group}
 {#if group.links.length===1}
-          <a class="direct-link" href={base+group.links[0].path} title={group.name} aria-label={group.name} aria-current={currentPath(group.links[0].path)?'page':undefined} onclick={()=>{closeMenus();navOpen=false;}}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></a>
+          <a class="direct-link" href={base+group.links[0].path} title={group.name} aria-label={group.name} aria-current={currentPath(group.links[0].path)?'page':undefined} onclick={()=>{closeMenus();navOpen=false;}}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Community:'♙',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></a>
         {:else}
 				<details ontoggle={(event)=>{if(event.currentTarget.open)closeMenus(event.currentTarget);}} class:active={group.links.some(link=>currentPath(link.path))}>
-					<summary title={group.name} aria-label={group.name}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></summary>
+					<summary title={group.name} aria-label={group.name}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Community:'♙',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></summary>
 					<div class="menu">
 						{#each group.links as link}
 							<a href={base+link.path} aria-current={currentPath(link.path)?'page':undefined} onclick={(event)=>{event.currentTarget.closest('details')?.removeAttribute('open');navOpen=false;}}>{link.label}</a>

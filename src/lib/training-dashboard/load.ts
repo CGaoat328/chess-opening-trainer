@@ -1,3 +1,4 @@
+import {scopedGames,readOpponents} from '$lib/personal-history/population';
 import {readGames} from '$lib/personal-history/storage';
 import {readAccounts,parseAccounts} from '$lib/personal-history/accounts';
 import {reports} from '$lib/bulk-analysis/storage';
@@ -14,7 +15,7 @@ import {curriculum} from './curriculum';
 import {sessionCandidates} from './daily-session';
 import {personalStats,trainingPlan} from './model';
 export async function loadDashboard(now=Date.now()){
- const accounts=parseAccounts(readAccounts()),[games,stored,progress,reviewEvents]=await Promise.all([readGames(),reports(),readProgress(),readReviewEvents()]),stats=personalStats(games,accounts,now);
+ const accounts=parseAccounts(readAccounts()),[games,stored,progress,reviewEvents]=await Promise.all([readGames(),reports(),readProgress(),readReviewEvents()]),stats=personalStats(scopedGames(games,accounts,readOpponents()),accounts,now);
  const map=new Map(stats.eligible.map(g=>[g.id,g])),best=bestReports(await verifiedReports(stats.eligible,stored));
  const storedIds=new Set(stored.map(r=>r.gameId));let unverified=0,pending=0;for(const g of stats.eligible){if(best.has(g.id))continue;if(storedIds.has(g.id))unverified++;else pending++;}
  const items=[...best.values()].flatMap(saved=>{const c=owner(map.get(saved.gameId)!,accounts);return c==='white'||c==='black'?[{saved,color:c}]:[];});
