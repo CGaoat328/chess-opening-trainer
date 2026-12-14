@@ -1,0 +1,35 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+test.use({serviceWorkers:'block'});
+test('prepare and explicitly transfer a bounded private study',async({page})=>{
+ const pgn='[Event "Synthetic study"]\n[White "A"]\n[Black "B"]\n[Result "*"]\n\n1. e4 {[%eval 0.25]} (1. d4) e5 *';
+ const calls=[];
+ await page.route('https://lichess.org/api/**',async route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'authorization, content-type'}});
+  const url=new URL(route.request().url());calls.push({path:url.pathname,body:route.request().postData()});
+  const json=url.pathname==='/api/account'?{username:'FixtureOwner'}:url.pathname==='/api/study'?{id:'Study123'}:{chapters:[{id:'Chapter1'}],error:null};
+  await route.fulfill({headers:{'access-control-allow-origin':'*'},json});
+ });
+ await page.goto('./my-games');
+ await page.locator('input[type=file]').setInputFiles({name:'one.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.getByText('Lichess study transfer',{exact:true}).click();
+ await page.getByRole('button',{name:'Prepare study PGN'}).click();
+ await expect(page.getByText('Prepared 1 chess games. No data has been sent.',{exact:true})).toBeVisible();
+ expect(calls).toHaveLength(0);
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download study PGN'}).click();
+ expect(await readFile(await(await pending).path(),'utf8')).toBe(pgn);
+ await page.getByLabel('Expected Lichess username').fill('FixtureOwner');
+ await page.getByLabel('Lichess study:write token').fill('synthetic-token');
+ await expect(page.getByRole('button',{name:'Create private study'})).toBeDisabled();
+ await page.getByLabel('Send these original PGNs', {exact:false}).check();
+ await page.getByRole('button',{name:'Create private study'}).click();
+ await expect(page.getByText('Private study created with 1 imported chapters.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Open created private study'})).toHaveAttribute('href','https://lichess.org/study/Study123');
+ expect(calls.map(c=>c.path)).toEqual(['/api/account','/api/study','/api/study/Study123/import-pgn']);
+ expect(new URLSearchParams(calls[1].body).get('visibility')).toBe('private');
+ expect(new URLSearchParams(calls[2].body).get('pgn')).toBe(pgn);
+ await expect(page.getByRole('button',{name:'Create private study'})).toHaveCount(0);
+ await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+});
