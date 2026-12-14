@@ -1,5 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
+ import {phaseAssessment,MIN_GAMES,MIN_MOVES} from '$lib/training-dashboard/assessment';
  import TrainingLog from '$lib/training-dashboard/TrainingLog.svelte';
  import {base} from '$lib/base';
  import {loadDashboard} from '$lib/training-dashboard/load';
@@ -12,6 +13,7 @@
  let dimension=$state<Dimension>('account');
  let showAllGroups=$state(false);
  let data=$state.raw<Awaited<ReturnType<typeof loadDashboard>>|null>(null),busy=$state(false),error=$state(''),seriesKey=$state(''),alive=true;
+ let assessment=$derived(phaseAssessment(data?.performance.phases??[]));
  let series=$derived(data?.ratings.find(s=>s.key===seriesKey)||data?.ratings[0]);
  let days=$derived(series?.days.slice(-90)||[]);
  let graph=$derived.by(()=>{if(!days.length)return null;const low=Math.floor(Math.min(...days.map(d=>d.min))/50)*50,high=Math.max(low+50,Math.ceil(Math.max(...days.map(d=>d.max))/50)*50);const start=Date.parse(days[0].date),end=Date.parse(days[days.length-1].date);const x=(d:RatingDay)=>days.length===1?190:42+((Date.parse(d.date)-start)/(end-start||1))*298;const y=(n:number)=>120-(n-low)/(high-low)*102;return {low,high,points:days.map(d=>x(d)+','+y(d.average)).join(' '),markers:days.map(d=>({x:x(d),y:y(d.average),d}))};});
@@ -60,6 +62,15 @@
  <div class="scroll"><table><thead><tr><th>Phase</th><th>Games</th><th>Errors / moves</th><th>Error rate</th><th>Example positions</th></tr></thead><tbody>
  {#each data.performance.phases as row (row.label)}<tr><td>{row.label}</td><td>{row.games}</td><td>{row.errors} / {row.graded}</td><td>{pct(row.errors,row.graded)}</td><td>{#each row.examples as e (e.gameId+'|'+e.ply)}<div><a href={base+'/analysis?game='+encodeURIComponent(e.gameId)+'&ply='+e.ply}>{e.played} · {e.quality}</a></div>{:else}—{/each}</td></tr>{:else}<tr><td colspan="5">No verified graded moves yet.</td></tr>{/each}
  </tbody></table></div></section>
+ <section class="panel" aria-label="Coaching assessment"><h2>Coaching assessment</h2>
+ <p>Compare your own observed serious errors across game phases. A phase needs at least {MIN_GAMES} games and {MIN_MOVES} graded decisions before comparison. These are practical sample thresholds, not a statistical diagnosis.</p>
+ {#if assessment.focus}<p><strong>Suggested area to investigate: {assessment.focus.label}</strong> · {pct(assessment.focus.errors,assessment.focus.graded)} serious errors across {assessment.focus.graded} decisions in {assessment.focus.games} games.</p>
+ <p>Review the example positions below before deciding what to practise. Different opponents, playing speeds and analysis budgets may affect these rates.</p>
+ {#each assessment.focus.examples as e}<a class="task" href={base+'/analysis?game='+encodeURIComponent(e.gameId)+'&ply='+e.ply}><strong>Review {e.played}</strong><span>{e.quality} · original game position</span></a>{/each}
+ {:else}<p>{assessment.comparable<2?'Not enough comparable phase evidence yet. Analyze more games before drawing conclusions.':'No unique highest observed error rate. Continue balanced practice.'}</p>{/if}
+ <div class="scroll"><table><thead><tr><th>Phase</th><th>Games</th><th>Decisions</th><th>Error rate</th><th>Evidence</th></tr></thead><tbody>{#each assessment.rows as r}<tr><td>{r.label}</td><td>{r.games}</td><td>{r.graded}</td><td>{pct(r.errors,r.graded)}</td><td>{r.sufficient?'Comparison ready':'Limited sample'}</td></tr>{:else}<tr><td colspan="5">No verified analysis available.</td></tr>{/each}</tbody></table></div>
+ <a class="task" href={base+'/personal-puzzles'}><strong>Practice your own mistakes</strong></a><a class="task" href={base+'/bulk-analysis'}><strong>Analyze more games</strong></a>
+ </section>
  <section class="panel" aria-labelledby="curriculum-heading"><h2 id="curriculum-heading">Personalized curriculum</h2><p class="muted">Based on your currently matched games with valid analysis, and saved opening drills. Frequency is observed mistakes, not an error rate or proof of weakness.</p>
  <h3>Recurring mistake themes</h3>{#each data.recommendations.themes as t}<a class="task" href={base+'/personal-puzzles?theme='+encodeURIComponent(t.theme)}><strong>{t.label}</strong><span>{t.occurrences} occurrences · {t.positions} unique positions · {t.due} due · {t.newCount} new · {t.struggling} struggling</span></a>{:else}<p>No analyzed mistake themes available yet.</p>{/each}
  <h3>Opening recall</h3>{#if data.recallError}<p role="alert">{data.recallError}</p>{:else}<p>{data.recommendations.dueLineCount} of {data.recommendations.lineCount} lines due or unpractised</p>{#each data.recommendations.dueLines as l}<a class="task" href={base+'/repertoire?line='+encodeURIComponent(l.id)}><strong>{l.name} · {l.color}</strong><span>{l.status} · {l.clean}/{l.attempts} clean completions</span></a>{:else}<p>No saved lines currently due.</p>{/each}{/if}
