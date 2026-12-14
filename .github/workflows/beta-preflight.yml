@@ -28,7 +28,7 @@ jobs:
   competitive-browser:
     if: github.ref == 'refs/heads/feature/competitive-mobile-v2'
     needs: preflight
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -46,5 +46,5 @@ jobs:
         working-directory: browser-tests
       - run: npx playwright install --with-deps chromium webkit
         working-directory: browser-tests
-      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play"
+      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play|tournament clock continues"
         working-directory: browser-tests
