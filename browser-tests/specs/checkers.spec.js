@@ -11,6 +11,7 @@ test('local checkers exports dated PDN for another library and scoped result fil
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByRole('link',{name:'Game library',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Update history',exact:true})).toBeHidden();
  const pending=page.waitForEvent('download');
  await page.getByRole('button',{name:'Export all PDNs'}).click();
  const pdn=await readFile(await (await pending).path(),'utf8');
@@ -32,7 +33,7 @@ test('local checkers exports dated PDN for another library and scoped result fil
   await p.getByText('More library filters').click();
   await p.getByLabel('My result').selectOption('win');
   await expect(p.locator('.game')).toHaveCount(1);
-  await expect(p.locator('.game')).toContainText('My black · win');
+  await expect(p.locator('.game')).toContainText('Win · 1-0 · My black');
 
   await p.goto('./backup');
   const backup=p.waitForEvent('download');

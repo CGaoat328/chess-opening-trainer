@@ -9,6 +9,8 @@
 
 ## Assignment 06 · owner usability checkpoint (integration checks pending)
 
+- Chromium at b75e277: 118 passed, 4 skipped, 2 failed ([run 49207679453](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49207679453)). Both failures were caused by controls hidden in the collapsed import panel: all-PDN export and resuming a truncated Lichess stream after reload. Preserve the compact panel but keep all-library exports in the visible library controls. The resume scenario now explicitly opens the panel after the saved count appears; all boundary, duplicate, exact PDN and backup assertions remain. Update the checkers result text assertion to the revised display. These corrections are not yet verified. Preserve the original failing run; do not treat this as a resolved WebKit incident.
+
 - Library account actions show errors at the username input. Import progress and storage feedback remain visible when the import panel is collapsed; replay export and copy feedback is next to the replay actions. Added regression coverage for blank usernames and visible completed-import feedback after collapse.
 
 - Follow-up: optional device preference for numbered checkers squares, temporary replay/review overrides, previous-turn path highlights and visible side to move in library replay. The automatic setting retains previous play/review defaults. Statistics exposes the incomplete-result count and keeps date comparison collapsed until needed. New focused unit and PDN browser assertions. The feature does not alter saved moves, scoring or original records.

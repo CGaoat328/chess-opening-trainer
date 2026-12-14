@@ -74,6 +74,9 @@ test('Lichess update resumes a truncated stream after reload without losing the 
  await update();
  await expect(page.getByText(/100 new games saved/)).toBeVisible();
  await page.reload();
+ await expect(page.getByText('100 games saved',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Update history',exact:true})).toBeHidden();
+ await page.getByText('Import games',{exact:true}).click();
  await update();
  await expect(page.getByText(/25 new games, 2 duplicates skipped/)).toBeVisible();
  await expect(page.getByText('125 games saved',{exact:true})).toBeVisible();
