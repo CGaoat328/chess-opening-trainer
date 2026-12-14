@@ -159,3 +159,23 @@ for(const journey of journeys)test('visual audit: navigation '+journey.name,asyn
   const path=info.outputPath('navigation-report.json');await mkdir(dirname(path),{recursive:true});await writeFile(path,JSON.stringify(report,null,2));
  }
 });
+
+test('visual audit: personalized Home shortcuts',async({page},info)=>{
+ await page.goto('/chess-opening-trainer/');
+ await page.locator('details.directory > summary').click();
+ await page.locator('details.shortcut-editor > summary').click();
+ const editor=page.locator('details.shortcut-editor');
+ for(const name of ['Chess clock','Statistics','My repertoire']){
+  await editor.getByLabel('Find a tool to pin').fill(name);
+  await editor.getByRole('button',{name,exact:true}).click();
+ }
+ await capture(page,info,'shortcut-customization',{top:false});
+ await page.locator('details.directory > summary').click();
+ const pinned=page.getByRole('region',{name:'Pinned tools'});
+ await expect(pinned.getByRole('link')).toHaveCount(3);
+ await pinned.scrollIntoViewIfNeeded();
+ await capture(page,info,'personalized-home',{top:false});
+ const target=pinned.getByRole('link',{name:'My repertoire',exact:true});
+ await target.click();
+ await expect(page).toHaveURL(/\/repertoire\/?$/);
+});

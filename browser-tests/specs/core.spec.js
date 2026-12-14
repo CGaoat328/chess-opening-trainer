@@ -2193,3 +2193,32 @@ test('confirmed quick-play time is remembered on Home',async({page})=>{
  await go(page);
  await expect(quick.getByRole('button',{name:'15 min',exact:true})).toHaveAttribute('aria-pressed','true');
 });
+
+test('personal Home shortcuts remain optional, persist and reset safely',async({page})=>{
+ await go(page);
+ const pinned=page.getByRole('region',{name:'Pinned tools'});
+ await expect(pinned).toHaveCount(0);
+ await page.locator('details.directory > summary').click();
+ await page.locator('details.shortcut-editor > summary').click();
+ const editor=page.locator('details.shortcut-editor');
+ await editor.getByLabel('Find a tool to pin').fill('chess clock');
+ await editor.getByRole('button',{name:'Chess clock',exact:true}).click();
+ await editor.getByLabel('Find a tool to pin').fill('statistics');
+ await editor.getByRole('button',{name:'Statistics',exact:true}).click();
+ await expect(pinned.getByRole('link')).toHaveText(['★Chess clock','★Statistics']);
+ await editor.getByRole('button',{name:'Move Statistics up',exact:true}).click();
+ await expect(pinned.getByRole('link').first()).toContainText('Statistics');
+ await page.reload();
+ await expect(pinned.getByRole('link').first()).toContainText('Statistics');
+ await expect(page.locator('details.directory')).not.toHaveAttribute('open','');
+ await pinned.getByRole('link',{name:'Chess clock',exact:true}).click();
+ await expect(page).toHaveURL(/\/clock\/?$/);
+ await go(page);
+ await page.locator('details.directory > summary').click();
+ await page.locator('details.shortcut-editor > summary').click();
+ await editor.getByRole('button',{name:'Reset shortcuts',exact:true}).click();
+ await expect(pinned).toHaveCount(0);
+ await page.reload();
+ await expect(pinned).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Learn chess',exact:true})).toBeVisible();
+});
