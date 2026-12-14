@@ -67,9 +67,9 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
   }));
   await test.info().attach('offline navigation',{body:JSON.stringify(evidence),contentType:'application/json'});
   expect(evidence.controlled).toBe(true);
-  await page.goto('./play',{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'New game',exact:true}).click();
- await page.getByRole('button',{name:'New checkers game'}).click();
+  await page.goto('./play#confirm=checkers',{waitUntil:'domcontentloaded'});
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
   await page.getByRole('button',{name:'Square 13',exact:true}).click();
   await expect(page.getByText('1 recorded turns')).toBeVisible();
@@ -90,9 +90,9 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
 });
 
 test('temporary database disconnect retries once and a lasting outage remains visible',async({page})=>{
- await page.goto('./play');
- await page.getByRole('button',{name:'New game',exact:true}).click();
- await page.getByRole('button',{name:'New checkers game'}).click();
+ await page.goto('./play#confirm=checkers');
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.evaluate(()=>{
   const open=IDBFactory.prototype.open;
@@ -141,6 +141,8 @@ test('disconnected app imports a local PGN and preserves it on reload',async({pa
 
 test('an incomplete local game index after reload never creates a replacement game',async({page})=>{
  await page.goto('./play#start=checkers');
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
  const click=name=>page.getByRole('button',{name,exact:true}).click();
  await click('Square 9, Black man');
  await click('Square 13');

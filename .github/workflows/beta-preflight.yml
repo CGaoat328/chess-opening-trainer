@@ -1,7 +1,7 @@
 name: Beta preflight
 on:
   push:
-    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability', 'feature/confirmed-quick-play', 'feature/gameplay-workspace', 'feature/simple-home-navigation', 'feature/personal-home-shortcuts', 'release/daily-use-candidate']
+    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability', 'feature/confirmed-quick-play', 'feature/gameplay-workspace', 'feature/simple-home-navigation', 'feature/personal-home-shortcuts', 'release/daily-use-candidate', 'release/daily-use-fixes']
   workflow_dispatch:
 permissions:
   contents: read
