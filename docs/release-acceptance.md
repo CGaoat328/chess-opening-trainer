@@ -6,6 +6,14 @@ See the [13 December engineering handover](local-first-handover.md) for the cons
 
 This is an evidence register, not a declaration of release readiness. Record the exact commit and result for each check. Historical successful runs do not certify a different build. Use synthetic data for testing; do not put private game histories, backups, credentials, room tokens or personal screenshots in Git.
 
+## Current integration evidence · Assignment 06
+
+- Last fully green integration before owner UX changes: `5216e9d`, seven workflows passed.
+- `b75e277`: six non-browser workflows passed. Browser preflight, UX baseline and same-origin release rehearsal passed. Chromium core: 118 passed, four skipped, two failed. Mobile WebKit core: 113 passed, nine skipped, two failed. Both engines failed on the hidden all-PDN export and Lichess resume controls after the import panel collapsed. The old LAN run was cancelled on advancement. [Original run](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49207679453).
+- `cd12d33` corrects the collapsed-panel workflows and integrates the checkers/statistics usability batch. [Exact-head checks](https://github.com/CGaoat328/chess-opening-trainer/pull/21/checks). A successful earlier run cannot certify this revision. The username field test's selector is corrected separately without changing application behavior.
+- Owner laptop smoke results are recorded in [physical acceptance](physical-acceptance.md); these do not close D1–D8. Production release and production sync remain unauthorized.
+- The previous main SHA used in the automated upgrade/rollback rehearsal is `2bd7da263bfb0bf144dd25e6b7167f1d58ac4f13`. This identifies the source baseline, not an independently verified retained production deployment artifact. Verify the latter at D8.
+
 ## Local stabilization evidence · ae0723b
 
 [Verification ledger](local-first-handover.md#final-local-candidate--ae0723b) records the combined branch. Local Node 24 checks passed, including 653 standard unit tests, two opt-in benchmarks, 185 Pages tests with scale enabled, 32 LAN tests, two upgrade and rollback scenarios and four simulated pilot cases. One WebKit fixed series failure on the earlier build passed three isolated reruns and the full candidate run. Its cause remains undetermined. Keep the hosted, physical, workflow and authorization gates below open.
@@ -36,7 +44,7 @@ Use [physical offline acceptance](offline-pwa.md), [LAN and controller scenarios
 
 ## Candidate integration and deployment safety
 
-Stacked draft pull requests may not trigger workflows filtered to the main branch. Integrate reviewed follow-ups into the draft main-targeted candidate, or use an equivalent main-targeted draft. Verify all six workflows against the resulting head; never count an absent run as success. Do not force-push or overwrite concurrent changes. Main remains the deployed release until explicit release approval.
+Stacked draft pull requests may not trigger workflows filtered to the main branch. Integrate reviewed follow-ups into the draft main-targeted candidate, or use an equivalent main-targeted draft. Verify all seven workflows against the resulting head; never count an absent run as success. Do not force-push or overwrite concurrent changes. Main remains the deployed release until explicit release approval.
 
 Before release, record the previous main SHA and successful deployment artifact; export private backups locally. Test upgrade and rollback on a disposable HTTPS origin with synthetic data, including backup format compatibility with older clients. Roll back through a reviewed revert or authorized previous deployment rather than deleting user storage. After release, check public build identity, core navigation, import and offline readiness from a clean profile. Stop or revert if a critical regression appears.
 

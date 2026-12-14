@@ -1968,7 +1968,7 @@ test('identifies untagged openings on demand without replacing original PGN',asy
 test('library account actions validate the username at its field',async({page})=>{
  await go(page,'my-games');
  await page.getByRole('button',{name:'Update history',exact:true}).click();
- const username=page.getByRole('textbox',{name:'Username',exact:true});
+ const username=page.getByLabel('Username',{exact:true});
  await expect(username).toHaveAttribute('aria-invalid','true');
  await expect(username).toBeFocused();
  await expect(page.getByText('Enter a valid public username.',{exact:true})).toBeVisible();
