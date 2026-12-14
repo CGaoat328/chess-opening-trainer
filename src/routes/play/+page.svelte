@@ -614,7 +614,7 @@
 .history-counter{text-align:center;font-size:12px;color:var(--text-dim);font-variant-numeric:tabular-nums}
 .history-notice{font-size:12px;text-align:center;color:var(--text-dim);margin:4px 0}
 .board-clock-action{display:flex;justify-content:center;margin:6px auto}
-.board-clock-action .board-clock-control{min-height:44px;padding-inline:14px;font-weight:650;border-color:var(--accent)}
+.wrap .board-clock-action button.board-clock-control{min-height:44px;padding-inline:14px;font-weight:700;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#182211}.wrap .board-clock-action button.board-clock-control:disabled{opacity:.55}
 
 .game-context-switch{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--border)}
 .game-context-switch button{flex:1;min-height:44px;background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;font-weight:600}
