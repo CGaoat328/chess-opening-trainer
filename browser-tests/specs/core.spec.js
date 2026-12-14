@@ -1677,6 +1677,24 @@ test('alternate mate and revealed puzzle survive interruption with one event per
  await go(page,'statistics');
  await page.getByRole('button',{name:'Load saved analysis'}).click();
  await page.getByRole('button',{name:'Endgame',exact:true}).click();
+ await page.getByRole('button',{name:'Prepare targeted review',exact:true}).click();
+ await expect(page.getByText('Review collection prepared. No games changed.',{exact:true})).toBeVisible();
+ const reviewDownload=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download review PGN',exact:true}).click();
+ const reviewPgn=await readFile(await(await reviewDownload).path(),'utf8');
+ const reviewGame=new Chess();reviewGame.loadPgn(reviewPgn);
+ expect(reviewGame.history({verbose:true})[0].before).toBe(fenBefore);
+ expect(reviewGame.fen()).toBe(fenAfter);
+ for(let i=0;i<2;i++){
+  await page.getByRole('button',{name:'Save review collection',exact:true}).click();
+  await expect(page.getByText('Review collection saved in My Games.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Save review collection',exact:true})).toBeEnabled();
+ }
+ const organization=await page.evaluate(()=>JSON.parse(localStorage.getItem('oct.game-organization.v1')));
+ expect(organization.collections).toHaveLength(1);
+ expect(organization.games).toHaveLength(1);
+ expect(organization.games[0].bookmarks).toEqual([{kind:'chess',ply:0,fen:fenBefore,side:'white'}]);
+ expect(organization.games[0].collections).toEqual([organization.collections[0].id]);
  const after=page.getByRole('link',{name:'Study after move',exact:true});
  const href=new URL(await after.getAttribute('href'),page.url());
  expect(href.searchParams.get('fen')).toBe(fenAfter);
