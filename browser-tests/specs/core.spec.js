@@ -1950,6 +1950,9 @@ test('identifies untagged openings on demand without replacing original PGN',asy
  const pgn='[Event "Untagged study"]\n[White "Learner"]\n[Black "Partner"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. d4 exd4 *';
  await page.locator('input[type=file]').setInputFiles({name:'untagged.pgn',mimeType:'text/plain',buffer:Buffer.from(pgn)});
  await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
+ await page.getByText('Import games',{exact:true}).click();
+ await expect(page.getByRole('button',{name:'Update history',exact:true})).toBeHidden();
+ await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
  await page.getByRole('button',{name:'Identify openings on this page',exact:true}).click();
  const row=page.locator('.game').filter({hasText:'Untagged study'});
  await expect(row).toContainText('Catalogue match · Scotch Game · C45',{timeout:30000});
@@ -1960,4 +1963,16 @@ test('identifies untagged openings on demand without replacing original PGN',asy
  await page.getByRole('button',{name:'Export PGN',exact:true}).click();
  const file=await(await pending).path();
  expect(await readFile(file,'utf8')).toBe(pgn);
+});
+
+test('library account actions validate the username at its field',async({page})=>{
+ await go(page,'my-games');
+ await page.getByRole('button',{name:'Update history',exact:true}).click();
+ const username=page.getByRole('textbox',{name:'Username',exact:true});
+ await expect(username).toHaveAttribute('aria-invalid','true');
+ await expect(username).toBeFocused();
+ await expect(page.getByText('Enter a valid public username.',{exact:true})).toBeVisible();
+ await username.fill('FixtureA');
+ await expect(username).toHaveAttribute('aria-invalid','false');
+ await expect(page.getByText('Enter a valid public username.',{exact:true})).toHaveCount(0);
 });

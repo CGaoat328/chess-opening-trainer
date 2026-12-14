@@ -9,6 +9,8 @@
 
 ## Assignment 06 · owner usability checkpoint (integration checks pending)
 
+- Library account actions show errors at the username input. Import progress and storage feedback remain visible when the import panel is collapsed; replay export and copy feedback is next to the replay actions. Added regression coverage for blank usernames and visible completed-import feedback after collapse.
+
 - Follow-up: optional device preference for numbered checkers squares, temporary replay/review overrides, previous-turn path highlights and visible side to move in library replay. The automatic setting retains previous play/review defaults. Statistics exposes the incomplete-result count and keeps date comparison collapsed until needed. New focused unit and PDN browser assertions. The feature does not alter saved moves, scoring or original records.
 
 - `5216e9d`: all seven GitHub workflows passed on the final Assignment 05 application revision before owner UX changes. Additional training card access and exact opening evidence are present. Interoperability and native sharing still require D3/D4.
