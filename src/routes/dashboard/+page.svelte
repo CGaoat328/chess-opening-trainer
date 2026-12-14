@@ -34,6 +34,12 @@
  </div>
  <p class="muted">Library: {data.audit.libraryRecords} records · {data.audit.duplicates} duplicates · {data.audit.checkers} checkers · {data.audit.unsupported} nonstandard chess · {data.audit.unmatched} unmatched · {data.audit.ambiguous} between selected accounts (excluded from personal scores). {data.populationExcluded} additional games excluded by personal population (bots, friends, local or explicit casual). <a href={base+'/community'}>Manage opponent classifications</a>.</p>
  <p class="muted">Analysis coverage: {data.analyzed} verified · {data.coverage.pending} without a saved report · {data.coverage.unverified} with only stale or invalid reports. Failed attempts without a report are not distinguishable from pending games.</p>
+ <section class="panel"><h2>Prepare your next training session</h2>
+ {#if !data.accounts}<p>Add your public playing accounts so the dashboard can identify your own games.</p><a class="task" href={base+'/accounts'}><strong>Add accounts</strong></a>
+ {:else if !data.totals.games}<p>Import games matching your saved identities to start personalized training.</p><a class="task" href={base+'/my-games'}><strong>Import games</strong></a>
+ {:else if data.coverage.pending||data.coverage.unverified}<p>{data.coverage.pending+data.coverage.unverified} matching games need verified analysis. Start with a small session on your phone to build your personal exercise library.</p><a class="task" href={base+'/bulk-analysis'}><strong>Analyze pending games</strong></a>
+ {:else}<p>Matching games have verified reports. Continue your practice or import newer games.</p><a class="task" href={base+'/my-games'}><strong>Update game history</strong></a>{/if}
+ </section>
  <TrainingLog due={data.plan.due} fresh={data.plan.newCount}/>
  <DailyPractice candidates={data.candidates} evidence={data.sessionEvidence} {refresh} refreshing={busy}/>
  <div class="layout">
