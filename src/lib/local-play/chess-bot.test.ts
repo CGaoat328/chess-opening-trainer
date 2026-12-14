@@ -5,7 +5,7 @@ const start=new Chess().fen();
 const c=(uci:string,cp:number)=>({score:{cp},pv:[uci]});
 it('validates saved bot metadata and supports finer target increments',()=>{
  expect(readBotConfig({BotTarget:'900',BotStyle:'attacking'})).toEqual({rating:900,style:'attacking'});
- expect(readBotConfig({BotTarget:'901',BotStyle:'balanced'})).toBeUndefined();
+ expect(readBotConfig({BotTarget:'901.5',BotStyle:'balanced'})).toBeUndefined();
  expect(readBotConfig({BotTarget:'900',BotStyle:'unknown'})).toBeUndefined();
  expect(readBotConfig({})).toBeUndefined();
 });
