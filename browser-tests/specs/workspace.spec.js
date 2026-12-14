@@ -4,13 +4,17 @@ test('Home starts the requested game and reopens the chosen local record, never 
  const home=page.getByRole('link',{name:'OpenChessTrainer home'});
  await page.goto('./');
  await expect(page.getByRole('link',{name:'Practice openings',exact:true})).toHaveAttribute('href','/chess-opening-trainer/train');
+ await page.locator('.intro-actions button').click();
  await page.getByRole('link',{name:'Play checkers',exact:true}).click();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
  await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
  await page.getByRole('button',{name:'Square 13',exact:true}).click();
  await expect(page.getByText('1 recorded turns')).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await home.click();
- await page.getByRole('link',{name:'Play chess',exact:true}).click();
+ await page.getByRole('region',{name:'Quick play'}).getByRole('button',{name:'Untimed',exact:true}).click();
+ await page.getByRole('region',{name:'Quick play'}).getByRole('link',{name:'Play a game',exact:true}).click();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
  await expect(page.locator('cg-board')).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await home.click();
@@ -171,7 +175,7 @@ test('narrow custom setup and results preserve the saved position and contextual
 
 test('Home uses two equal quick-start columns at quarter-screen and mobile widths',async({page})=>{
  await page.goto('./');
- const links=page.getByLabel('Quick starts').getByRole('link');
+ const links=page.locator('[aria-label="Everyday activities"]').getByRole('link');
  await expect(links).toHaveCount(4);
  for(const width of [425,360]){
   await page.setViewportSize({width,height:780});
@@ -206,18 +210,23 @@ test('Train board and immediate controls fit at full, half, quarter and mobile w
 test('Home quick computer games start on the human first turn and keep the standalone clock separate',async({page})=>{
  const home=page.getByRole('link',{name:'OpenChessTrainer home'});
  await page.goto('./');
- await page.getByRole('link',{name:/Chess vs computer/}).click();
- await expect(page.locator('.fit-mode')).toContainText('Computer · medium · You play white');
+ await page.getByRole('link',{name:'Play computer',exact:true}).click();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.locator('.fit-mode')).toContainText(/Computer · .*You play white/);
  await expect(page.locator('cg-board')).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await expect(page.getByText('Chess clock (optional)',{exact:true})).toBeHidden();
  await home.click();
- await page.getByRole('link',{name:/Checkers vs computer/}).click();
+ await page.locator('.intro-actions button').click();
+ await page.getByRole('link',{name:'Play checkers',exact:true}).click();
+ await page.getByRole('group',{name:'Opponent',exact:true}).getByRole('button',{name:'Computer',exact:true}).click();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
  await expect(page.locator('.fit-mode')).toContainText('Computer · medium · You play black');
  await expect(page.getByRole('button',{name:'Square 9, Black man',exact:true})).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await expect(page.getByText('Chess clock (optional)',{exact:true})).toBeHidden();
  await home.click();
- await page.getByRole('link',{name:/^Chess clock Standalone clock/}).click();
+ await page.locator('.intro-actions button').click();
+ await page.locator('[aria-label="Play tools"]').getByRole('link',{name:'Chess clock',exact:true}).click();
  await expect(page).toHaveURL(/\/clock\/?$/);
 });
