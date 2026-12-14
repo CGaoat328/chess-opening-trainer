@@ -2,7 +2,9 @@ import type {Game} from '$lib/personal-history/history';
 import {counts,outcome,type Counts} from '$lib/personal-explorer/index';
 
 export type ContactAccount={source:'chess.com'|'lichess';username:string};
-export type PlayerProfile={id:string;name:string;createdAt:number;updatedAt:number;archived:boolean;aliases?:string[];accounts?:ContactAccount[]};
+export const avatarPieces=['pawn','knight','bishop','rook','queen','king'] as const;
+export type PlayerAvatar={piece:typeof avatarPieces[number];color:'white'|'black'};
+export type PlayerProfile={id:string;name:string;createdAt:number;updatedAt:number;archived:boolean;aliases?:string[];accounts?:ContactAccount[];avatar?:PlayerAvatar};
 const normalized=(s:string)=>s.trim().toLowerCase();
 export function contactAccountKey(a:ContactAccount){return a.source+':'+normalized(a.username);}
 export function parseContactAccounts(text:string):ContactAccount[]{
@@ -43,7 +45,13 @@ export function validateProfile(raw:unknown):PlayerProfile{
   if(!Array.isArray(p.accounts)||p.accounts.length>30)throw Error('Maximum 30 online accounts per contact.');
   for(const a of p.accounts){if(!a||typeof a!=='object'||!['chess.com','lichess'].includes(a.source)||typeof a.username!=='string'||!/^[a-z0-9_-]{1,50}$/i.test(a.username))throw Error('Invalid contact account.');const account:ContactAccount={source:a.source,username:a.username};if(!accounts.some(x=>contactAccountKey(x)===contactAccountKey(account)))accounts.push(account);}
  }
- return {id:p.id,name:p.name.trim(),createdAt:p.createdAt,updatedAt:p.updatedAt,archived:p.archived,...(aliases.length?{aliases}:{}),...(accounts.length?{accounts}:{})};
+ let avatar:PlayerAvatar|undefined;
+ if(p.avatar!==undefined){
+  const a=p.avatar as Partial<PlayerAvatar>|null;
+  if(!a||typeof a!=='object'||!avatarPieces.includes(a.piece as PlayerAvatar['piece'])||(a.color!=='white'&&a.color!=='black'))throw Error('Invalid player avatar.');
+  avatar={piece:a.piece as PlayerAvatar['piece'],color:a.color};
+ }
+ return {id:p.id,name:p.name.trim(),createdAt:p.createdAt,updatedAt:p.updatedAt,archived:p.archived,...(aliases.length?{aliases}:{}),...(accounts.length?{accounts}:{}),...(avatar?{avatar}:{})};
 }
 export function decodeProfiles(raw:string){
  if(raw.length>512*1024)throw Error('Player file too large.');

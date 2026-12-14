@@ -1,4 +1,5 @@
 <script lang="ts">
+ import ClockDigits from '$lib/local-play/ClockDigits.svelte';
  import {onMount} from 'svelte';
  import {beforeNavigate} from '$app/navigation';
  import {makeClock,charge,remaining,displayTime,validClock,type ClockSide,type ClockState} from '$lib/local-play/clock';
@@ -52,11 +53,11 @@
 <svelte:head><title>Physical chess clock | OpenChessTrainer</title></svelte:head>
 <section class="clock">
  <header><div><h1>Chess clock</h1><p>Place your phone beside a physical board. Tap your own clock after completing a move.</p></div><button onclick={options} aria-expanded={settingsOpen}>Clock settings</button></header>
- {#if settingsOpen}<section class="settings"><label>Minutes per player <select bind:value={seconds}>{#each [60,180,300,600,900,1800,3600] as sec}<option value={sec}>{sec/60}</option>{/each}</select></label><label>Increment (seconds) <select bind:value={increment}>{#each [0,1,2,3,5,10,30] as sec}<option value={sec}>{sec}</option>{/each}</select></label><button onclick={reset}>Apply and reset</button><label>Side to move <select value={side} onchange={changeFirst} disabled={flagged}><option value="white">White</option><option value="black">Black</option></select></label><label><input type="checkbox" bind:checked={rotateTop} onchange={store}/> Rotate Black display for opposite seating</label><button onclick={()=>settingsOpen=false}>Close settings</button></section>{/if}
+ {#if settingsOpen}<section class="settings"><label>Minutes per player <select bind:value={seconds}>{#each [60,180,300,600,900,1800,3600] as sec}<option value={sec}>{sec/60}</option>{/each}</select></label><label>Increment (seconds) <select bind:value={increment}>{#each [0,1,2,3,5,10,30] as sec}<option value={sec}>{sec}</option>{/each}</select></label><button onclick={reset}>Apply and reset</button><label>Side to move <select value={side} onchange={changeFirst} disabled={flagged}><option value="white">White</option><option value="black">Black</option></select></label><label><input type="checkbox" bind:checked={rotateTop} onchange={store}/> Rotate Black display in portrait for opposite seating</label><button onclick={()=>settingsOpen=false}>Close settings</button></section>{/if}
  <div class="pads">
   {#each ['black','white'] as color}
    <button class="pad" class:dark={color==='black'} class:active={side===color&&started!==null} class:flag={side===color&&flagged} disabled={started===null||side!==color||flagged} aria-label={(color==='white'?'White':'Black')+' clock: '+displayTime(remaining(shown,color as ClockSide))} onclick={()=>tap(color as ClockSide)}>
-    <div class:rotated={color==='black'&&rotateTop}><span>{color==='white'?'White':'Black'}</span><strong>{displayTime(remaining(shown,color as ClockSide))}</strong><span>{side===color?(flagged?'Time expired':started!==null?'Tap after move':'Ready / paused'):'Waiting'}</span></div>
+    <div class:rotated={color==='black'&&rotateTop}><span>{color==='white'?'White':'Black'}</span><strong class="clock-readout"><span class="clock-text">{displayTime(remaining(shown,color as ClockSide))}</span><ClockDigits value={displayTime(remaining(shown,color as ClockSide))}/></strong><span>{side===color?(flagged?'Time expired':started!==null?'Tap after move':'Ready / paused'):'Waiting'}</span></div>
    </button>
   {/each}
  </div>
@@ -71,5 +72,21 @@
  button,select{font:inherit;color:inherit;background:var(--panel-raised);border:1px solid var(--border);border-radius:8px;padding:10px;min-height:42px;box-sizing:border-box}
  .pad{background:#e6e4d9;color:#252522;border:3px solid transparent;touch-action:manipulation;min-height:0;padding:8px;width:100%}.pad.dark{background:#333;color:#f5f5f5}.pad.active{border-color:#92bf62}.pad.flag{border-color:#db796b}.pad:disabled{opacity:1;cursor:default}.pad div{display:grid;justify-items:center;align-content:center;height:100%;gap:2px}.pad strong{font-size:clamp(40px,10dvh,108px);line-height:1.05;font-variant-numeric:tabular-nums}.pad span{font-size:14px}.rotated{transform:rotate(180deg)}
  .controls{justify-content:center}.primary{background:var(--accent);color:#17200e;font-weight:700;min-width:140px}.primary:disabled{opacity:.5}.settings{padding:10px;background:var(--panel);border:1px solid var(--border);border-radius:8px;margin:8px 0}.settings label{display:flex;align-items:center;gap:6px;font-size:13px;flex-wrap:wrap}
- summary{cursor:pointer;font-size:13px;color:var(--text-dim)}@media(max-height:500px) and (min-width:600px){.pads{grid-template-columns:1fr 1fr;grid-template-rows:1fr;height:45dvh}.pad strong{font-size:clamp(32px,12dvh,80px)}}
+ summary{cursor:pointer;font-size:13px;color:var(--text-dim)}
+ .clock-readout{position:relative;display:block;width:min(88%,400px);height:clamp(42px,17dvh,125px)}
+ .clock-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ @media(orientation:landscape) and (min-width:480px){
+  .clock{max-width:1100px}
+  .clock header p,.clock details{display:none}
+  .pads{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr;height:clamp(110px,46dvh,450px);gap:10px}
+  .pad{grid-row:1;min-width:0;background:#d9dfcc;color:#222820;border:3px solid #777f70}
+  .pad.dark{grid-column:2;background:#d9dfcc;color:#222820}
+  .pad:not(.dark){grid-column:1}
+  .pad.active{border-color:#84b657;background:#e3edcf}
+  .pad.flag{border-color:#bd5046;background:#f0d2cb}
+  .pad .rotated{transform:none}
+  .clock-readout{height:clamp(52px,25dvh,210px);width:94%}
+  .pad span:not(.clock-text){font-size:12px}
+  .clock h1{font-size:18px}
+ }
 </style>

@@ -61,8 +61,19 @@ describe('contact aliases and online identities',()=>{
   const online:Game={...game,id:'online1',source:'chess.com',white:'samTWO',black:'AlexC',whitePlayerId:undefined,blackPlayerId:undefined};
   const lichess:Game={...online,id:'online2',source:'lichess',white:'AlexL',black:'SamL'};
   const unknown:Game={...online,id:'unknown',white:'Sammy'};
-  const rows=[game,online,online,lichess,unknown,{...game,id:'guest',whitePlayerId:undefined},{...online,id:'bot',providerFacts:{blackBot:true}}];
+  const rows:Game[]=[game,online,online,lichess,unknown,{...game,id:'guest',whitePlayerId:undefined},{...online,id:'bot',providerFacts:{blackBot:true}}];
   expect(headToHead(rows,a,b,'chess',[p,q]).totals).toEqual({games:3,wins:2,losses:1,draws:0,unknown:0});
   expect(headToHead(rows,a,b,'checkers',[p,q]).totals.games).toBe(0);
+ });
+});
+
+describe('player avatars',()=>{
+ it('preserves validated avatars and retains legacy profiles',()=>{
+  const legacy={id:a,name:'Sam',createdAt:1,updatedAt:1,archived:false};
+  const player={...legacy,avatar:{piece:'knight' as const,color:'black' as const}};
+  expect(decodeProfiles(encodeProfiles([player]))).toEqual([player]);
+  expect(validateProfile(legacy)).toEqual(legacy);
+  expect(()=>validateProfile({...legacy,avatar:{piece:'dragon',color:'white'}})).toThrow(/avatar/);
+  expect(()=>validateProfile({...legacy,avatar:{piece:'pawn',color:'red'}})).toThrow(/avatar/);
  });
 });
