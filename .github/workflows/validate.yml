@@ -18,6 +18,28 @@ jobs:
       - run: npm test
       - run: npm run check
       - run: npm run build
+  phone-preview-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:phone-preview
+      - name: Verify preview manifest identity and root scope
+        run: |
+          node --input-type=module -e "import {readFileSync,existsSync} from 'node:fs'; const m=JSON.parse(readFileSync('build/manifest.webmanifest','utf8')); if(m.short_name!=='Chess Beta'||m.scope!=='./'||m.start_url!=='./'||!existsSync('build/index.html')) process.exit(1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chess-beta-root-static-site
+          path: build
+          include-hidden-files: true
+          retention-days: 14
   windows-launcher:
     runs-on: windows-latest
     timeout-minutes: 12

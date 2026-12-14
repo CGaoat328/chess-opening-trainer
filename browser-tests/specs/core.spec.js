@@ -2027,3 +2027,24 @@ test('contact aliases resolve explicitly during local play and survive a consoli
  expect(jordan.accounts).toHaveLength(3);
  expect(exported.games.some(g=>g.white==='Jo'&&g.black==='Taylor'&&g.whitePlayerId===jordan.id&&g.blackPlayerId===taylor.id)).toBe(true);
 });
+
+
+test('optional voice and controller switches persist independently without disabling ordinary input',async({page})=>{
+ await go(page,'settings');
+ const voice=page.getByRole('checkbox',{name:/Voice and spoken feedback/});
+ const controller=page.getByRole('checkbox',{name:/Controller and clicker input/});
+ await expect(voice).toBeChecked();await expect(controller).toBeChecked();
+ await voice.uncheck();await controller.uncheck();await page.reload();
+ await expect(voice).not.toBeChecked();await expect(controller).not.toBeChecked();
+ await go(page,'analysis');await page.getByText('Options',{exact:true}).click();await page.getByRole('button',{name:'Distance analysis mode'}).click();
+ const controls=page.getByRole('region',{name:'Distance practice controls'});
+ await expect(controls.getByLabel('Spoken feedback',{exact:true})).toHaveCount(0);
+ await expect(controls.getByRole('button',{name:'Remote control focus'})).toHaveCount(0);
+ await controls.getByLabel('Enter or dictate move').fill('e2e4');
+ await controls.getByRole('button',{name:'Confirm move'}).click();await expect(page.getByText('1 plies',{exact:true})).toBeVisible();
+ await go(page,'settings');await controller.check();await page.reload();
+ await expect(controller).toBeChecked();await expect(voice).not.toBeChecked();
+ await go(page,'analysis');await page.getByText('Options',{exact:true}).click();await page.getByRole('button',{name:'Distance analysis mode'}).click();
+ await expect(controls.getByRole('button',{name:'Remote control focus'})).toBeVisible();
+ await expect(controls.getByLabel('Spoken feedback',{exact:true})).toHaveCount(0);
+});
