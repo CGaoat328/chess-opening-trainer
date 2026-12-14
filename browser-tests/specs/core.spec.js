@@ -2050,7 +2050,7 @@ test('optional voice and controller switches persist independently without disab
 });
 
  test('standard chess hides opening and takebacks across reload',async({page})=>{
- await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await expect(page.locator('[aria-label="Current opening"]')).toHaveCount(0);await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();await page.reload();await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();await page.locator('.play-options').getByText('Options',{exact:true}).click();await expect(page.getByRole('button',{name:'Create position card',exact:true})).toHaveCount(0);
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await expect(page.locator('[aria-label="Current opening"]')).toHaveCount(0);await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toHaveCount(0);await page.reload();await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toHaveCount(0);await page.locator('.play-options').getByText('Options',{exact:true}).click();await expect(page.getByRole('button',{name:'Create position card',exact:true})).toHaveCount(0);
  });
 
  test('tournament draw offer survives reload and is accepted by the other side',async({page})=>{
@@ -2072,4 +2072,13 @@ test('tournament clock continues across reload and rejected claim plays intended
  const sides=page.getByRole('group',{name:'Play as',exact:true});await sides.getByText('Black',{exact:true}).click();await expect(sides.getByRole('radio',{name:'Black',exact:true})).toBeChecked();await sides.getByRole('radio',{name:'White',exact:true}).check();await expect(sides.getByRole('radio',{name:'White',exact:true})).toBeChecked();
  const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
  await opponents.getByText('Two players',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Two players/})).toBeChecked();
+ });
+
+ test('portrait game controls scroll independently without moving the board',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','portrait mobile layout only');
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const board=page.locator('cg-board'),tools=page.locator('.game-sidebar');const before=await board.boundingBox();expect(before).not.toBeNull();
+ await page.locator('.play-options').getByText('Options',{exact:true}).click();await expect(page.getByLabel('Board display',{exact:true})).toBeVisible();
+ await tools.evaluate(el=>el.scrollTop=el.scrollHeight);expect(await tools.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);const after=await board.boundingBox();expect(after).not.toBeNull();expect(Math.abs(after.y-before.y)).toBeLessThan(3);expect(Math.abs(after.width-before.width)).toBeLessThan(3);
+ await tools.evaluate(el=>el.scrollTop=0);await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  });

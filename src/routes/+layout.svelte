@@ -156,7 +156,7 @@
   <p>Updates do not intentionally clear saved games or settings. Keep portable backups of important data.</p>
   <details class="release-notes">
    <summary>What's new in this beta</summary>
-   <h3>Manageable analysis sessions · December 14, 2026</h3>
+   <h3>Board-first mobile play</h3><ul><li>On taller portrait screens, scroll the game controls independently of the board.</li><li>Competitive play hides unavailable takebacks. Computer details appear beside the bot player.</li><li>Compact setup cards, a playing-style guide and consistent style icons.</li></ul><h3>Manageable analysis sessions · December 14, 2026</h3>
    <ul><li>Analyze 5, 10, 25, 50 or all pending games in a session.</li><li>Choose newest or oldest games first, with verified reports skipped at the selected quality.</li><li>See the remaining queue and follow dashboard guidance from account setup to personalized training.</li></ul>
    <h3>Saved account imports · December 14, 2026</h3>
    <ul><li>Update all saved Chess.com and Lichess accounts from My games.</li><li>See the last completed scan and partial progress per account.</li><li>Review separate import outcomes and retry failed accounts without replacing original games.</li><li>Open the training dashboard or bulk analysis from the import panel.</li></ul>
