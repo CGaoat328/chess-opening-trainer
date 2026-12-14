@@ -48,14 +48,16 @@ jobs:
           BASE_PATH: /chess-opening-trainer
       - run: npm install --no-package-lock --ignore-scripts
         working-directory: browser-tests
-      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play|tournament clock continues|local chess is saved|cached app survives disconnected origin|offline app reload|completed local game opens exact|fresh Home to local Stockfish|setup option card labels|mobile pawn promotion|quick play requires confirmation|game workspace|legacy start link|visual audit:"
+      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play|tournament clock continues|local chess is saved|cached app survives disconnected origin|offline app reload|completed local game opens exact|fresh Home to local Stockfish|setup option card labels|mobile pawn promotion|quick play requires confirmation|game workspace|legacy start link|empty Play route|confirmed quick-play time|visual audit:"
         working-directory: browser-tests
 
-      - name: Retain visual audit screenshots
+      - name: Retain visual audit screenshots and navigation metrics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: chess-visual-audit-${{ github.run_id }}
-          path: browser-tests/test-results/**/*.png
+          path: |
+            browser-tests/test-results/**/*.png
+            browser-tests/test-results/**/navigation-report.json
           if-no-files-found: warn
           retention-days: 14
