@@ -2073,3 +2073,24 @@ test('tournament clock continues across reload and rejected claim plays intended
  const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
  await opponents.getByText('Two players',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Two players/})).toBeChecked();
  });
+
+test('mobile pawn promotion supports cancellation and underpromotion',async({page})=>{
+ const fen='k7/6P1/8/8/8/8/8/7K w - - 0 1';
+ await go(page,'play#'+new URLSearchParams({fen,side:'white'}));
+ await expect(page.getByLabel('Starting FEN',{exact:true})).toHaveValue(fen);
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await move(page,'g7','g8');
+ const picker=page.getByRole('group',{name:'Pawn promotion',exact:true});
+ await expect(picker).toBeVisible();
+ for(const piece of ['queen','rook','bishop','knight'])await expect(picker.getByRole('button',{name:'Promote to '+piece,exact:true})).toBeVisible();
+ await picker.getByRole('button',{name:'Cancel promotion',exact:true}).click();
+ await expect(picker).toHaveCount(0);
+ await move(page,'g7','g8');
+ await picker.getByRole('button',{name:'Promote to rook',exact:true}).click();
+ await expect(picker).toHaveCount(0);
+ await expect(page.getByRole('cell',{name:'g8=R+',exact:true})).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('cell',{name:'g8=R+',exact:true})).toBeVisible();
+});
