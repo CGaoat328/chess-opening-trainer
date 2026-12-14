@@ -1,7 +1,7 @@
 name: Beta preflight
 on:
   push:
-    branches: ['feature/quick-play-entry', 'feature/visual-game-setup']
+    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2']
   workflow_dispatch:
 permissions:
   contents: read
