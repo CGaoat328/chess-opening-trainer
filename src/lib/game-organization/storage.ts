@@ -19,9 +19,9 @@ export function watchOrganization(){
  return ()=>window.removeEventListener('storage',changed);
 }
 
-export const editOrganization=coordinated(async(edit:(organization:Organization)=>void)=>{
+export const editOrganization=coordinated(async(edit:(organization:Organization)=>void|Promise<void>)=>{
  const current=decodeOrganization(localStorage.getItem(organizationKey));
- edit(current);
+ await edit(current);
  validateOrganization(current);
  localStorage.setItem(organizationKey,JSON.stringify(current));
  organization.set(current);

@@ -74,7 +74,7 @@
  {#if message}<p role="status">{message}</p>{/if}
  {#if ledgerError}<p role="alert">{ledgerError}</p>{/if}
  <details><summary>Transfer history ({history.length})</summary>
- <p>Recorded on this browser only. Includes confirmed and unresolved attempts; no token or PGN. Keep a separate receipt export before moving devices. Manual imports are not tracked.</p>
+ <p>Includes confirmed and unresolved attempts; no token or PGN. Included in consolidated backups. Separate history export remains available. Manual imports and other devices are not tracked automatically.</p>
  {#each history.slice().reverse().slice(0,50) as row (row.id)}
  <p><strong>{row.name}</strong> · {row.account} · {row.state} · {row.chapterIds.length}/{row.gameIds.length} confirmed
  {#if row.studyId} <a href={'https://lichess.org/study/'+row.studyId} target="_blank" rel="noreferrer">Open study ↗</a>{:else} · Inspect your Lichess studies for this attempt.{/if}</p>

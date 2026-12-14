@@ -6,7 +6,9 @@
  import {verifiedReports} from '$lib/bulk-analysis/verified';
  import type {SavedReport,Quality} from '$lib/bulk-analysis/model';
  import type {LibraryRow} from '$lib/personal-history/library';
- import {engineMetrics,type MoveMetrics,type ErrorExample} from './engine-metrics';
+ import {prepareReview,applyReview,type ReviewPack} from './targeted-review';
+ import {editOrganization} from '$lib/game-organization/storage';
+ import {engineMetrics,type MoveMetrics,type ErrorExample,type Group} from './engine-metrics';
  let {rows,libraryRows,revision}:{rows:LibraryRow[];libraryRows:LibraryRow[];revision:number}=$props();
  let reported=$state.raw(new Set<string>());
  let saved=$state.raw<SavedReport[]>([]),loadedRevision=$state(-1),loadedQuality=$state<Quality|null>(null),loading=$state(false),message=$state(''),quality=$state<Quality>(100),dimension=$state<'phases'|'openings'|'numbers'|'months'>('phases');
@@ -17,6 +19,24 @@
   return base+'/analysis?'+new URLSearchParams({
    game:e.gameId,ply:String(e.ply+(after?1:0)),fen:after?e.after:e.before,side:e.side
   });
+ }
+ let prepared=$state.raw<ReviewPack|null>(null),reviewBusy=$state(false),reviewMessage=$state(''),preparedGroup=$state.raw<Group|null>(null);
+ const reviewCurrent=$derived(!!prepared&&preparedGroup===chosen&&loadedRevision===revision&&loadedQuality===quality);
+ async function prepareExamples(){
+  if(!chosen?.examples.length||reviewBusy)return;
+  const group=chosen,budget=quality,version=revision;reviewBusy=true;prepared=null;preparedGroup=null;reviewMessage='';
+  try{const pack=await prepareReview(group.key,budget,group.examples,readGame);if(!alive||group!==chosen||version!==revision||budget!==quality)return;prepared=pack;preparedGroup=group;reviewMessage='Review collection prepared. No games changed.';}
+  catch(e){if(alive)reviewMessage=String(e);}finally{if(alive)reviewBusy=false;}
+ }
+ async function saveReview(){
+  if(!reviewCurrent||!prepared||reviewBusy)return;
+  const pack=prepared;reviewBusy=true;
+  try{await editOrganization(async data=>{if(!reviewCurrent||prepared!==pack)throw Error('Selection changed. Prepare again.');await applyReview(data,pack,readGame);if(!reviewCurrent||prepared!==pack)throw Error('Selection changed. Prepare again.');});if(alive)reviewMessage='Review collection saved in My Games.';}
+  catch(e){if(alive)reviewMessage=String(e);}finally{if(alive)reviewBusy=false;}
+ }
+ function exportReview(){
+  if(!reviewCurrent||!prepared)return;
+  const url=URL.createObjectURL(new Blob([prepared.pgn],{type:'application/x-chess-pgn'}));const a=document.createElement('a');a.href=url;a.download='targeted-review.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  let groups=$derived(summary[dimension]);
  let chosen=$derived(groups.find(g=>g.key===selected));
@@ -60,7 +80,7 @@
    <h3>Performance breakdown</h3><label>Group engine performance by <select bind:value={dimension} onchange={()=>selected=''}><option value="phases">Game phase</option><option value="openings">Opening</option><option value="numbers">Move number</option><option value="months">Month</option></select></label>
    <div class="table"><table><thead><tr><th>Group</th><th>Moves</th><th>Errors</th><th>Error rate</th><th>Mean CPL</th><th>CP pairs</th><th>Mean accuracy</th></tr></thead><tbody>{#each groups as g (g.key)}<tr><td><button aria-pressed={selected===g.key} onclick={()=>selected=g.key}>{g.key}</button></td><td>{g.moves}</td><td>{g.errors}</td><td>{pct(g.errors,g.moves)}</td><td>{cp(g)}</td><td>{g.cpPairs}</td><td>{avg(g.accuracySum,g.moves)}</td></tr>{/each}</tbody></table></div>
    <p class="muted">Phase is a heuristic based on non-pawn material and elapsed plies; serious errors are saved miss, mistake and blunder classifications.</p>
-   {#if chosen}<h3>Study examples · {chosen.key}</h3>{#each chosen.examples as e}<p>{e.san} · {e.quality} · model loss {e.loss.toFixed(1)} points · <a href={evidence(e)}>Study before move</a> · <a href={evidence(e,true)}>Study after move</a></p>{:else}<p>No serious errors in this group.</p>{/each}{/if}
+   {#if chosen}<h3>Study examples · {chosen.key}</h3>{#each chosen.examples as e}<p>{e.san} · {e.quality} · model loss {e.loss.toFixed(1)} points · <a href={evidence(e)}>Study before move</a> · <a href={evidence(e,true)}>Study after move</a></p>{:else}<p>No serious errors in this group.</p>{/each}{#if chosen.examples.length}<div class="review-pack"><button disabled={reviewBusy} onclick={prepareExamples}>Prepare targeted review</button><p class="muted">Up to five highest-loss examples in this group. Uses the selected population and verified local report only.</p>{#if reviewCurrent&&prepared}<p>{prepared.name} · {prepared.items.length} positions. Save a game collection with exact bookmarks, or download a PGN starting at each mistake for a private study. The recorded move is not a puzzle solution.</p><div class="row"><button disabled={reviewBusy} onclick={saveReview}>Save review collection</button><button onclick={exportReview}>Download review PGN</button><a href={base+'/my-games'}>Open My Games</a></div>{/if}<p role="status">{reviewMessage}</p></div>{/if}{/if}
    <h3>Advantage conversion and recovery</h3><div class="metrics"><div><span>Won after observed advantage</span><strong>{summary.conversion===null?'—':(summary.conversion*100).toFixed(1)+'%'}</strong><small>{summary.advantage.wins} wins / {summary.advantage.wins+summary.advantage.draws+summary.advantage.losses} completed</small></div><div><span>Drew or won after disadvantage</span><strong>{summary.recovery===null?'—':(summary.recovery*100).toFixed(1)+'%'}</strong><small>{summary.disadvantage.wins+summary.disadvantage.draws} non-losses / {summary.disadvantage.wins+summary.disadvantage.draws+summary.disadvantage.losses} completed</small></div></div>
    <p class="muted">One observation per game in each category: at least one graded own turn at +200 or −200 centipawns, or a corresponding mate evaluation. Categories can overlap. Excludes unknown final results ({summary.advantage.unknown} advantage, {summary.disadvantage.unknown} disadvantage). These are descriptive outcomes, not proof of a forced win or loss.</p>
    <h3>Training suggestion</h3>{#if summary.recommendation}<p>Start by reviewing {summary.recommendation.key.toLowerCase()} mistakes: {summary.recommendation.errors} serious errors across {summary.recommendation.moves} graded moves. <a href={base+'/personal-puzzles'}>Practise mistakes</a>.</p>{:else}<p>No phase meets the minimum suggestion threshold of 20 graded moves and 3 serious errors. Build a larger analysis sample before prioritizing a phase.</p>{/if}
