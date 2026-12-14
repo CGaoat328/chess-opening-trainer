@@ -11,6 +11,7 @@
  let unavailable=$state(false);
  onMount(()=>{
   let active=true;
+  try{const stored=localStorage.getItem('oct:quick-play-seconds');if(stored!==null&&[0,300,600,900].includes(Number(stored)))quickSeconds=Number(stored);}catch{/* preferences optional */}
   // The destination owns validation and recovery. Never pick a draft for the user.
   countDrafts().then(n=>{if(active)studies=n;}).catch(()=>{if(active)recoveryError=true;});
   try{
@@ -69,7 +70,7 @@
   </nav>
  {/if}
  {#if recoveryError}<p role="status">Unable to check all saved sessions. Open the relevant tool to retry.</p>{/if}
- <section class="quick-play-home" aria-label="Quick play"><h2>Quick play</h2><p>Local chess · Two players</p><div class="quick-times" role="group" aria-label="Quick play time">{#each [{seconds:300,label:'5 min'},{seconds:600,label:'10 min'},{seconds:0,label:'Untimed'}] as choice}<button aria-pressed={quickSeconds===choice.seconds} onclick={()=>quickSeconds=choice.seconds}>{choice.label}</button>{/each}</div><a class="quick-play-primary" href={base+'/play#confirm=chess&seconds='+quickSeconds}>Play a game</a><small>Review your choices before starting.</small></section>
+ <section class="quick-play-home" aria-label="Quick play"><h2>Quick play</h2><p>Local chess · Two players</p><div class="quick-times" role="group" aria-label="Quick play time">{#each [{seconds:300,label:'5 min'},{seconds:600,label:'10 min'},{seconds:900,label:'15 min'},{seconds:0,label:'Untimed'}] as choice}<button aria-pressed={quickSeconds===choice.seconds} onclick={()=>quickSeconds=choice.seconds}>{choice.label}</button>{/each}</div><a class="quick-play-primary" href={base+'/play#confirm=chess&seconds='+quickSeconds}>Play a game</a><small>Review your choices before starting.</small></section>
  <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><span class="game-symbol" aria-hidden="true">♞</span><strong>Chess vs computer</strong><span>Choose side, rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><span class="game-symbol" aria-hidden="true">⛀</span><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div><p>Local bot · No account needed. <a href={base+'/play#confirm=chess&opponent=computer'}>Quick start: White · 1200 target · Balanced</a></p></section>
  <div class="shortcuts" aria-label="Quick starts">
   <a href={base+'/play#confirm=chess'} aria-label="Play chess"><span class="shortcut-icon" aria-hidden="true">♔</span><strong>Play chess</strong><small>Two players</small></a>
@@ -126,7 +127,7 @@
 .quick-play-home{display:grid;gap:8px;padding:14px;margin:0 0 16px;border:1px solid var(--border);border-radius:12px;background:var(--panel);max-width:100%}
 .quick-play-home h2,.quick-play-home p{margin:0}
 .quick-play-home p,.quick-play-home small{font-size:13px;color:var(--text-dim)}
-.quick-times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.quick-times{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .quick-times button{min-height:44px}
 .quick-times button[aria-pressed=true]{border-color:var(--accent);font-weight:700}
 .quick-play-primary{min-height:48px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#16200e;font-weight:750;text-decoration:none;border-radius:8px}

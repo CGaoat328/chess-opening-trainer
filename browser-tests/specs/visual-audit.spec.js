@@ -1,4 +1,8 @@
 import {test,expect} from '@playwright/test';
+import {writeFile,mkdir} from 'node:fs/promises';
+import {dirname} from 'node:path';
+
+async function startLocalGame(page){await page.goto('/chess-opening-trainer/play');await page.getByRole('button',{name:'Start game',exact:true}).click();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();}
 
 const routes=['','analysis','openings','repertoire','play','rooms','my-games','personal-explorer','bulk-analysis','personal-puzzles','checkers-review','backup','settings','accounts','dashboard','train','review','endgames','learn','editor','statistics','cards','players','clock','tournaments','checkers-editor','guided-learning','curriculum'];
 
@@ -13,14 +17,14 @@ for(const route of routes){
  test('visual audit: '+name,async({page},info)=>{
   await page.goto('/chess-opening-trainer/'+route);
   await expect(page.locator('main')).toBeVisible();
-  if(route==='play'||route==='analysis'||route==='openings')await expect(page.locator('cg-board').first()).toBeVisible();
+  if(route==='analysis'||route==='openings')await expect(page.locator('cg-board').first()).toBeVisible();
   if(route==='openings')await expect(page.getByText(/opening records/)).toBeVisible({timeout:60000});
-  if(route==='play')await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+  if(route==='play')await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
   await capture(page,info,name);
  });
 }
 test('visual audit: opponent selection and focus mode',async({page},info)=>{
- await page.goto('/chess-opening-trainer/play');
+ await startLocalGame(page);
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'New game',exact:true}).click();
  await expect(page.getByRole('group',{name:'Choose opponent'})).toBeVisible();
@@ -46,7 +50,7 @@ test('visual audit: opponent selection and focus mode',async({page},info)=>{
 test('visual audit: narrow phone board',async({page},info)=>{
  test.skip(info.project.name!=='mobile-webkit','Narrow mobile viewport only');
  await page.setViewportSize({width:320,height:568});
- await page.goto('/chess-opening-trainer/play');
+ await startLocalGame(page);
  await expect(page.locator('cg-board')).toBeVisible();
  await capture(page,info,'narrow-phone-play');
  await page.getByRole('button',{name:'New game',exact:true}).click();
@@ -97,4 +101,57 @@ test('visual audit: confirmed quick play',async({page},info)=>{
  await expect(page.locator('cg-board')).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await capture(page,info,'timed-board');
+});
+
+test('visual audit: game workspace history and info',async({page},info)=>{
+ await startLocalGame(page);
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const board=page.locator('cg-board');await expect(board).toBeVisible();
+ const square=async(file,rank)=>{const size=await board.boundingBox();if(!size)throw Error('Missing board bounds');const position={x:size.width*(file+0.5)/8,y:size.height*(8-rank+0.5)/8};if(info.project.name==='mobile-webkit')await board.tap({position});else{await board.scrollIntoViewIfNeeded();const rect=await board.boundingBox();if(!rect)throw Error('Missing board bounds');await page.mouse.move(rect.x+position.x,rect.y+position.y);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));await page.mouse.down();await page.mouse.up();}};
+ await square(4,2);await square(4,4);
+ await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await capture(page,info,'workspace-live');
+ await page.getByRole('button',{name:'First position',exact:true}).click();
+ await capture(page,info,'workspace-history',{top:false});
+ await page.getByRole('button',{name:'Return to live position',exact:true}).click();
+ await page.getByRole('group',{name:'Game panel',exact:true}).getByRole('button',{name:'Info',exact:true}).click();
+ await capture(page,info,'workspace-info',{top:false});
+});
+
+const journeys=[
+ {name:'start-chess',steps:[{name:'Play a game',region:'Quick play',role:'link'},{name:'Start game',role:'button'}],destination:'/play',board:true},
+ {name:'practice-openings',steps:[{name:'Practice openings',role:'link'}],destination:'/train'},
+ {name:'solve-puzzles',steps:[{name:'Solve puzzles',role:'link'}],destination:'/personal-puzzles'},
+ {name:'analyze-position',steps:[{name:'Analyze a position',role:'link',region:'Main activities',partial:true}],destination:'/analysis',board:true},
+ {name:'daily-training',steps:[{name:'Train today',role:'link',region:'Main activities',partial:true}],destination:'/dashboard'},
+ {name:'game-library',steps:[{name:'My games',role:'link',region:'Your chess library',partial:true}],destination:'/my-games'},
+ {name:'tournaments',steps:[{name:'Tournaments',role:'link',region:'Main activities',partial:true}],destination:'/tournaments'},
+ {name:'chess-clock',steps:[{name:'Chess clock',role:'link',region:'Main activities',partial:true}],destination:'/clock'},
+ {name:'settings',steps:[{name:'Settings',role:'link'}],destination:'/settings'},
+];
+for(const journey of journeys)test('visual audit: navigation '+journey.name,async({page},info)=>{
+ const report={journey:journey.name,project:info.project.name,steps:[],success:false};
+ const started=Date.now();
+ try{
+  await page.goto('/chess-opening-trainer/');
+  await expect(page.getByRole('heading',{name:'OpenChessTrainer'})).toBeVisible();
+  for(const step of journey.steps){
+   const scope=step.region?page.locator('[aria-label="'+step.region+'"]'):page;
+   const target=scope.getByRole(step.role,{name:step.name,exact:!step.partial}).first();
+   await expect(target).toBeVisible();
+   const before=await target.evaluate(el=>{const r=el.getBoundingClientRect();return {viewportHeight:innerHeight,viewportWidth:innerWidth,top:Math.round(r.top),bottom:Math.round(r.bottom),width:Math.round(r.width),height:Math.round(r.height),scrollY:Math.round(scrollY),fullyVisible:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth};});
+   await target.scrollIntoViewIfNeeded();
+   const scrolled=await page.evaluate(()=>Math.round(scrollY));
+   report.steps.push({action:step.name,...before,scrollDistance:Math.abs(scrolled-before.scrollY)});
+   await target.click();
+  }
+  await expect(page).toHaveURL(new RegExp(journey.destination+'(?:[#?]|$)'));
+  await expect(page.locator('main')).toBeVisible();
+  if(journey.board)await expect(page.locator('cg-board').first()).toBeVisible();
+  report.success=true;
+  await capture(page,info,'navigation-'+journey.name);
+ }finally{
+  report.clicks=report.steps.length;report.durationMs=Date.now()-started;
+  const path=info.outputPath('navigation-report.json');await mkdir(dirname(path),{recursive:true});await writeFile(path,JSON.stringify(report,null,2));
+ }
 });
