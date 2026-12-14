@@ -1,12 +1,12 @@
 export type ClockSide='white'|'black';
 export type ClockState={initialMs:number;incrementMs:number;whiteMs:number;blackMs:number};
-export type EndReason='resignation'|'agreement'|'time'|'time-draw';
+export type EndReason='resignation'|'agreement'|'time'|'time-draw'|'threefold'|'fifty-move'|'resignation-draw'|'legacy-draw';
 export type RecordedEnd={result:'1-0'|'0-1'|'1/2-1/2';reason:EndReason};
 const bounded=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 export function validClock(v:unknown):v is ClockState{
  if(!v||typeof v!=='object')return false;
  const c=v as ClockState;
- return bounded(c.initialMs,1000,3600000)&&bounded(c.incrementMs,0,60000)&&bounded(c.whiteMs,0,86400000)&&bounded(c.blackMs,0,86400000);
+ return bounded(c.initialMs,1000,7200000)&&bounded(c.incrementMs,0,60000)&&bounded(c.whiteMs,0,86400000)&&bounded(c.blackMs,0,86400000);
 }
 export function makeClock(seconds:number,increment:number):ClockState{
  const c={initialMs:seconds*1000,incrementMs:increment*1000,whiteMs:seconds*1000,blackMs:seconds*1000};
@@ -24,5 +24,5 @@ export function resignation(side:ClockSide):RecordedEnd{return {result:side==='w
 export function validEnd(v:unknown):v is RecordedEnd{
  if(!v||typeof v!=='object')return false;
  const e=v as RecordedEnd;
- return (e.reason==='agreement'||e.reason==='time-draw')?e.result==='1/2-1/2':(e.reason==='resignation'||e.reason==='time')&&(e.result==='1-0'||e.result==='0-1');
+ return (['agreement','time-draw','threefold','fifty-move','resignation-draw','legacy-draw'].includes(e.reason))?e.result==='1/2-1/2':(e.reason==='resignation'||e.reason==='time')&&(e.result==='1-0'||e.result==='0-1');
 }

@@ -15,6 +15,9 @@ describe('local casual chess clock',()=>{
  });
  it('validates persisted values and explicit results',()=>{
   expect(validClock(makeClock(60,0))).toBe(true);
+  expect(validClock(makeClock(5400,30))).toBe(true);
+  expect(validEnd({result:'1/2-1/2',reason:'threefold'})).toBe(true);
+  expect(validEnd({result:'1-0',reason:'fifty-move'})).toBe(false);
   expect(validClock({...makeClock(60,0),whiteMs:-1})).toBe(false);
   expect(()=>makeClock(0,2)).toThrow();
   expect(resignation('white')).toEqual({result:'0-1',reason:'resignation'});
