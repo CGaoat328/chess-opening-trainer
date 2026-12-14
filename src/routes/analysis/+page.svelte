@@ -1,4 +1,5 @@
 <script lang="ts">
+ import MoveNavIcon from '$lib/board/MoveNavIcon.svelte';
  import OrganizationActions from '$lib/game-organization/OrganizationActions.svelte';
  import {blocksNavigation} from '$lib/browse';
  import DistanceControls from '$lib/board/DistanceControls.svelte';
@@ -48,6 +49,7 @@
  let enabled=$state(false),arrows=$state(true),multiPv=$state(3),moveTime=$state(600),pending=$state(false),result=$state<EvalResult|null>(null),evalError=$state('');
  let promotion=$state<{from:Key;to:Key}|null>(null),boardRevision=$state(0),loaded=$state(false);
  let current=$derived(tree.nodes[tree.current]),fen=$derived(current.fen),path=$derived(pathTo(tree)),position=$derived(historyPosition(tree));
+ let moveLabel=$derived.by(()=>{if(path.length<2)return 'Start';const [,side,,,,number]=path[path.length-2].fen.split(' ');return number+(side==='w'?'. ':'… ')+current.san;});
  let turn=$derived<'white'|'black'>(position.turn()==='w'?'white':'black');
  let dests=$derived(legalDestinations(position));
  let lastMove=$derived<[Key,Key]|undefined>(current.uci?[current.uci.slice(0,2) as Key,current.uci.slice(2,4) as Key]:undefined);
@@ -268,7 +270,7 @@
      </div>
     {/if}{/snippet}</Board></div>{/key}
    </div>
-   <div class="controls center move-controls"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
+   <div class="controls center move-controls" role="group" aria-label="Analysis move navigation"><button onclick={()=>select(0)} aria-label="Start"><MoveNavIcon kind="first"/></button><button onclick={back} disabled={current.parent===null} aria-label="Previous move"><MoveNavIcon kind="previous"/></button><div class="move-position"><strong aria-label="Current move">{moveLabel}</strong><span>{path.length-1} plies</span></div><button onclick={next} disabled={!current.children.length} aria-label="Next move"><MoveNavIcon kind="next"/></button><button onclick={end} aria-label="End of line"><MoveNavIcon kind="last"/></button><button aria-label="Flip" title="Flip board" onclick={()=>orientation=orientation==='white'?'black':'white'}><MoveNavIcon kind="flip"/></button></div>
    </div>
    <p class="feedback" role="status">{notice}</p>
    {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)playUci(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
@@ -405,4 +407,22 @@
  .wrap .move-controls button{min-height:44px}
 }
 @media(max-height:480px){.wrap.adaptive-board-workspace{--workspace-reserve:180px}}
+
+.move-position{display:grid;justify-items:center;min-width:50px;max-width:100px;gap:1px;line-height:1.1}
+.move-position strong{font-size:14px;white-space:nowrap}.move-position span{font-size:10px;color:var(--text-dim)}
+.wrap .move-controls button{display:inline-flex;justify-content:center;align-items:center;padding:6px;flex:0 0 auto}
+@media(max-width:780px) and (orientation:portrait){
+ .wrap .move-controls{display:grid;grid-template-columns:repeat(2,minmax(38px,1fr)) minmax(42px,1.25fr) repeat(3,minmax(38px,1fr));gap:4px}
+ .wrap .move-controls button{width:100%;min-width:0;min-height:44px}
+ .wrap .workspace-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;gap:4px;margin-bottom:6px}
+ .wrap .workspace-switch button{min-width:0;padding:5px 3px;min-height:44px}
+ .wrap .context-heading h1{font-size:15px}.wrap .context-heading{margin:0 0 5px}
+ .wrap .panel{padding:9px;margin-bottom:7px}
+ .wrap .board{touch-action:none;overscroll-behavior:contain}
+}
+@media(max-width:780px) and (min-height:660px) and (orientation:portrait){
+ .wrap:not(.distance).adaptive-board-workspace{--workspace-reserve:315px}
+ .wrap:not(.distance) .side{max-height:max(165px,calc(100dvh - min(var(--workspace-edge),100vw - 24px) - 162px));overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-height:0}
+ .wrap:not(.distance) .workspace-content{max-height:none;overflow:visible}
+}
 </style>

@@ -2117,11 +2117,17 @@ test('tournament clock continues across reload and rejected claim plays intended
 
  test('video space reserves a lower region without losing the position',async({page},info)=>{
  test.skip(info.project.name!=='mobile-webkit','portrait video layout only');
+ await page.setViewportSize({width:390,height:844});
  await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  const toggle=page.getByRole('button',{name:'Video space',exact:true});await expect(toggle).toBeVisible();await toggle.click();await expect(toggle).toHaveAttribute('aria-pressed','true');
  const reserve=page.locator('.video-reserve');await expect(reserve).toBeVisible();const rb=await reserve.boundingBox(),bb=await page.locator('cg-board').boundingBox(),tb=await page.locator('.game-sidebar').boundingBox();expect(rb.height).toBeGreaterThanOrEqual(100);expect(bb.y+bb.height).toBeLessThan(rb.y);expect(tb.y+tb.height).toBeLessThanOrEqual(rb.y+2);
- await toggle.click();await expect(reserve).toHaveCount(0);await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await toggle.click();await expect(reserve).toHaveCount(0);await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await move(page,'e7','e5');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.setViewportSize({width:390,height:700});await expect(toggle).toBeHidden();
  });
  test('landscape local chess keeps board and controls beside each other',async({page},info)=>{
  test.skip(info.project.name!=='mobile-webkit','mobile landscape layout only');await page.setViewportSize({width:844,height:390});await go(page,'play');const board=page.locator('cg-board'),tools=page.locator('.game-sidebar');await expect(board).toBeVisible();await expect(tools).toBeVisible();const bb=await board.boundingBox(),tb=await tools.boundingBox();expect(tb.x).toBeGreaterThan(bb.x+bb.width-2);expect(bb.width).toBeGreaterThan(180);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBeTruthy();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ });
+
+ test('analysis compact tools preserve board and display numbered notation',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-webkit','mobile analysis geometry');await page.setViewportSize({width:390,height:844});await go(page,'analysis');await move(page,'e2','e4');await move(page,'e7','e5');const label=page.getByLabel('Current move',{exact:true});await expect(label).toHaveText('1… e5');await page.getByRole('button',{name:'Previous move',exact:true}).click();await expect(label).toHaveText('1. e4');await move(page,'c7','c5');await expect(label).toHaveText('1… c5');
+ const board=page.locator('cg-board'),tools=page.locator('.side');const before=await board.boundingBox();await page.getByRole('button',{name:'Library',exact:true}).click();await tools.evaluate(el=>el.scrollTop=el.scrollHeight);expect(await tools.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);const after=await board.boundingBox();expect(Math.abs(after.y-before.y)).toBeLessThan(3);await tools.evaluate(el=>el.scrollTop=0);await page.getByRole('button',{name:'Moves',exact:true}).click();await expect(page.getByRole('button',{name:'Go to 1... c5',exact:true})).toHaveAttribute('aria-current','step');
  });
