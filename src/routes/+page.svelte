@@ -11,6 +11,7 @@
  let unavailable=$state(false);
  onMount(()=>{
   let active=true;
+  try{shortcutPaths=readHomeShortcuts(localStorage.getItem(homeShortcutKey));}catch{/* optional local preferences */}
   try{const stored=localStorage.getItem('oct:quick-play-seconds');if(stored!==null&&[0,300,600,900].includes(Number(stored)))quickSeconds=Number(stored);}catch{/* preferences optional */}
   // The destination owns validation and recovery. Never pick a draft for the user.
   countDrafts().then(n=>{if(active)studies=n;}).catch(()=>{if(active)recoveryError=true;});
@@ -23,6 +24,18 @@
   return ()=>{active=false;};
  });
  import {navigation,findTools} from '$lib/navigation';
+ import {homeShortcutKey,maxHomeShortcuts,shortcutCatalogue,readHomeShortcuts,normalizeHomeShortcuts,toggleHomeShortcut,moveHomeShortcut} from '$lib/home-shortcuts';
+ let shortcutPaths=$state<string[]>([]),shortcutNotice=$state('');
+ let shortcuts=$derived(shortcutPaths.flatMap(path=>shortcutCatalogue.filter(tool=>tool.path===path)));
+ let shortcutQuery=$state('');
+ let availableShortcuts=$derived(findTools(shortcutQuery));
+ function saveShortcuts(next:string[]){
+  const normalized=normalizeHomeShortcuts(next);
+  try{localStorage.setItem(homeShortcutKey,JSON.stringify(normalized));shortcutPaths=normalized;shortcutNotice='Home shortcuts saved.';}
+  catch{shortcutNotice='Could not save shortcuts on this device.';}
+ }
+ function toggleShortcut(path:string){if(!shortcutPaths.includes(path)&&shortcutPaths.length>=maxHomeShortcuts){shortcutNotice='Remove a shortcut before adding another.';return;}saveShortcuts(toggleHomeShortcut(shortcutPaths,path));}
+
  let query=$state('');
  let quickSeconds=$state(300);
  const playEntry=(path:string)=>base+path+(path==='/play'?'#confirm=chess':'');
@@ -82,9 +95,27 @@
    </a>
   {/each}
  </div>
+ {#if shortcuts.length}
+ <section class="pinned-home" aria-label="Pinned tools">
+  <h2>My shortcuts</h2>
+  <div class="pinned-grid">{#each shortcuts as tool (tool.path)}<a href={playEntry(tool.path)}><span aria-hidden="true">★</span><strong>{tool.label}</strong></a>{/each}</div>
+ </section>
+ {/if}
  <details class="directory">
   <summary>All tools</summary>
   <p class="tools-intro">Find any feature, including advanced analysis, game libraries, tournaments, checkers and device connections.</p>
+  <details class="shortcut-editor">
+   <summary>Customize Home shortcuts</summary>
+   <p>Pin up to {maxHomeShortcuts} tools on Home. This changes your layout only, not your games or learning progress.</p>
+   {#if shortcuts.length}<div class="shortcut-order" aria-label="Reorder pinned tools">
+    {#each shortcuts as tool,i (tool.path)}<div class="shortcut-row"><strong>{tool.label}</strong><button aria-label={'Move '+tool.label+' up'} disabled={i===0} onclick={()=>saveShortcuts(moveHomeShortcut(shortcutPaths,tool.path,-1))}>↑</button><button aria-label={'Move '+tool.label+' down'} disabled={i===shortcuts.length-1} onclick={()=>saveShortcuts(moveHomeShortcut(shortcutPaths,tool.path,1))}>↓</button><button aria-label={'Remove '+tool.label} onclick={()=>toggleShortcut(tool.path)}>×</button></div>{/each}
+   </div>{/if}
+   <label for="shortcut-query">Find a tool to pin</label><input id="shortcut-query" type="search" bind:value={shortcutQuery} placeholder="Search tools…"/>
+   <p>{shortcuts.length} of {maxHomeShortcuts} shortcuts pinned</p>
+   <div class="shortcut-choices">{#each availableShortcuts as tool (tool.path)}<button aria-pressed={shortcutPaths.includes(tool.path)} disabled={!shortcutPaths.includes(tool.path)&&shortcuts.length>=maxHomeShortcuts} onclick={()=>toggleShortcut(tool.path)}><span aria-hidden="true">{shortcutPaths.includes(tool.path)?'★':'☆'}</span><span>{tool.label}</span></button>{:else}<p>No matching tools.</p>{/each}</div>
+   {#if shortcuts.length}<button class="reset-shortcuts" onclick={()=>saveShortcuts([])}>Reset shortcuts</button>{/if}
+   {#if shortcutNotice}<p role="status">{shortcutNotice}</p>{/if}
+  </details>
   <section class="tool-search" aria-label="Find tools"><label for="tool-query">Find a tool</label><input id="tool-query" type="search" bind:value={query} placeholder="Try clock, checkers, puzzles, backup…"/>{#if query.trim()}<p role="status">{results.length} matching tools</p><div class="library-links">{#each results as item (item.path)}<a href={playEntry(item.path)}><strong>{item.label}</strong><span>{item.group} · {item.description}</span></a>{:else}<p>No matching tool. Try a different word.</p>{/each}</div>{/if}</section>
   <section class="opponent-starts" aria-label="More game choices"><h2>More game choices</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><strong>Chess vs computer</strong><span>Choose rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div></section>
   <div class="shortcuts" aria-label="Other quick starts">
@@ -144,4 +175,18 @@
 .home .directory[open] summary::after{content:'⌃'}
 .tools-intro{font-size:13px;color:var(--text-dim);margin:0 0 8px}
 @media(min-width:760px){.home .essentials{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.pinned-home{margin:12px 0}.pinned-home h2{font-size:16px;margin:0 0 6px}
+.pinned-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:6px}
+.pinned-grid a{display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:44px;border:1px solid var(--border);border-radius:8px;color:var(--text);text-decoration:none;background:var(--panel);font-size:13px;overflow-wrap:anywhere}
+.pinned-grid a span,.shortcut-choices button[aria-pressed=true]>span:first-child{color:var(--accent)}
+.shortcut-editor{margin:8px 0;padding:0 10px 8px;border:1px solid var(--border);border-radius:8px}
+.home .shortcut-editor summary{min-height:44px;font-size:14px}.home .shortcut-editor summary::before{content:'☆'}
+.shortcut-editor p{font-size:13px;color:var(--text-dim);margin:6px 0}.shortcut-editor label{display:block;font-size:13px;font-weight:600;margin:8px 0 4px}
+.shortcut-editor input{min-height:44px;width:100%;box-sizing:border-box}
+.shortcut-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:6px}
+.shortcut-choices button{display:flex;align-items:center;gap:6px;min-height:44px;text-align:left;overflow-wrap:anywhere}
+.shortcut-choices button[aria-pressed=true]{border-color:var(--accent)}
+.shortcut-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,44px);align-items:center;gap:4px;margin:4px 0;font-size:13px}
+.shortcut-row button,.reset-shortcuts{min-height:44px}.reset-shortcuts{margin-top:8px}
 </style>
