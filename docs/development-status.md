@@ -1,11 +1,16 @@
-# OpenChessTrainer · resume here · 13 December 2026
+# OpenChessTrainer · resume here · 14 December 2026
 
 | Field | Current checkpoint |
 |---|---|
 | Branch | `stabilization/local-first-rc` → [single draft #21](https://github.com/CGaoat328/chess-opening-trainer/pull/21), base main 2bd7da2 |
 | Latest implementation | `46f36f9` (compact controls), following `44fcd2a` (organization) and `9c6594f` (live Train recovery) |
 | Current revision | `git log -1 --format='%H %s'` gives the exact tip including this ledger. Use [PR checks](https://github.com/CGaoat328/chess-opening-trainer/pull/21/checks) for that SHA. A documentation commit cannot embed its own hash. |
-| Active package | Assignment 04 integration on draft #21. See PR checks for the current SHA. |
+| Active package | Assignment 05 acceptance follow-up on draft #21. Owner-device checks pending. |
+
+## Assignment 05 checkpoint
+
+- Continued the documented D7 acceptance work. The consolidated restore test now fails at the final organization write and verifies rollback of inserted games, players, cards, accounts and lessons. Existing local organization survives. A successful retry followed by a second import preserves original records and adds metadata only once.
+- The Pages build passed. Two targeted quota scenarios passed in each of Chromium and WebKit (4/4). This checkpoint changes test coverage and documentation. All seven workflows had passed on the application baseline [a2ad976](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49149020203). Owner-device D1/D4/D7 and existing WebKit incidents remain open.
 
 ## Assignment 04 checkpoint
 
