@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {test,expect,request as apiRequest} from '@playwright/test';
 const fixture='[Event "Browser smoke test"]\n[White "TestWhite"]\n[Black "TestBlack"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 *';
-async function go(page,path=''){await page.goto(path?'/chess-opening-trainer/'+path:'/chess-opening-trainer/');}
+async function go(page,path=''){await page.goto(path?'/chess-opening-trainer/'+path:'/chess-opening-trainer/');if(path==='play'){const heading=page.getByRole('heading',{name:'Confirm game',exact:true});const board=page.locator('cg-board');await expect(heading.or(board).first()).toBeVisible();if(await heading.isVisible()){await page.getByRole('button',{name:'Start game',exact:true}).click();await expect(board).toBeVisible();await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();}}}
 async function saveLine(page){
  await page.getByRole('button',{name:'Save line',exact:true}).click();
  await expect(page.getByText('Repertoire line saved.',{exact:true})).toBeVisible();
@@ -2169,4 +2169,24 @@ test('legacy start link requires confirmation rather than auto-creating a game',
  await expect(page.getByRole('group',{name:'Opponent',exact:true}).getByRole('button',{name:'Computer',exact:true})).toHaveAttribute('aria-pressed','true');
  await page.getByRole('link',{name:'Cancel · Back to home',exact:true}).click();
  await expect(page.getByRole('region',{name:'Continue playing'})).toHaveCount(0);
+});
+
+test('empty Play route asks for confirmation without creating a game',async({page})=>{
+ await page.goto('/chess-opening-trainer/play');
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
+ await expect(page.locator('cg-board')).toHaveCount(0);
+ await page.getByRole('button',{name:'Saved games',exact:true}).click();
+ await expect(page.getByText('No saved local games yet.',{exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Cancel · Back to home',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Continue playing'})).toHaveCount(0);
+});
+test('confirmed quick-play time is remembered on Home',async({page})=>{
+ await go(page);
+ const quick=page.getByRole('region',{name:'Quick play'});
+ await quick.getByRole('button',{name:'15 min',exact:true}).click();
+ await quick.getByRole('link',{name:'Play a game',exact:true}).click();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await go(page);
+ await expect(quick.getByRole('button',{name:'15 min',exact:true})).toHaveAttribute('aria-pressed','true');
 });
