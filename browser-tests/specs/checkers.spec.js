@@ -2,9 +2,9 @@ import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 
 test('local checkers exports dated PDN for another library and scoped result filters',async({page, browser})=>{
- await page.goto('./play');
- await page.getByRole('button',{name:'New game',exact:true}).click();
- await page.getByRole('button',{name:'New checkers game'}).click();
+ await page.goto('./play#confirm=checkers');
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
  await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
  await page.getByRole('button',{name:'Square 13',exact:true}).click();
  await expect(page.getByText('1 recorded turns')).toBeVisible();
@@ -54,9 +54,9 @@ test('local checkers exports dated PDN for another library and scoped result fil
 });
 
 test('a pending offer survives reload and an agreed draw can be undone',async({page})=>{
- await page.goto('./play');
- await page.getByRole('button',{name:'New game',exact:true}).click();
- await page.getByRole('button',{name:'New checkers game'}).click();
+ await page.goto('./play#confirm=checkers');
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
  await page.getByLabel('Square 9, Black man',{exact:true}).click();
  await page.getByLabel('Square 13',{exact:true}).click();
  await page.getByRole('button',{name:'Offer draw as Black'}).click();
