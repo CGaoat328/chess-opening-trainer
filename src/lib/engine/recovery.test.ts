@@ -17,3 +17,10 @@ describe('Stockfish worker reliability',()=>{
  it('resets on worker error instead of poisoning the queue',async()=>{const first=new FakeWorker('crash'),second=new FakeWorker();let calls=0;const engine=new Engine(()=> (++calls===1?first:second).asWorker(),100);await expect(engine.bestMove(DEFAULT_POSITION)).rejects.toThrow('test crash');await expect(engine.bestMove(DEFAULT_POSITION)).resolves.toEqual({uci:'e2e4'});});
  it('skips aborted queued analysis and keeps later jobs usable',async()=>{const worker=new FakeWorker();const engine=new Engine(()=>worker.asWorker(),100);const controller=new AbortController();const first=engine.bestMove(DEFAULT_POSITION),cancelled=engine.evaluate(DEFAULT_POSITION,{signal:controller.signal});controller.abort();await expect(cancelled).rejects.toMatchObject({name:'AbortError'});await expect(first).resolves.toEqual({uci:'e2e4'});await expect(engine.evaluate(DEFAULT_POSITION)).resolves.toMatchObject({bestUci:'e2e4',cp:20});expect(worker.commands.filter(s=>s.startsWith('go '))).toHaveLength(2);});
 });
+it('sends the legal starting position and path for repetition-sensitive analysis',async()=>{
+ const worker=new FakeWorker();
+ const engine=new Engine(()=>worker.asWorker(),100);
+ const moves=['g1f3','g8f6','f3g1','f6g8'];
+ await engine.evaluate(DEFAULT_POSITION.replace('0 1','4 3'),{history:{start:DEFAULT_POSITION,moves}});
+ expect(worker.commands).toContain('position fen '+DEFAULT_POSITION+' moves '+moves.join(' '));
+});

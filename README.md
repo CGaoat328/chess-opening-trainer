@@ -40,18 +40,24 @@ included — and you counter). Every move you make gets instant feedback.
   Web Worker; opening data is plain JSON. Works offline once loaded, deploys
   on any static host (no COOP/COEP headers needed).
 
-### Additional local-first features in the integrated release candidate
+### Local-first features
 
-- Full available public Chess.com and Lichess game history, incremental imports, PGN files, saved public identities, deduplication, replay and PGN/PDN export.
+- Full available public Chess.com and Lichess game history, [incremental updates and interrupted import recovery](docs/sync.md), PGN files, [English checkers PDN imports](docs/personal-trainer.md), saved public identities, deduplication, replay and PGN/PDN export.
 - Local chess and checkers, including computer opponents, recording and saved games.
-- Analysis board with move tree, Stockfish, FEN/PGN, named theory, repertoire preparation, personal opening explorer and saved workspaces.
-- Bulk engine reports, mistake-derived single-move exercises, spaced repetition, opening recall tracking, personalized curriculum, rating and opening statistics, training goals and study sessions.
+- Analysis board with move tree, Stockfish, FEN/PGN, named theory, repertoire preparation, personal opening explorer and saved workspaces with position drawings and separate recovery drafts.
+- Bulk engine reports, mistake-derived exercises with optional continuations and alternative checks, spaced repetition, opening recall tracking, personalized curriculum, rating and opening statistics, training goals and study sessions.
 - Board appearance and input settings, regular and passphrase-encrypted backups.
 - Offline app caching after an initial online load. Physical iPhone Home Screen and airplane-mode testing remain outstanding.
 
 The ordinary production build keeps experimental cloud authentication and repertoire sync disabled. The isolated development pilot is not a live account service or full automatic synchronization. See [release checklist](docs/release-stabilization.md), [workspace documentation](docs/analysis-workspaces.md) and [sync design](docs/automatic-sync-design.md). Browser storage is device-local and can be cleared; keep private backups. No personal records belong in this repository.
 
+## Quick local and TV startup
+
+Use Node 24 and install the locked dependencies once with `npm ci` (Windows PowerShell: `npm.cmd ci`). From the checkout, run `npm run room:start` to build and start the local-only companion, or explicitly use `npm run room:start -- --trusted-lan` on trusted home Wi-Fi. On Windows use `npm.cmd` in place of `npm`. Open the printed address on your computer and phone. Stop an existing companion before rebuilding. The launcher does not deploy, enable cloud sync or open firewall ports. See [shared rooms](docs/shared-tv-rooms.md#phase-113--one-command-local-startup) for persistence and safety details.
+
 ## Development
+
+See the [development roadmap](docs/roadmap.md) for the current baseline, review scope and open release gates.
 
 ```sh
 npm ci             # also copies the engine into static/stockfish/
@@ -62,7 +68,7 @@ npm run build      # static production build in build/
 npm run preview    # preview the build; set BASE_PATH at build time for a subpath
 ```
 
-Stack: SvelteKit + Svelte 5 (runes) with `adapter-static`, TypeScript,
+Stack: SvelteKit 3 + Svelte 5 (runes) with `adapter-static`, TypeScript,
 [chessground](https://github.com/lichess-org/chessground),
 [chess.js](https://github.com/jhlywa/chess.js),
 [stockfish](https://github.com/nmrugg/stockfish.js), Vitest.
@@ -110,3 +116,9 @@ GPL-3.0 (see `LICENSE`) — required by chessground and Stockfish.
 - Opening statistics from the
   [Lichess Opening Explorer](https://lichess.org/analysis#explorer)
   (data CC0).
+
+## Distance practice and shared rooms
+
+Analysis, opening drills, endgames, lessons, personal puzzles and supported play/review screens offer a distance control panel. Type or dictate a legal move, choose it with keyboard arrows or a standard-mapped controller, or opt in to a bounded browser voice session with separate spoken confirmation. Speech recognition and controller support depend on the browser and device. These features do not run a background wake-word service.
+
+Rooms support same-browser tabs and an optional companion for phones and a shared display. On a trusted local network, build for the root path (`npm run build`, with no BASE_PATH override), then run `npm run room:lan -- --host 0.0.0.0 --port 4180`. Open the companion address on the display, create a LAN room, and use role-specific links or QR codes on the phones. Do not port-forward the HTTP companion or use it on an untrusted network. The optional HTTPS pilot requires an independently configured trusted certificate and host creation key; it is not deployed by GitHub Pages. See [shared rooms](docs/shared-tv-rooms.md) and [release gates](docs/release-stabilization.md).

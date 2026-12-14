@@ -16,6 +16,7 @@ import { classifyMove, formatEval, toSideCp, type MoveQuality } from './classify
 import { explainMove, type Explanation } from './explain';
 import { chooseHint } from './hint';
 import type { EvalScore } from '$lib/engine/uci';
+import type { TrainCheckpoint } from './checkpoint';
 import { Chess } from 'chess.js';
 
 export type TrainerPhase = 'idle' | 'userTurn' | 'botThinking' | 'gameOver';
@@ -97,6 +98,8 @@ export class Trainer {
 	 * to deviating from it — distinguishes "line complete" from "out of book". */
 	bookExhausted = $state(false);
 	phase = $state<TrainerPhase>('idle');
+ takebacks = $state(0);
+ computerError = $state('');
 	feedback = $state<FeedbackItem[]>([]);
 	hint = $state<Hint | null>(null);
 	hintLoading = $state(false);
@@ -158,7 +161,9 @@ export class Trainer {
 	}
 
 	async start(): Promise<void> {
-		const session = ++this.session;
+		this.invalidate();
+  const session=this.session;
+  this.takebacks=0;
 		this.game.reset(this.practice?.fen, this.practice?.moves);
 		this.inBook = this.opening !== null && this.practice === null;
 		this.bookExhausted = false;
@@ -166,10 +171,54 @@ export class Trainer {
 		this.hint = null;
 		this.phase = 'botThinking';
 		engine.setStrength({ elo: this.elo });
-		await engine.newGame();
-		if (session !== this.session) return;
+  try{await engine.newGame();}
+  catch{if(session===this.session&&this.game.turn!==this.userSide){this.computerError='Computer setup was interrupted.';return;}}
+  if(session!==this.session)return;
 		this.advanceTurn();
 	}
+
+ /** Rebuild chess.js history, including undoable plies after the practice prelude. */
+ restoreGame(data:TrainCheckpoint,history:PlayedMove[]){
+  this.invalidate();
+  const prelude=history.slice(0,data.basePly);
+  const baseFen=prelude.at(-1)?.fenAfter??data.root;
+  this.practice=data.practiceLabel===null?null:{fen:baseFen,label:data.practiceLabel,moves:prelude};
+  this.game.reset(baseFen,prelude);
+  for(const move of history.slice(data.basePly))this.game.move(move.uci);
+  this.feedback=data.feedback;
+  this.hint=data.hint;
+  this.takebacks=data.takebacks;
+  this.pinnedLine=data.pin;
+  this.pinnedName=data.pinName;
+  const node=this.opening&&!this.practice?follow(this.opening.root,this.game.uciMoves):null;
+  this.inBook=!!node?.children.length;
+  this.bookExhausted=!!node&&!node.children.length;
+  this.phase=this.game.isGameOver?'gameOver':this.game.turn===this.userSide?'userTurn':'botThinking';
+ }
+
+ resumeRecoveredTurn(){
+  engine.setStrength({elo:this.elo});
+  // Restore completed feedback and resume only interrupted evaluations.
+  for(const item of this.feedback.filter(item=>item.badge==='pending'&&item.ply>=this.game.basePly)){
+   const move=this.game.history[item.ply];
+   const node=this.opening&&!this.practice?follow(this.opening.root,this.game.uciMoves.slice(0,item.ply)):null;
+   this.feedback=this.feedback.filter(row=>row.ply!==item.ply);
+   void this.evaluateUserMove(move,item.ply,node);
+  }
+  if(this.phase==='botThinking')void this.botMove();
+ }
+
+ invalidate(){
+  this.session++;
+  this.hintLoading=false;
+  this.computerError='';
+ }
+
+ retryComputer(){
+  if(this.phase!=='botThinking'||!this.computerError)return;
+  this.computerError='';
+  void this.botMove();
+ }
 
 	/** Leave practice mode and return to the normal trainer. */
 	exitPractice(): void {
@@ -215,6 +264,7 @@ export class Trainer {
 		if (ply < 0) return;
 		// In-flight bot replies for the abandoned line die on their own fen guards.
 		this.game.undo(this.game.history.length - ply);
+  this.takebacks++;
 		this.feedback = this.feedback.filter((f) => f.ply < ply);
 		// Honest book state after rewinding (the deviation may have been the undone move).
 		const node = this.opening ? follow(this.opening.root, this.game.uciMoves) : null;
@@ -340,13 +390,21 @@ export class Trainer {
 		}
 
 		if (!uci) {
-			const [reply] = await Promise.all([engine.bestMove(fen, { movetimeMs: 400 }), sleep(300)]);
-			uci = reply.uci;
+   try{
+    const [reply]=await Promise.all([engine.bestMove(fen,{movetimeMs:400}),sleep(300)]);
+    uci=reply.uci;
+   }catch{
+    if(session===this.session&&this.game.fen===fen)this.computerError='The computer could not finish its turn.';
+    return;
+   }
 		}
 
 		// Bail if a new game started or the position changed (e.g. undo & retry).
 		if (session !== this.session || this.game.fen !== fen) return;
-		if (uci) this.game.move(uci);
+  if(!uci||!this.game.move(uci)){
+   this.computerError='The computer did not return a legal reply.';
+   return;
+  }
 		this.advanceTurn();
 	}
 

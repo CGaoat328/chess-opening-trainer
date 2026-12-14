@@ -1,4 +1,4 @@
-import { base } from '$app/paths';
+import { base } from '$lib/base';
 import type { BookNode, OpeningIndex, OpeningTree } from './types';
 
 const treeCache = new Map<string, Promise<OpeningTree>>();

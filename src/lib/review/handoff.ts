@@ -11,6 +11,8 @@ export interface ReviewRequest {
 	moves: PlayedMove[];
 	/** Show the board from this side's perspective (the side the user played). */
 	orientation: Color;
+ /** Optional selected half-move from the library. */
+ ply?: number;
 }
 
 const channel = oneShot<ReviewRequest>();

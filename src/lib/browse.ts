@@ -27,3 +27,9 @@ export function isTypingTarget(e: Event): boolean {
 	const t = e.target as HTMLElement | null;
 	return !!t && (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(t.tagName)||t.isContentEditable);
 }
+
+/** Preserve browser shortcuts and form input. Move buttons can retain focus after selection. */
+export function blocksNavigation(e: KeyboardEvent): boolean {
+ return e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+  (isTypingTarget(e) && (e.target as HTMLElement).tagName !== 'BUTTON');
+}
