@@ -1,7 +1,7 @@
 <script lang="ts">
  import PlayerAvatarIcon from '$lib/players/PlayerAvatar.svelte';
  import type {PlayerProfile} from '$lib/players/model';
- let {color,name,active=false,detail='',profile,privateName=false}:{color:'white'|'black';name:string;active?:boolean;detail?:string;profile?:PlayerProfile;privateName?:boolean}=$props();
+ let {color,name,active=false,detail='',profile,privateName=false,timed=false}:{color:'white'|'black';name:string;active?:boolean;detail?:string;profile?:PlayerProfile;privateName?:boolean;timed?:boolean}=$props();
  let username=$derived(profile?.accounts?.[0]?.username);
 </script>
 <div class="workspace-player" class:active>
@@ -10,8 +10,8 @@
  <strong title={privateName?undefined:name}>{privateName?(color==='white'?'White':'Black'):name||(color==='white'?'White':'Black')}</strong>
  {#if !privateName&&username&&username.toLowerCase()!==name.toLowerCase()}<span class="username" title={username}>@{username}</span>{/if}
  {#if !privateName&&name.trim().toLowerCase()!==color}<span class="player-color">{color==='white'?'White':'Black'}</span>{/if}
- {#if detail}<span class="detail" title={detail}>{detail}</span>{/if}
- {#if active}<span class="turn-label">To move</span>{/if}
+ {#if detail}<span class="detail" class:clock-readout={timed} title={detail}>{detail}</span>{/if}
+ {#if active&&!timed}<span class="turn-label">To move</span>{/if}
 </div>
 <style>
  .workspace-player{width:100%;min-width:0;height:30px;display:flex;gap:7px;align-items:center;box-sizing:border-box;padding:4px 5px;font-size:13px;overflow:hidden}
@@ -23,4 +23,6 @@
  .turn-label{margin-left:auto;color:var(--accent);font-size:12px;font-weight:650;white-space:nowrap}
  .active .side-dot{outline:2px solid var(--accent);outline-offset:2px}
  @media(max-width:420px){.player-color{display:none}}
+.clock-readout{margin-left:auto;flex:0 0 auto;min-width:65px;text-align:right;padding:2px 6px;border-radius:4px;background:var(--panel);color:var(--text);font-size:17px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.15}
+ .active .clock-readout{background:#efefdf;color:#21211e}
 </style>

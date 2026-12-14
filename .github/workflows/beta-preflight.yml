@@ -1,7 +1,7 @@
 name: Beta preflight
 on:
   push:
-    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability']
+    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability', 'feature/confirmed-quick-play']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       - run: npm run build:phone-preview
 
   competitive-browser:
-    if: github.ref == 'refs/heads/feature/competitive-mobile-v2' || github.ref == 'refs/heads/feature/mobile-trainer-usability'
+    if: github.ref == 'refs/heads/feature/competitive-mobile-v2' || github.ref == 'refs/heads/feature/mobile-trainer-usability' || github.ref == 'refs/heads/feature/confirmed-quick-play'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     container:
@@ -48,7 +48,7 @@ jobs:
           BASE_PATH: /chess-opening-trainer
       - run: npm install --no-package-lock --ignore-scripts
         working-directory: browser-tests
-      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play|tournament clock continues|local chess is saved|cached app survives disconnected origin|offline app reload|completed local game opens exact|fresh Home to local Stockfish|setup option card labels|mobile pawn promotion|visual audit:"
+      - run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play|tournament clock continues|local chess is saved|cached app survives disconnected origin|offline app reload|completed local game opens exact|fresh Home to local Stockfish|setup option card labels|mobile pawn promotion|quick play requires confirmation|visual audit:"
         working-directory: browser-tests
 
       - name: Retain visual audit screenshots

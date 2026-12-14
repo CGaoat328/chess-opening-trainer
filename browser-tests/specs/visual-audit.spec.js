@@ -84,3 +84,17 @@ test('visual audit: populated game library',async({page},info)=>{
  await page.locator('.game').filter({hasText:'Sample player'}).click();
  await capture(page,info,'library-game-detail',{top:false});
 });
+
+test('visual audit: confirmed quick play',async({page},info)=>{
+ await page.goto('/chess-opening-trainer/');
+ const quick=page.getByRole('region',{name:'Quick play'});
+ await quick.scrollIntoViewIfNeeded();
+ await capture(page,info,'home-quick-play',{top:false});
+ await quick.getByRole('link',{name:'Play a game',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
+ await capture(page,info,'quick-confirm');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.locator('cg-board')).toBeVisible();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await capture(page,info,'timed-board');
+});

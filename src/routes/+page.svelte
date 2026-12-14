@@ -23,6 +23,8 @@
  });
  import {navigation,findTools} from '$lib/navigation';
  let query=$state('');
+ let quickSeconds=$state(300);
+ const playEntry=(path:string)=>base+path+(path==='/play'?'#confirm=chess':'');
  let results=$derived(findTools(query));
  const tasks=[
   {path:'/dashboard',name:'Train today',description:'Your daily plan, due exercises and opening recall.',symbol:'◎'},
@@ -67,17 +69,18 @@
   </nav>
  {/if}
  {#if recoveryError}<p role="status">Unable to check all saved sessions. Open the relevant tool to retry.</p>{/if}
- <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><span class="game-symbol" aria-hidden="true">♞</span><strong>Chess vs computer</strong><span>Choose side, rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><span class="game-symbol" aria-hidden="true">⛀</span><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div><p>Local bot · No account needed. <a href={base+'/play#start=chess&opponent=computer'}>Quick start: White · 1200 target · Balanced</a></p></section>
+ <section class="quick-play-home" aria-label="Quick play"><h2>Quick play</h2><p>Local chess · Two players</p><div class="quick-times" role="group" aria-label="Quick play time">{#each [{seconds:300,label:'5 min'},{seconds:600,label:'10 min'},{seconds:0,label:'Untimed'}] as choice}<button aria-pressed={quickSeconds===choice.seconds} onclick={()=>quickSeconds=choice.seconds}>{choice.label}</button>{/each}</div><a class="quick-play-primary" href={base+'/play#confirm=chess&seconds='+quickSeconds}>Play a game</a><small>Review your choices before starting.</small></section>
+ <section class="opponent-starts" aria-label="Play against the computer"><h2>Play against the computer</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><span class="game-symbol" aria-hidden="true">♞</span><strong>Chess vs computer</strong><span>Choose side, rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><span class="game-symbol" aria-hidden="true">⛀</span><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div><p>Local bot · No account needed. <a href={base+'/play#confirm=chess&opponent=computer'}>Quick start: White · 1200 target · Balanced</a></p></section>
  <div class="shortcuts" aria-label="Quick starts">
-  <a href={base+'/play#start=chess'} aria-label="Play chess"><span class="shortcut-icon" aria-hidden="true">♔</span><strong>Play chess</strong><small>Two players</small></a>
-  <a href={base+'/play#start=checkers'} aria-label="Play checkers"><span class="shortcut-icon" aria-hidden="true">⛂</span><strong>Play checkers</strong><small>Two players</small></a>
+  <a href={base+'/play#confirm=chess'} aria-label="Play chess"><span class="shortcut-icon" aria-hidden="true">♔</span><strong>Play chess</strong><small>Two players</small></a>
+  <a href={base+'/play#confirm=checkers'} aria-label="Play checkers"><span class="shortcut-icon" aria-hidden="true">⛂</span><strong>Play checkers</strong><small>Two players</small></a>
   <a href={base+'/personal-puzzles'} aria-label="Solve puzzles"><span class="shortcut-icon" aria-hidden="true">◎</span><strong>Solve puzzles</strong><small>Review mistakes</small></a>
   <a href={base+'/train'} aria-label="Practice openings"><span class="shortcut-icon" aria-hidden="true">♟︎</span><strong>Practice openings</strong><small>Rehearse lines</small></a>
  </div>
  <h2 class="section-title">Learn, train &amp; play</h2>
  <div class="tasks" aria-label="Main activities">
   {#each tasks as task,i}
-   <a href={base+task.path} class="task" class:primary={i===0}>
+   <a href={playEntry(task.path)} class="task" class:primary={i===0}>
     <span class="symbol" aria-hidden="true">{task.symbol}</span>
     <span class="task-copy"><strong>{task.name}</strong><span>{task.description}</span></span>
     <span class="chevron" aria-hidden="true">›</span>
@@ -86,12 +89,12 @@
  </div>
  <section class="library" aria-label="Your chess library">
   <h2>Your library</h2>
-  <div class="library-links">{#each library as item}<a href={base+item.path}><strong>{item.name}</strong><span>{item.description}</span></a>{/each}</div>
+  <div class="library-links">{#each library as item}<a href={playEntry(item.path)}><strong>{item.name}</strong><span>{item.description}</span></a>{/each}</div>
  </section>
  <section class="tool-search" aria-label="Find tools"><label for="tool-query">Find a tool</label><input id="tool-query" type="search" bind:value={query} placeholder="Try clock, checkers, puzzles, backup…"/>{#if query.trim()}<p role="status">{results.length} matching tools</p><div class="library-links">{#each results as item (item.path)}<a href={base+item.path}><strong>{item.label}</strong><span>{item.group} · {item.description}</span></a>{:else}<p>No matching tool. Try a different word.</p>{/each}</div>{/if}</section>
  <details class="directory">
   <summary>Browse all tools</summary>
-  <div class="groups">{#each navigation as group}<section><h2>{group.name}</h2>{#each group.links as link}<a href={base+link.path}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
+  <div class="groups">{#each navigation as group}<section><h2>{group.name}</h2>{#each group.links as link}<a href={playEntry(link.path)}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
  </details>
  <p class="local-note">Your library is stored on this device. <a href={base+'/backup'}>Backup &amp; transfer</a></p>
 </section>
@@ -119,4 +122,12 @@
  .home{max-width:1040px;margin:clamp(8px,3vh,36px) auto;padding:0 4px}.intro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.intro h1{font-size:clamp(24px,4vw,36px);margin:0;letter-spacing:-.025em}.intro p{margin:4px 0;color:var(--text-dim)}.settings{color:var(--text);text-decoration:none;padding:10px;border:1px solid var(--border);border-radius:8px;min-height:44px;display:flex;align-items:center}.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.task{display:flex;align-items:center;gap:14px;min-height:110px;padding:20px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;color:var(--text);text-decoration:none;min-width:0}.task.primary{border-color:var(--accent)}.symbol{font-size:32px;line-height:1;flex:none;color:var(--accent);width:38px;text-align:center}.task-copy{display:grid;gap:5px;flex:1;min-width:0}.task-copy strong{font-size:18px}.task-copy span,.library-links span,.groups a span{font-size:13px;color:var(--text-dim)}.chevron{font-size:22px;color:var(--text-dim)}.task:hover,.settings:hover,.library-links a:hover,.groups a:hover{background:var(--panel-raised)}.library{margin:24px 0}.library h2,.groups h2{font-size:16px;margin:0 0 10px}.library-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.library-links a,.groups a{display:grid;gap:3px;border-radius:8px;text-decoration:none;color:var(--text);padding:12px;background:var(--panel)}.library-links a{border:1px solid var(--border)}.directory{border:1px solid var(--border);border-radius:10px;padding:4px 12px;background:var(--panel)}.directory summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:10px 0}.groups section{border:1px solid var(--border);border-radius:8px;padding:10px;min-width:0}.groups a{padding:8px}.local-note{font-size:13px;color:var(--text-dim);margin:14px 0}.local-note a{color:var(--accent)}
  @media(max-width:640px){.home{padding:0}.intro{margin-bottom:14px}.tasks,.library-links{grid-template-columns:1fr;gap:8px}.task{padding:12px;min-height:80px}.task-copy strong{font-size:16px}.symbol{font-size:27px;width:32px}.library{margin:18px 0}.groups{grid-template-columns:1fr}.intro h1{font-size:24px}}
 .tool-search{display:grid;gap:6px;margin:16px 0}.tool-search label{font-weight:600}.tool-search input{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px;min-height:44px;width:100%}.tool-search p{font-size:13px;color:var(--text-dim);margin:4px 0}
- .section-title{font-size:17px;margin:18px 0 8px}.shortcuts a{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:2px;justify-content:start;align-items:center;text-align:left;padding:10px;color:var(--text);background:var(--panel);min-height:64px}.shortcut-icon{grid-row:span 2;font-family:'Segoe UI Symbol','DejaVu Sans',serif;font-size:25px;color:var(--accent);line-height:1}.shortcuts small{font-size:12px;color:var(--text-dim);font-weight:400}.shortcuts strong{font-size:14px;overflow-wrap:anywhere}.opponent-links a{min-height:94px;align-content:center}.opponent-links a:first-child{border-color:var(--accent)}.opponent-links a strong{font-size:16px}.opponent-links a .game-symbol{font-size:34px}.library-links a strong::before{content:'›';color:var(--accent);margin-right:6px}@media(max-width:640px){.tasks{grid-template-columns:repeat(2,minmax(0,1fr))}.task{align-items:flex-start;flex-direction:column;gap:6px;padding:10px;min-height:100px}.task-copy strong{font-size:15px}.task-copy span{font-size:12px}.task .chevron{display:none}.symbol{font-size:25px;width:auto}.shortcuts a{min-width:0}.library-links{grid-template-columns:repeat(2,minmax(0,1fr))}.library-links a{min-width:0;overflow-wrap:anywhere}} @media(max-width:340px){.tasks,.library-links{grid-template-columns:1fr}}</style>
+ .section-title{font-size:17px;margin:18px 0 8px}.shortcuts a{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:2px;justify-content:start;align-items:center;text-align:left;padding:10px;color:var(--text);background:var(--panel);min-height:64px}.shortcut-icon{grid-row:span 2;font-family:'Segoe UI Symbol','DejaVu Sans',serif;font-size:25px;color:var(--accent);line-height:1}.shortcuts small{font-size:12px;color:var(--text-dim);font-weight:400}.shortcuts strong{font-size:14px;overflow-wrap:anywhere}.opponent-links a{min-height:94px;align-content:center}.opponent-links a:first-child{border-color:var(--accent)}.opponent-links a strong{font-size:16px}.opponent-links a .game-symbol{font-size:34px}.library-links a strong::before{content:'›';color:var(--accent);margin-right:6px}@media(max-width:640px){.tasks{grid-template-columns:repeat(2,minmax(0,1fr))}.task{align-items:flex-start;flex-direction:column;gap:6px;padding:10px;min-height:100px}.task-copy strong{font-size:15px}.task-copy span{font-size:12px}.task .chevron{display:none}.symbol{font-size:25px;width:auto}.shortcuts a{min-width:0}.library-links{grid-template-columns:repeat(2,minmax(0,1fr))}.library-links a{min-width:0;overflow-wrap:anywhere}} @media(max-width:340px){.tasks,.library-links{grid-template-columns:1fr}}
+.quick-play-home{display:grid;gap:8px;padding:14px;margin:0 0 16px;border:1px solid var(--border);border-radius:12px;background:var(--panel);max-width:100%}
+.quick-play-home h2,.quick-play-home p{margin:0}
+.quick-play-home p,.quick-play-home small{font-size:13px;color:var(--text-dim)}
+.quick-times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.quick-times button{min-height:44px}
+.quick-times button[aria-pressed=true]{border-color:var(--accent);font-weight:700}
+.quick-play-primary{min-height:48px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#16200e;font-weight:750;text-decoration:none;border-radius:8px}
+</style>

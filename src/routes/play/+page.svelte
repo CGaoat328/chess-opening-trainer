@@ -96,6 +96,10 @@
  let incompleteIndex=$state(false);
  let missingResume=$state(false),missingSeries=$state(false),invalidPairing=$state(false);
  let requestedKind=$state<'chess'|'checkers'|null>(null);
+ let quickConfirm=$state(false),confirmKind=$state<'chess'|'checkers'>('chess');
+ function confirmStart(){if(!ready||busy||saveFailed)return;startConfigured(confirmKind);if(id)quickConfirm=false;}
+ function customizeQuick(){requestedKind=confirmKind;quickConfirm=false;setupOpen=true;}
+
  let profiles=$state.raw<PlayerProfile[]>([]),setupWhite=$state(''),setupBlack=$state(''),whitePlayerId=$state<string|undefined>(undefined),blackPlayerId=$state<string|undefined>(undefined),profileError=$state('');
  const availableProfiles=$derived(profiles.filter(p=>!p.archived));
  async function refreshProfiles(){try{profiles=await listProfiles();if(!profiles.some(p=>p.id===setupWhite&&!p.archived))setupWhite='';if(!profiles.some(p=>p.id===setupBlack&&!p.archived))setupBlack='';profileError='';}catch(e){profileError='Unable to read saved players: '+String(e);}}
@@ -239,7 +243,7 @@
   clockInterval=setInterval(()=>{if(clockStarted!==null){clockTick++;expireClock();const now=clockNow();if(clockStarted!==null&&!busy&&!saveFailed&&now-lastCheckpoint>=5000){lastCheckpoint=now;persist();}}},200);
   void loadCatalogue().then(c=>catalogue=c).catch(()=>{});
   const autoResume=!requestedFen&&!requestedCheckers&&!requestedWhite&&!requestedBlack
-   &&!request.has('pairing')&&!request.has('series')&&!fragment.has('start')&&!fragment.has('resume')&&!fragment.has('setup');
+   &&!request.has('pairing')&&!request.has('series')&&!fragment.has('start')&&!fragment.has('resume')&&!fragment.has('setup')&&!fragment.has('confirm');
   const history=autoResume?confirmedGames(readLocalGames):readLocalGames();
   void Promise.all([history,refreshProfiles()]).then(([g])=>{
    if(!g){incompleteIndex=true;return;}
@@ -247,6 +251,7 @@
    const direct=!requestedFen&&!requestedCheckers&&!requestedWhite&&!requestedBlack&&!requestedPairing&&!requestedSeries;
    const start=direct?fragment.get('start'):null;
    const configure=direct?fragment.get('setup'):null;
+   const confirm=direct?fragment.get('confirm'):null;
    const requested= requestedSeries?seriesStatus(g,requestedSeries):null;
    if(request.has('series')&&(!requested||requested.invalid)){
     missingSeries=true;
@@ -281,6 +286,11 @@
     resume(saved);
     if(id!==saved.id){missingResume=true;return;}
     consumeHandoff();
+   }else if(confirm==='chess'||confirm==='checkers'){
+    quickConfirm=true;confirmKind=confirm;requestedKind=confirm;setupOpen=true;
+    setupMode=fragment.get('opponent')==='computer'?'computer':'local';
+    setupColor=confirm==='checkers'?'black':'white';setupDifficulty='medium';setupBotRating=1200;setupBotStyle='balanced';setupAdaptive=false;
+    const seconds=Number(fragment.get('seconds'));setupSeconds=confirm==='chess'&&setupMode!=='computer'&&[0,300,600,900].includes(seconds)?seconds:0;
    }else if(configure==='chess'||configure==='checkers'){
     // Opening setup does not create a game or overwrite the active library.
     requestedKind=configure;setupMode=fragment.get('opponent')==='computer'?'computer':'local';
@@ -359,10 +369,24 @@
  <p role="alert">{message} No other game was loaded.</p>
  <a href={base+'/tournaments'}>Return to tournaments</a>
 {:else if ready&&!id}
- {#if fit}<section class="play-panel"><h1>New game</h1>{@render setupControls()}</section>{/if}
+ {#if fit}<section class="play-panel"><h1>{quickConfirm?'Confirm game':'New game'}</h1>
+ {#if quickConfirm}<section class="quick-confirm" aria-label="Confirm game settings">
+  <div class="confirm-options" role="group" aria-label="Game type">{#each [{id:'chess',label:'Chess',icon:'♞'},{id:'checkers',label:'Checkers',icon:'⛀'}] as choice}<button aria-pressed={confirmKind===choice.id} onclick={()=>{confirmKind=choice.id as 'chess'|'checkers';requestedKind=confirmKind;setupColor=confirmKind==='checkers'?'black':'white';}}><span aria-hidden="true">{choice.icon}</span>{choice.label}</button>{/each}</div>
+  <div class="confirm-options" role="group" aria-label="Opponent">{#each [{id:'local',label:'Two players',icon:'♟'},{id:'computer',label:'Computer',icon:'▣'},{id:'record',label:'Record game',icon:'▤'}] as choice}<button aria-pressed={setupMode===choice.id} onclick={()=>setupMode=choice.id as typeof setupMode}><span aria-hidden="true">{choice.icon}</span>{choice.label}</button>{/each}</div>
+  {#if setupMode==='computer'}<p>Play as</p><div class="confirm-options" role="group" aria-label="Your side">{#each [{id:'white',label:'White',icon:'♙'},{id:'either',label:'Either',icon:'◐'},{id:'black',label:'Black',icon:'♟'}] as choice}<button aria-pressed={setupColor===choice.id} onclick={()=>setupColor=choice.id as typeof setupColor}><span aria-hidden="true">{choice.icon}</span>{choice.label}</button>{/each}</div>
+  <p>{confirmKind==='chess'?'1200 target · Balanced':'Medium difficulty'} · Untimed</p>
+  {:else if confirmKind==='chess'}<p>Time per player · Clock starts paused</p><div class="confirm-options" role="group" aria-label="Time per player">{#each [{seconds:300,label:'5 min'},{seconds:600,label:'10 min'},{seconds:900,label:'15 min'},{seconds:0,label:'Untimed'}] as choice}<button aria-pressed={setupSeconds===choice.seconds} onclick={()=>setupSeconds=choice.seconds}>{choice.label}</button>{/each}</div>{:else}<p>Untimed</p>{/if}
+  <p class="confirm-summary">{confirmKind==='chess'?'Standard · Unassisted':'English checkers'} · Saved on this device</p>
+  {#if startError}<p role="alert">{startError}</p>{/if}
+  <button class="confirm-start" disabled={busy||saveFailed} onclick={confirmStart}>Start game</button>
+  <button onclick={customizeQuick}>Customize settings</button>
+  <a href={base+'/'}>Cancel · Back to home</a>
+  <a href={base+'/my-games'}>Saved games</a>
+ </section>{:else}{@render setupControls()}{/if}
+ </section>{/if}
 {:else if ready}<div class="columns adaptive-columns"><div class="playing-column adaptive-board-column">{#if immersive}<div class="immersive-heading"><strong>{display==='private-board'?'Private board':'Focus mode'}</strong><button class="icon-action" onclick={()=>changeDisplay('standard')}>{@render gameIcon('exit')}<span>{display==='private-board'?'Exit private board':'Exit focus'}</span></button></div>{/if}<h2>{variant==='chess'?'Chess':'English checkers'}</h2><p class="mode-description">{mode==='computer'?'Computer · '+(variant==='chess'?botLabel:difficulty)+' · You play '+humanColor:mode==='record'?'Physical game recording':'Local two players'}</p>{#if !fit}{@render gameState()}{/if}
-{#if prototype&&variant==='chess'}<div class="player-strip opponent"><PlayerStrip privateName={display==='private-board'} color={boardOrientation==='white'?'black':'white'} name={boardOrientation==='white'?black:white} profile={profiles.find(p=>p.id===(boardOrientation==='white'?blackPlayerId:whitePlayerId))} active={liveChess&&boardTurn!==boardOrientation} detail={clockLabel(boardOrientation==='white'?'black':'white')}/></div>{/if}
-{#if variant==='chess'}{#if !fit}{@render openingLabel()}{/if}<div class="chessboard">{#key boardRevision}<Board fen={boardFen} turnColor={boardTurn} orientation={boardOrientation} dests={boardDests} movableColor={boardMovable} check={boardCheck} lastMove={boardLast} allowDrawing={permissions.drawing} showLegalMoves={permissions.legalDots?undefined:false} onUserMove={after}/>{/key}</div>{#if prototype}<div class="player-strip own"><PlayerStrip privateName={display==='private-board'} color={boardOrientation} name={boardOrientation==='white'?white:black} profile={profiles.find(p=>p.id===(boardOrientation==='white'?whitePlayerId:blackPlayerId))} active={liveChess&&boardTurn===boardOrientation} detail={clockLabel(boardOrientation)}/></div>{/if}{#if promotion}<div class="promotion-panel" role="group" aria-label="Pawn promotion"><strong>Promote {boardTurn}'s pawn</strong><div class="promotion-choices">{#each [{code:'q',label:'Queen',white:'♕',black:'♛'},{code:'r',label:'Rook',white:'♖',black:'♜'},{code:'b',label:'Bishop',white:'♗',black:'♝'},{code:'n',label:'Knight',white:'♘',black:'♞'}] as piece}<button aria-label={'Promote to '+piece.label.toLowerCase()} onclick={()=>{if(promotion)moveChess(promotion.from,promotion.to,piece.code);}}><span class="promotion-piece" aria-hidden="true">{boardTurn==='white'?piece.white:piece.black}</span><span>{piece.label}</span></button>{/each}</div><button class="promotion-cancel" onclick={()=>{promotion=null;boardRevision++;syncChess();}}>Cancel promotion</button></div>{/if}{:else}<div class="checkers-frame"><CheckersBoard position={preview} flipped={checkersFlipped} selected={prefix.at(-1)??-1} targets={computerTurn()?[]:targets} lastPath={prefix.length?[]:paths.at(-1)??[]} onclick={checkClick}/></div>{/if}
+{#if prototype&&variant==='chess'}<div class="player-strip opponent"><PlayerStrip privateName={display==='private-board'} color={boardOrientation==='white'?'black':'white'} name={boardOrientation==='white'?black:white} profile={profiles.find(p=>p.id===(boardOrientation==='white'?blackPlayerId:whitePlayerId))} active={liveChess&&boardTurn!==boardOrientation} detail={clockLabel(boardOrientation==='white'?'black':'white')} timed={!!clock}/></div>{/if}
+{#if variant==='chess'}{#if !fit}{@render openingLabel()}{/if}<div class="chessboard">{#key boardRevision}<Board fen={boardFen} turnColor={boardTurn} orientation={boardOrientation} dests={boardDests} movableColor={boardMovable} check={boardCheck} lastMove={boardLast} allowDrawing={permissions.drawing} showLegalMoves={permissions.legalDots?undefined:false} onUserMove={after}/>{/key}</div>{#if prototype}<div class="player-strip own"><PlayerStrip privateName={display==='private-board'} color={boardOrientation} name={boardOrientation==='white'?white:black} profile={profiles.find(p=>p.id===(boardOrientation==='white'?whitePlayerId:blackPlayerId))} active={liveChess&&boardTurn===boardOrientation} detail={clockLabel(boardOrientation)} timed={!!clock}/></div>{/if}{#if promotion}<div class="promotion-panel" role="group" aria-label="Pawn promotion"><strong>Promote {boardTurn}'s pawn</strong><div class="promotion-choices">{#each [{code:'q',label:'Queen',white:'♕',black:'♛'},{code:'r',label:'Rook',white:'♖',black:'♜'},{code:'b',label:'Bishop',white:'♗',black:'♝'},{code:'n',label:'Knight',white:'♘',black:'♞'}] as piece}<button aria-label={'Promote to '+piece.label.toLowerCase()} onclick={()=>{if(promotion)moveChess(promotion.from,promotion.to,piece.code);}}><span class="promotion-piece" aria-hidden="true">{boardTurn==='white'?piece.white:piece.black}</span><span>{piece.label}</span></button>{/each}</div><button class="promotion-cancel" onclick={()=>{promotion=null;boardRevision++;syncChess();}}>Cancel promotion</button></div>{/if}{:else}<div class="checkers-frame"><CheckersBoard position={preview} flipped={checkersFlipped} selected={prefix.at(-1)??-1} targets={computerTurn()?[]:targets} lastPath={prefix.length?[]:paths.at(-1)??[]} onclick={checkClick}/></div>{/if}
  {#if distance&&variant==='chess'&&permissions.distance&&display!=='private-board'}<DistanceControls fen={boardFen} orientation={boardOrientation} contextKey={id+':'+boardFen+':'+chessMoves.length} enabled={!!id&&!!boardMovable&&!busy&&!botThinking&&!promotion} message={botThinking?'Computer thinking…':status} onMove={uci=>{if(!id||!boardMovable||busy||botThinking||promotion||computerTurn()||chessResult()!=='*')return;moveChess(uci.slice(0,2) as Square,uci.slice(2,4) as Square,uci[4]);}} actions={[
  {id:'flip',label:'Flip display',enabled:true,run:()=>{boardOrientation=boardOrientation==='white'?'black':'white';}}
  ]}/>{/if}
@@ -556,4 +580,14 @@
 @media(max-width:480px){.result-buttons>*{flex:1 1 100%}}
 
 @media(max-width:780px){.setup{scroll-margin-top:12px}}
+
+.quick-confirm{display:grid;gap:12px;max-width:560px;margin:12px auto;text-align:center}
+.quick-confirm p{margin:0;font-size:14px}
+.confirm-options{display:flex;gap:6px;flex-wrap:wrap}
+.confirm-options button{flex:1 1 65px;min-height:48px;display:grid;justify-items:center;align-content:center;gap:3px}
+.confirm-options button span{font-size:25px}
+.confirm-options button[aria-pressed=true]{border:2px solid var(--accent);background:var(--panel-raised)}
+.quick-confirm>button,.quick-confirm>a{min-height:44px;display:flex;align-items:center;justify-content:center}
+.confirm-start{background:var(--accent);color:#16200e;font-weight:750;border-color:var(--accent);font-size:17px}
+.confirm-summary{color:var(--text-dim)}
 </style>

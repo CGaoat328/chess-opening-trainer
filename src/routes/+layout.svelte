@@ -111,7 +111,7 @@
 					<summary title={group.name} aria-label={group.name}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Community:'♙',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></summary>
 					<div class="menu">
 						{#each group.links as link}
-							<a href={base+link.path} aria-current={currentPath(link.path)?'page':undefined} onclick={(event)=>{event.currentTarget.closest('details')?.removeAttribute('open');navOpen=false;}}>{link.label}</a>
+							<a href={base+link.path+(link.path==='/play'?'#confirm=chess':'')} aria-current={currentPath(link.path)?'page':undefined} onclick={(event)=>{event.currentTarget.closest('details')?.removeAttribute('open');navOpen=false;}}>{link.label}</a>
 						{/each}
 					</div>
 				</details>
