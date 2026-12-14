@@ -6,6 +6,7 @@
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
+		"build:phone-preview": "node scripts/build-phone-preview.mjs",
 		"preview": "vite preview",
 		"room:lan": "node --import tsx scripts/room-lan.ts",
 		"room:start": "node --import tsx scripts/room-start.ts",

@@ -9,6 +9,7 @@
  });
 	import '$lib/board/board-theme.css';
 	import {preferences,loadPreferences} from '$lib/board/preferences';
+	import {loadFeaturePreferences} from '$lib/features/preferences';
 	import {navigation,activityLabel} from '$lib/navigation';
 	import { onMount } from 'svelte';
 	import favicon from '$lib/assets/favicon.svg';
@@ -30,6 +31,7 @@
  afterNavigate(()=>{closeMenus();navOpen=false;});
 	onMount(() => {
 		navReady=true;
+  loadFeaturePreferences();
   const stopWatching=watchRestore(active=>externalRestore=active);
   if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryBlocked.set(true));
   else loadPreferences();
@@ -54,7 +56,7 @@
 	<link rel="apple-touch-icon" sizes="180x180" href="{base}/trainer-180.png" />
 	<meta name="theme-color" content="#262421" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
-	<title>OpenChessTrainer</title>
+	<title>{__APP_CHANNEL__==='preview'?'Chess Beta · OpenChessTrainer':'OpenChessTrainer'}</title>
 </svelte:head>
 
 <div class="app" class:nav-collapsed={navCollapsed} data-board-theme={$preferences.theme}>
@@ -62,7 +64,7 @@
 	<header class="app-header">
   <button class="compact-nav" id="compact-navigation" disabled={!navReady} aria-label="Main menu" aria-expanded={navOpen} aria-controls="primary-navigation" onclick={()=>{navOpen=!navOpen;if(!navOpen)closeMenus();}}>☰</button>
 		<a class="logo" href="{base}/" aria-label="OpenChessTrainer home">
-			<span class="logo-mark">♞</span> <span class="brand-name" class:short={!!activity}>OpenChessTrainer</span>
+			<span class="logo-mark">♞</span> <span class="brand-name" class:short={!!activity}>{__APP_CHANNEL__==='preview'?'Chess Beta':'OpenChessTrainer'}</span>
 		</a>
 		{#if activity}<span class="activity" title={activity}>{activity}</span>{/if}
   <nav id="primary-navigation" class:nav-open={navOpen} aria-label="Main navigation">
@@ -98,7 +100,7 @@
 	<footer>
 		<span title="Initial online download required">{offlineReady ? (online ? 'Offline files ready' : 'Offline mode') : (online ? 'Offline files not ready' : 'Disconnected')}</span> ·
 {#if updateWaiting}<span class="update-note" role="status">Update ready. Save your work, close all trainer tabs and reopen.</span> · {/if}
-		v{VERSION} ·
+		{#if __APP_CHANNEL__==='preview'}<strong>Preview · test data only</strong> · {/if}v{VERSION} ·
 		<a href="{REPO_URL}/commit/{GIT_SHA}" target="_blank" rel="noopener">{GIT_SHA}</a>
 	</footer>
 </div>

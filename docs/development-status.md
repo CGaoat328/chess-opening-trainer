@@ -1,5 +1,10 @@
 # OpenChessTrainer · resume here · 14 December 2026
 
+## Stacked PR #23 · phone preview and feature preference checkpoint
+
+Owner requested a persistent iPhone preview and independently switchable optional modules. This candidate adds a root-path preview build with cloud disabled, distinct name/channel and two initial device-local feature preferences (voice/controller) that gate the existing distance controls. See [phone preview](phone-preview.md). Standard behavior is retained by default; preview defaults off. Exact-head tests pending. Hosting authorization and live deployment, physical acceptance, remaining feature registry and quick-play redesign remain open. No main/production changes. Previous offline WebKit failure retained; failed-job rerun requested on 8b2a116.
+
+
 | Field | Current checkpoint |
 |---|---|
 | Branch | `stabilization/local-first-rc` → [single draft #21](https://github.com/CGaoat328/chess-opening-trainer/pull/21), base main 2bd7da2 |
