@@ -75,8 +75,16 @@ test('bulk Stockfish saves a 40-ply game once and reuses it after reload',async(
  for(const cached of [false,true]){
   const start=Date.now();
   await page.goto('./bulk-analysis');
-  await page.getByRole('button',{name:'Analyze / resume'}).click();
-  await expect(page.getByText(cached?/0 newly saved, 1 already analyzed, 0 failed/:/1 newly saved, 0 already analyzed, 0 failed/)).toBeVisible({timeout:60000});
+  const analyze=page.getByRole('button',{name:'Analyze / resume'});
+  if(cached){
+   // A verified report is now excluded from the pending queue before starting.
+   await expect(page.getByText(/1 eligible games · 1 verified at this quality · 0 pending/)).toBeVisible({timeout:60000});
+   await expect(analyze).toBeDisabled();
+  }else{
+   await expect(page.getByText(/1 eligible games · 0 verified at this quality · 1 pending/)).toBeVisible({timeout:60000});
+   await analyze.click();
+   await expect(page.getByText(/1 newly saved, 0 already analyzed, 0 failed/)).toBeVisible({timeout:60000});
+  }
   console.log('BULK',JSON.stringify({cached,ms:Date.now()-start}));
  }
 });
