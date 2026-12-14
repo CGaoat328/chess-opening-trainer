@@ -47,7 +47,7 @@ function comparable(data){
  const {createdAt,checksum,...rest}=data;return rest;
 }
 function sharedRecords(data){
- const {version,players,cards,learning,...shared}=comparable(data);
+ const {version,players,cards,learning,opponents,annotations,studyTransfers,...shared}=comparable(data);
  return shared;
 }
 const extension={players:[{id:'00000000-0000-4000-8000-000000000001',name:'Release fixture player',createdAt:1,updatedAt:1,archived:false}],cards:[{id:'release-card',createdAt:1,updatedAt:2,title:'Release card',collection:'Acceptance',source:{fen:new Chess().fen(),orientation:'white'},options:{mode:'challenge',orientation:'white',question:'Find a central move',includeMoves:false,theme:'green'},answer:{uci:'e2e4',continuation:['e7e5','g1f3'],explanation:'Synthetic fixture'},progress:{id:'release-card',due:86400001,interval:1,streak:1,reviews:1,solved:1,wrong:0,hints:0,lastReviewed:1}}],learning:['pawn','white-e4']};
@@ -100,16 +100,20 @@ test('same-origin beta upgrade and rollback retain compatible library records an
   const migrated=await backup(page);
   expect(migrated.version).toBe(2);expect(sharedRecords(migrated)).toEqual(sharedRecords(original));
   expect(migrated.players).toEqual([]);expect(migrated.cards).toEqual([]);expect(migrated.learning).toEqual([]);
+  for(const key of ['opponents','annotations','studyTransfers'])expect(migrated[key]).toBeUndefined();
   await restore(page,fixture,0);
   const additional={...fixture,games:[{...fixture.games[0],id:'pgn:release-second',pgn:'1. d4 d5 *'}]};
-  await restore(page,{...additional,version:2,...extension},1);
+  const supplemental={opponents:[{source:'pgn',username:'Bob',kind:'friend'}],studyTransfers:[{id:'00000000-0000-4000-8000-000000000042',account:'owner',name:'Release fixture',createdAt:1,gameIds:[fixture.games[0].id],chapterIds:[],state:'reserved'}]};
+  await restore(page,{...additional,version:2,...extension,...supplemental},1);
   const upgraded=await backup(page);
   expect(upgraded.games).toHaveLength(2);
   expect(upgraded.version).toBe(2);for(const key of Object.keys(extension))expect(upgraded[key]).toEqual(extension[key]);
+  for(const key of Object.keys(supplemental))expect(upgraded[key]).toEqual(supplemental[key]);
   expect(upgraded.checksum).toMatch(/^[a-f0-9]{64}$/);
   page=await switchBuild(page,context,request,'previous');
   const rolledBack=await backup(page);
   expect(rolledBack.version).toBe(1);expect(sharedRecords(rolledBack)).toEqual(sharedRecords(upgraded));
+  for(const key of Object.keys(supplemental))expect(rolledBack[key]).toBeUndefined();
   await restore(page,fixture,0);
   await page.goto('./my-games');
   await expect(page.getByText('2 games saved',{exact:true})).toBeVisible();
