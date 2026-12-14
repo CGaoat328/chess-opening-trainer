@@ -24,7 +24,6 @@
  import {engine} from '$lib/engine/engine';
  import {BOT_RATINGS,BOT_STYLES,botBudget,chooseBotMove,legacyDifficulty,legacyRating,readBotConfig,type BotConfig,type BotStyle} from '$lib/local-play/chess-bot';
  let botConfig=$state<BotConfig|undefined>(undefined),setupBotRating=$state<number>(1200),setupBotStyle=$state<BotStyle>('balanced');
- let botLabel=$derived(botConfig?botConfig.rating+' target · '+(BOT_STYLES.find(s=>s.id===botConfig?.style)?.label??'Balanced'):difficulty);
  function restoreBotSetup(){setupBotRating=botConfig?.rating??legacyRating(difficulty);setupBotStyle=botConfig?.style??'balanced';}
  import {chooseMove,type Difficulty} from '$lib/local-play/checkers-ai';
  import {base} from '$lib/base';
@@ -112,6 +111,7 @@
  type Mode='local'|'computer'|'record';
  type Color='white'|'black';
  let mode=$state<Mode>('local'),humanColor=$state<Color>('white'),difficulty=$state<Difficulty>('medium');
+ let botLabel=$derived(botConfig?botConfig.rating+' target · '+(BOT_STYLES.find(s=>s.id===botConfig?.style)?.label??'Balanced'):difficulty);
  let setupMode=$state<Mode>('local'),setupColor=$state<Color|'either'>('white'),setupDifficulty=$state<Difficulty>('medium');
  const samePlayer=$derived(setupMode!=='computer'&&!!setupWhite&&setupWhite===setupBlack);
  let checkersRoot=$state<string|undefined>(undefined),setupCheckersFen=$state(''),checkersFlipped=$state(false);
