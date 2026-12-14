@@ -37,6 +37,8 @@
  function toggleShortcut(path:string){if(!shortcutPaths.includes(path)&&shortcutPaths.length>=maxHomeShortcuts){shortcutNotice='Remove a shortcut before adding another.';return;}saveShortcuts(toggleHomeShortcut(shortcutPaths,path));}
 
  let query=$state('');
+ let directory=$state<HTMLDetailsElement>();
+ function openDirectory(){if(!directory)return;directory.open=true;directory.scrollIntoView({block:'start'});directory.querySelector('summary')?.focus({preventScroll:true});}
  let quickSeconds=$state(300);
  const playEntry=(path:string)=>base+path+(path==='/play'?'#confirm=chess':'');
  let results=$derived(findTools(query));
@@ -54,7 +56,7 @@
 </script>
 
 <section class="home">
- <header class="intro"><div><h1>OpenChessTrainer</h1><p>What would you like to do?</p></div><a class="settings" href={base+'/settings'}>Settings</a></header>
+ <header class="intro"><div><h1>OpenChessTrainer</h1><p>What would you like to do?</p></div><div class="intro-actions"><button class="settings" onclick={openDirectory}>All tools</button><a class="settings" href={base+'/settings'}>Settings</a></div></header>
  {#snippet resumeLink(game:typeof recent[number])}
   <a href={base+'/play#resume='+encodeURIComponent(game.id)}>
    <strong>Resume {game.variant==='checkers'?'English checkers':'chess'}</strong>
@@ -101,7 +103,7 @@
   <div class="pinned-grid">{#each shortcuts as tool (tool.path)}<a href={playEntry(tool.path)}><span aria-hidden="true">★</span><strong>{tool.label}</strong></a>{/each}</div>
  </section>
  {/if}
- <details class="directory">
+ <details class="directory" bind:this={directory}>
   <summary>All tools</summary>
   <p class="tools-intro">Find any feature, including advanced analysis, game libraries, tournaments, checkers and device connections.</p>
   <details class="shortcut-editor">
@@ -117,16 +119,16 @@
    {#if shortcutNotice}<p role="status">{shortcutNotice}</p>{/if}
   </details>
   <section class="tool-search" aria-label="Find tools"><label for="tool-query">Find a tool</label><input id="tool-query" type="search" bind:value={query} placeholder="Try clock, checkers, puzzles, backup…"/>{#if query.trim()}<p role="status">{results.length} matching tools</p><div class="library-links">{#each results as item (item.path)}<a href={playEntry(item.path)}><strong>{item.label}</strong><span>{item.group} · {item.description}</span></a>{:else}<p>No matching tool. Try a different word.</p>{/each}</div>{/if}</section>
+  <div class="directory-priority">
+   <section aria-label="Your chess library"><h2>Your library</h2><div class="directory-links">{#each library as item}<a href={playEntry(item.path)}>{item.name}</a>{/each}</div></section>
+   <section aria-label="Play tools"><h2>Play tools</h2><div class="directory-links">{#each navigation[0].links as link}<a href={playEntry(link.path)}>{link.label}</a>{/each}</div></section>
+  </div>
   <section class="opponent-starts" aria-label="More game choices"><h2>More game choices</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><strong>Chess vs computer</strong><span>Choose rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div></section>
   <div class="shortcuts" aria-label="Other quick starts">
    <a href={base+'/play#confirm=chess'} aria-label="Play chess"><span class="shortcut-icon" aria-hidden="true">♔</span><strong>Play chess</strong><small>Two players</small></a>
    <a href={base+'/play#confirm=checkers'} aria-label="Play checkers"><span class="shortcut-icon" aria-hidden="true">⛂</span><strong>Play checkers</strong><small>Two players</small></a>
   </div>
-  <section class="library" aria-label="Your chess library">
-   <h2>Your library</h2>
-   <div class="library-links">{#each library as item}<a href={playEntry(item.path)}><strong>{item.name}</strong><span>{item.description}</span></a>{/each}</div>
-  </section>
-  <div class="groups">{#each navigation as group}<section aria-label={group.name+' tools'}><h2>{group.name}</h2>{#each group.links as link}<a href={playEntry(link.path)}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
+  <div class="groups">{#each navigation.slice(1) as group}<section aria-label={group.name+' tools'}><h2>{group.name}</h2>{#each group.links as link}<a href={playEntry(link.path)}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
  </details>
  <p class="local-note">Your library is stored on this device. <a href={base+'/backup'}>Backup &amp; transfer</a></p>
 </section>
@@ -189,4 +191,12 @@
 .shortcut-choices button[aria-pressed=true]{border-color:var(--accent)}
 .shortcut-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,44px);align-items:center;gap:4px;margin:4px 0;font-size:13px}
 .shortcut-row button,.reset-shortcuts{min-height:44px}.reset-shortcuts{margin-top:8px}
+
+.intro-actions{display:flex;gap:6px;align-items:center}.intro-actions button{background:var(--panel);font:inherit}
+.home .quick-times button[aria-pressed=true]{background:var(--accent);color:#182211;border:1px solid var(--accent);font-weight:750}
+.directory-priority{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.directory-priority section{min-width:0}.directory-priority h2{font-size:14px;margin:0 0 6px}
+.directory-links{display:grid;gap:4px}.directory-links a{min-height:44px;display:flex;align-items:center;padding:6px 9px;border:1px solid var(--border);border-radius:6px;text-decoration:none;color:var(--text);font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.directory-links a:hover{background:var(--panel-raised)}
+@media(max-width:640px){.intro{gap:6px;margin-bottom:8px}.intro h1{font-size:21px}.intro p{display:none}.intro-actions .settings{font-size:13px;padding:7px 9px}.quick-play-home{padding:10px;gap:6px;margin-bottom:10px}.home .essentials a{min-height:64px}.home .tasks .task{min-height:52px}.home .directory{scroll-margin-top:8px}}
 </style>
