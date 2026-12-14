@@ -156,6 +156,8 @@
   <p>Updates do not intentionally clear saved games or settings. Keep portable backups of important data.</p>
   <details class="release-notes">
    <summary>What's new in this beta</summary>
+   <h3>Device health &amp; backups · December 14, 2026</h3>
+   <ul><li>See installation mode, connectivity, offline worker and storage estimates in Board settings.</li><li>Request persistent storage when supported by the browser.</li><li>See when a local backup was last prepared and open Backup &amp; restore directly.</li></ul>
    <h3>Update management · December 14, 2026</h3>
    <ul><li>Check for updates on demand or automatically while online.</li><li>See when an update is downloaded and ready.</li><li>Keep your current session open until you are ready to restart.</li><li>View the installed version and build identifier.</li></ul>
    <h3>Initial phone beta · December 14, 2026</h3>
