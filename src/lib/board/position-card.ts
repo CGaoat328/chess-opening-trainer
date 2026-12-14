@@ -3,7 +3,8 @@ import {parseEditorFen,validateEditorPosition,type PieceCode} from './editor';
 import type {Preferences} from './preferences';
 
 export type CardSource={fen:string;orientation:'white'|'black';root?:string;moves?:string[]};
-export type CardOptions={mode:'challenge'|'diagram';orientation:'white'|'black';question:string;includeMoves:boolean;theme:Preferences['theme']};
+export type CardOptions={mode:'challenge'|'diagram';orientation:'white'|'black';question:string;includeMoves:boolean;theme:Preferences['theme']}
+export type CardRenderOptions=CardOptions&{face?:'answer'};
 export function cardPosition(source:CardSource){
  const parsed=parseEditorFen(source.fen),validation=validateEditorPosition(parsed);
  if(!validation.valid)throw Error(validation.message);
@@ -59,15 +60,15 @@ function lines(ctx:CanvasRenderingContext2D,text:string,max:number){
  }
  if(line)result.push(line);return result;
 }
-export async function renderPositionCard(source:CardSource,options:CardOptions):Promise<Blob>{
+export async function renderPositionCard(source:CardSource,options:CardRenderOptions):Promise<Blob>{
  const {parsed,history,terminal,status}=cardPosition(source);
  if(options.mode==='challenge'&&terminal)throw Error('A finished position can be shared as a diagram, not a playable challenge.');
  const images=await pieceImages(Object.values(parsed.pieces).filter((p):p is PieceCode=>p!==undefined));
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  if(!ctx)throw Error('Image rendering is unavailable.');
  const width=960,edge=832,sq=edge/8,x0=64;
- const question=options.question.trim().slice(0,240);
- const title=options.mode==='challenge'?'Chess challenge':'Chess position';
+ const question=options.question.trim().slice(0,options.face==='answer'?440:240);
+ const title=options.face==='answer'?'Chess answer':options.mode==='challenge'?'Chess challenge':'Chess position';
  const caption=question||(options.mode==='challenge'?'What would you play?':'');
  ctx.font='500 32px system-ui,sans-serif';const prompt=lines(ctx,caption,880);
  const y0=154+prompt.length*40;

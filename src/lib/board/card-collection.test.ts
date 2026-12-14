@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {DEFAULT_POSITION,Chess} from 'chess.js';
-import {recordCardReview,sameExercise,cardAt,resolveCardLine,validateCard,resolveCardAnswer,answerCard,encodeCardCollection,decodeCardCollection,type SavedCard} from './card-collection';
+import {recordCardReview,sameExercise,cardAt,answerLines,advanceCardAnswer,resolveCardLine,validateCard,resolveCardAnswer,answerCard,encodeCardCollection,decodeCardCollection,type SavedCard} from './card-collection';
+import {decode} from '$lib/backup/model';
 const fixture:SavedCard={id:'test-card',createdAt:1,updatedAt:1,title:'First move',collection:'Openings',source:{fen:DEFAULT_POSITION,orientation:'white',root:DEFAULT_POSITION,moves:[]},options:{mode:'challenge',orientation:'white',theme:'green',question:'What would you play?',includeMoves:false},answer:{uci:'e2e4',explanation:'Control the centre.'}};
 describe('position card collection',()=>{
  it('preserves a legal question and answer, with the answer separately derived',()=>{
@@ -50,6 +51,31 @@ describe('card sequences and spaced review',()=>{
   expect(JSON.parse(encodeCardCollection([card])).version).toBe(2);
   expect(decodeCardCollection(encodeCardCollection([card]))).toEqual([card]);
   expect(()=>decodeCardCollection(JSON.stringify({format:'oct-position-cards',version:1,cards:[card]}))).toThrow();
+ });
+ it('practises shared branches, renders the chosen legal answer and preserves all lines in both backups',()=>{
+  const card=validateCard({...fixture,answer:{...fixture.answer!,continuation:['e7e5','g1f3'],variations:[['d2d4','d7d5','c2c4'],['e2e4','e7e5','f1c4'],['e2e4','c7c5','g1f3']]}});
+  const lines=answerLines(card);
+  const next=advanceCardAnswer(lines,[0,1,2,3],0,'e2e4');
+  expect(next).toEqual({step:2,solved:false,candidates:[0,2]});
+  expect(advanceCardAnswer(lines,next!.candidates,2,'f1c4')).toEqual({step:3,solved:true,candidates:[2]});
+  expect(advanceCardAnswer(lines,[0,1,2,3],0,'d2d4')?.candidates).toEqual([1]);
+  expect(advanceCardAnswer(lines,[0,1,2,3],0,'g1f3')).toBeNull();
+  const image=answerCard(card,1);
+  expect(image.source.fen).toBe(resolveCardLine(fixture.source,['d4','d5','c4']).chess.fen());
+  expect(image.options).toMatchObject({face:'answer',question:'Answer: d4 d5 c4 — Control the centre.'});
+  expect(card.options).toEqual(fixture.options);
+  expect(sameExercise(card,{...card,answer:{...card.answer!,variations:undefined}})).toBe(false);
+  const raw=encodeCardCollection([card]);
+  expect(JSON.parse(raw).version).toBe(2);
+  expect(decodeCardCollection(raw)).toEqual([card]);
+  expect(()=>decodeCardCollection(JSON.stringify({...JSON.parse(raw),version:1}))).toThrow('Extended cards require version 2.');
+  const backup={format:'personal-chess-backup',version:2,createdAt:'2026-01-01',games:[],repertoire:[],reports:[],progress:[],accounts:'',cards:[card,{...fixture,id:'old-card'}]};
+  expect(decode(JSON.stringify(backup))).toEqual(backup);
+ });
+ it('rejects illegal, duplicate and unfinished alternative lines',()=>{
+  for(const variations of [[['e2e5']],[['e2e4']],[['e2e4','e7e5']],[['d2d4'],['d2d4','d7d5']]]){
+   expect(()=>validateCard({...fixture,answer:{...fixture.answer!,variations}})).toThrow();
+  }
  });
  it('schedules successful and assisted reviews, preserving counters in portable backup',()=>{
   const now=1000000,good=recordCardReview(fixture,'good',{solved:true,wrong:0,hints:0},now);

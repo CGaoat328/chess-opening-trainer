@@ -5,6 +5,10 @@
 See [contributor guidance](../AGENTS.md) and [architecture decisions](architecture.md).
 
 
+## Assignment 05 position cards
+
+Play and active Train now use the shared position-card editor. A saved exercise can include alternative lines, each available as a separate answer PNG. See the [checkpoint and backup compatibility notes](development-status.md) and [AC14 coverage](requirements-traceability.md).
+
 ## Assignment 04 training and organization
 
 Active Train recovery restores legal move history and resumes only an unfinished computer turn. My Games, Review and Analysis share organization actions. Collections, favourites, tags, archives and exact bookmarks use an optional backup extension. Narrow Home uses two columns and Train keeps immediate controls by the board. See the [checkpoint and next task](development-status.md), [organization data contract](game-organization.md), and [physical acceptance targets](physical-acceptance.md).

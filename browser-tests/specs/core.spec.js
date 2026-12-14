@@ -981,6 +981,76 @@ test('save a position card with a legal answer, practise it, reload and merge it
 });
 
 
+test('contextual cards keep Play questions separate from PNG answers and practise a legal alternative',async({page})=>{
+ await go(page,'play');
+ await move(page,'e2','e4');
+ await page.locator('.play-options').getByText('Options',{exact:true}).click();
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await expect(dialog.getByText('Black to move · Move 1',{exact:true})).toBeVisible();
+ const download=dialog.getByRole('link',{name:'Save PNG',exact:true});
+ const generate=async filename=>{
+  await dialog.getByRole('button',{name:'Generate PNG',exact:true}).click();
+  await expect(download).toHaveAttribute('download',filename);
+  return page.evaluate(async href=>{
+   const bytes=await (await fetch(href)).arrayBuffer();
+   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
+  },await download.getAttribute('href'));
+ };
+ const question=await generate('chess-position.png');
+ await dialog.getByText('Save to my cards / add answer',{exact:true}).click();
+ await dialog.getByLabel('Card title',{exact:true}).fill('Black against e4');
+ await dialog.getByLabel('Answer move (optional, SAN or coordinates)',{exact:true}).fill('e5 Nf3');
+ await dialog.getByLabel('Alternative answers (one line each)',{exact:true}).fill('c5 Nc3');
+ await dialog.getByLabel('Explanation',{exact:true}).fill('Choose either central response.');
+ expect(await generate('chess-position.png')).toEqual(question);
+ await dialog.getByLabel('Image side',{exact:true}).selectOption('answer');
+ const primary=await generate('chess-answer.png');
+ await dialog.getByLabel('Answer image line',{exact:true}).selectOption({label:'Alternative 1'});
+ const alternative=await generate('chess-answer.png');
+ expect(primary).not.toEqual(question);
+ expect(alternative).not.toEqual(primary);
+ await dialog.getByRole('button',{name:'Save card',exact:true}).click();
+ await expect(dialog.getByRole('status')).toContainText('Card saved on this device.');
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await go(page,'cards');
+ await expect(page.getByRole('heading',{name:'Black against e4',exact:true})).toBeVisible();
+ await expect(page.getByLabel('Answer variation')).toHaveCount(0);
+ await move(page,'c7','c5');
+ await expect(page.getByText('Answer: c5 Nc3',{exact:true})).toBeVisible();
+ await page.getByLabel('Answer variation').selectOption({label:'Primary answer'});
+ await expect(page.getByText('Answer: e5 Nf3',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Good',exact:true}).click();
+ await expect(page.getByText('Review recorded. Select another card to continue.')).toBeVisible();
+ await page.getByText('Card collection backup',{exact:true}).click();
+ const pending=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export all cards JSON',exact:true}).click();
+ const exported=JSON.parse(await readFile(await (await pending).path(),'utf8'));
+ expect(exported.cards[0]).toMatchObject({answer:{variations:[['c7c5','b1c3']]},progress:{reviews:1,solved:1}});
+});
+
+test('contextual cards from Train use the viewed ply and preserve the drill',async({page})=>{
+ await go(page);
+ await page.evaluate(()=>localStorage.setItem('oct:train:settings',JSON.stringify({opening:'london',mode:'play',variability:0})));
+ await page.getByRole('link',{name:'Practice openings',exact:true}).click();
+ await page.getByRole('button',{name:'New Game',exact:true}).click();
+ await expect(page.getByText('Your move',{exact:true})).toBeVisible();
+ await move(page,'d2','d4');
+ const checkpoint=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('oct:train:checkpoint:v1')));
+ await expect.poll(async()=> (await checkpoint())?.moves.length).toBe(2);
+ await page.getByTitle('Previous move (←)',{exact:true}).click();
+ await expect.poll(async()=> (await checkpoint())?.viewPly).toBe(1);
+ const before=await checkpoint();
+ await page.getByText('Options',{exact:true}).click();
+ await page.getByRole('button',{name:'Create position card',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Create position card'});
+ await expect(dialog.getByText('Black to move · Move 1',{exact:true})).toBeVisible();
+ await expect(dialog.getByLabel('Board orientation',{exact:true})).toHaveValue('black');
+ await dialog.getByRole('button',{name:'Close position card',exact:true}).click();
+ expect(await checkpoint()).toEqual(before);
+});
+
 test('saved player match retains stable identity through game completion, rename and rematch',async({page})=>{
  await go(page,'players');
  for(const name of ['Alex','Morgan']){

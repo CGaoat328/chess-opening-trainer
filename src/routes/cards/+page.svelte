@@ -7,7 +7,7 @@
  let distance=$state(false),autoNext=$state(false);
  import PositionCard from '$lib/board/PositionCard.svelte';
  import {listCards,removeCard,mergeCards,reviewCard} from '$lib/board/card-storage';
- import {decodeCardCollection,encodeCardCollection,resolveCardAnswer,resolveCardLine,answerMoves,cardAt,type SavedCard} from '$lib/board/card-collection';
+ import {decodeCardCollection,encodeCardCollection,resolveCardAnswer,resolveCardLine,answerLines,advanceCardAnswer,cardAt,type SavedCard} from '$lib/board/card-collection';
  import type {Grade} from '$lib/personal-puzzles/schedule';
  import {cardPosition} from '$lib/board/position-card';
  import {legalDestinations} from '$lib/board/interaction';
@@ -20,8 +20,12 @@
  let collections=$derived([...new Set(cards.map(c=>c.collection))].sort());
  let dueCount=$derived(cards.filter(c=>c.answer&&(c.progress?.due??0)<=now).length);
  let filtered=$derived(cards.filter(c=>(!dueOnly||!!c.answer&&(c.progress?.due??0)<=now)&&(!collection||c.collection===collection)&&(!search.trim()||(c.title+' '+c.options.question+' '+c.collection).toLowerCase().includes(search.trim().toLowerCase()))));
- let line=$derived(selected?.answer?resolveCardLine(selected.source,answerMoves(selected)).steps:[]);
- let currentSource=$derived(selected?cardAt(selected,revealed?line.length:step):null);
+ let candidates=$state<number[]|null>(null),revealedLine=$state<number|null>(null);
+ let lines=$derived(selected?answerLines(selected):[]);
+ let possible=$derived(candidates??lines.map((_,index)=>index));
+ let variation=$derived((revealed?revealedLine:null)??possible[0]??0);
+ let line=$derived(selected&&lines[variation]?resolveCardLine(selected.source,lines[variation]).steps:[]);
+ let currentSource=$derived(selected?cardAt(selected,revealed?line.length:step,variation):null);
  let info=$derived(currentSource?cardPosition(currentSource):null);
  let fen=$derived(currentSource?.fen??'');
  let answer=$derived(revealed&&line.length?line.map(m=>m.san).join(' '):'');
@@ -36,16 +40,20 @@
  {id:'grade-good',label:'Grade good',enabled:!!selected?.answer&&revealed&&solved&&!graded&&!busy&&!wrong&&!hints,run:()=>grade('good')},
  {id:'grade-easy',label:'Grade easy',enabled:!!selected?.answer&&revealed&&solved&&!graded&&!busy&&!wrong&&!hints,run:()=>grade('easy')}
  ]);
- function reset(clear=false){revealed=false;step=0;feedback='';promotion=null;solved=false;revision++;if(clear){wrong=0;hints=0;graded=false;}}
+ function reset(clear=false){revealed=false;step=0;candidates=null;revealedLine=null;feedback='';promotion=null;solved=false;revision++;if(clear){wrong=0;hints=0;graded=false;}}
  function choose(id:string){selectedId=id;reset(true);}
  function nextCard(){const i=filtered.findIndex(c=>c.id===selectedId);const next=filtered[i+1]??(i<0?filtered[0]:undefined);if(next)choose(next.id);}
  async function refresh(){const before=selected?.updatedAt;busy=true;try{cards=await listCards();now=Date.now();if(!cards.some(c=>c.id===selectedId))choose(cards[0]?.id??'');else if(selected?.updatedAt!==before)reset(true);}catch(e){message=String(e);}finally{busy=false;}}
  onMount(()=>{void refresh();const timer=setInterval(()=>now=Date.now(),30000);return()=>clearInterval(timer);});
  function submit(uci:string){
   if(!selected?.answer||!currentSource||revealed||graded||busy||step>=line.length)return;promotion=null;revision++;
-  try{const m=resolveCardAnswer(currentSource,uci);if(m.uci!==line[step].uci){wrong++;feedback='Legal move, but different from the saved answer. Try again or reveal.';return;}
-   step=Math.min(step+2,line.length);
-   if(step===line.length){revealed=true;solved=true;feedback='Correct — matches your saved answer.';}
+  try{
+   const m=resolveCardAnswer(currentSource,uci);
+   const next=advanceCardAnswer(lines,possible,step,m.uci);
+   if(!next){wrong++;feedback='Legal move, but different from the saved answer. Try again or reveal.';return;}
+   candidates=next.candidates;
+   step=next.step;
+   if(next.solved){revealed=true;solved=true;feedback='Correct — matches your saved answer.';}
    else feedback='Correct. Opponent reply played; find your next move.';
   }catch{wrong++;feedback='That move is not legal. Try again.';}
  }
@@ -70,7 +78,11 @@
    {#if selected&&info}
     <div class="adaptive-board-group">
      <h2>{selected.title}</h2><p class="question">{selected.options.question||(selected.options.mode==='challenge'?'What would you play?':'Position diagram')}</p>
-     {#if answer}<p class="answer">Answer: {answer}</p>{:else}<p class="muted">{info.status} · Move {info.parsed.fullmove}</p>{/if}
+      {#if answer}<p class="answer">Answer: {answer}</p>
+      {#if lines.length>1}<label>Answer variation <select aria-label="Answer variation" value={variation} onchange={e=>{revealedLine=Number(e.currentTarget.value);revision++;}}>
+       <option value={0}>Primary answer</option>
+       {#each lines.slice(1) as _,index}<option value={index+1}>Alternative {index+1}</option>{/each}
+      </select></label>{/if}{:else}<p class="muted">{info.status} · Move {info.parsed.fullmove}</p>{/if}
      {#key selected.id+':'+revision}<Board {fen} orientation={selected.options.orientation} turnColor={info.parsed.turn==='w'?'white':'black'} dests={legalDestinations(info.replay)} movableColor={!revealed&&!promotion&&!graded&&!busy&&selected.answer?(info.parsed.turn==='w'?'white':'black'):undefined} onUserMove={move}/>{/key}
 
      {#if promotion}<div class="actions">Promote to {#each ['q','r','b','n'] as p}<button onclick={()=>{if(promotion)submit(promotion.from+promotion.to+p);}}>{p.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;revision++;}}>Cancel</button></div>{/if}

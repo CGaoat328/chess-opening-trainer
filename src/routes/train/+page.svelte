@@ -1,4 +1,7 @@
 <script lang="ts">
+ import PositionCard from '$lib/board/PositionCard.svelte';
+ import type {CardSource} from '$lib/board/position-card';
+ let cardSource=$state<CardSource|null>(null);
  import {onMount,tick} from 'svelte';
  import {decodeTrainCheckpoint,maxTrainCheckpointSize,trainCheckpointKey,type TrainCheckpoint} from '$lib/trainer/checkpoint';
  import DistanceControls from '$lib/board/DistanceControls.svelte';
@@ -382,7 +385,7 @@
 	let reversed = $state(false);
  const boardSide = $derived(reversed ? (trainer.userSide === 'white' ? 'black' : 'white') : trainer.userSide);
  function onKeydown(e: KeyboardEvent) {
-		if (blocksNavigation(e)) return;
+		if (cardSource || blocksNavigation(e)) return;
 		// Inside an excursion the arrows walk the engine line, not the game.
 		if (excursion) {
 			if (e.key === 'ArrowLeft') {
@@ -741,7 +744,9 @@
 	</div>
 
 	<aside class="panel adaptive-context">
- <details class="trainer-options"><summary>Options</summary><QuickBoardSettings/><button class="btn btn-secondary" aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance opening trainer mode'}</button></details>
+ <details class="trainer-options"><summary>Options</summary><QuickBoardSettings/>
+ {#if !inSetup}<button class="btn btn-secondary" onclick={()=>cardSource={fen:shownFen,orientation:boardSide,root:game.history[0]?.fenBefore??shownFen,moves:exploration.map(move=>move.uci)}}>Create position card</button>{/if}
+ <button class="btn btn-secondary" aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance opening trainer mode'}</button></details>
 		{#if resultText}
 			<div class="banner">{resultText}</div>
 		{/if}
@@ -1009,6 +1014,7 @@
 	</aside>
 </div>
 
+{#if cardSource}<PositionCard source={cardSource} onclose={()=>cardSource=null}/>{/if}
 <ShareDialog
 	open={shareOpen}
 	title={trainer.practice ? 'Share position' : 'Share game'}

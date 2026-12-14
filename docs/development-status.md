@@ -3,14 +3,20 @@
 | Field | Current checkpoint |
 |---|---|
 | Branch | `stabilization/local-first-rc` → [single draft #21](https://github.com/CGaoat328/chess-opening-trainer/pull/21), base main 2bd7da2 |
-| Latest implementation | `46f36f9` (compact controls), following `44fcd2a` (organization) and `9c6594f` (live Train recovery) |
+| Latest implementation | Position-card checkpoint on top of accepted `d5bea98`. |
 | Current revision | `git log -1 --format='%H %s'` gives the exact tip including this ledger. Use [PR checks](https://github.com/CGaoat328/chess-opening-trainer/pull/21/checks) for that SHA. A documentation commit cannot embed its own hash. |
-| Active package | Assignment 05 acceptance follow-up on draft #21. Owner-device checks pending. |
+| Active package | Assignment 05 position cards on draft #21. Owner-device acceptance is tracked separately. |
 
 ## Assignment 05 checkpoint
 
-- Continued the documented D7 acceptance work. The consolidated restore test now fails at the final organization write and verifies rollback of inserted games, players, cards, accounts and lessons. Existing local organization survives. A successful retry followed by a second import preserves original records and adds metadata only once.
-- The Pages build passed. Two targeted quota scenarios passed in each of Chromium and WebKit (4/4). This checkpoint changes test coverage and documentation. All seven workflows had passed on the application baseline [a2ad976](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49149020203). Owner-device D1/D4/D7 and existing WebKit incidents remain open.
+- Local chess Play and the active Train workspace now open the shared card editor at the current board or viewed ply. The question PNG stays the same when answers are added. Each answer PNG uses the selected legal line and includes its SAN and optional explanation.
+- My Cards accepts an authored primary line and up to seven alternatives of up to 16 half-moves each. A shared prefix stays eligible until a move or automatic reply selects a branch. The first matching authored reply is used when replies diverge. Duplicate or incomplete prefix lines fail validation. Changing the exercise paths resets stale review progress.
+- No storage migration. The optional `answer.variations` field stays in card and consolidated v2 backups. The current reader accepts existing v1 and v2 files and preserves same-ID merge behavior. A previous v2 reader keeps the primary answer and omits alternatives on export. Use the updated application for lossless transfer of these cards.
+
+- Focused verification on Node 24.22.3. The Pages build and Svelte check passed. Card/PNG and backup units passed 20/20. Analysis card, single-answer save/merge, Play alternative/PNG and exact Train ply browser tests passed 8/8 across Chromium and WebKit.
+
+- At `d5bea98`, continued the documented D7 acceptance work. The consolidated restore test now fails at the final organization write and verifies rollback of inserted games, players, cards, accounts and lessons. Existing local organization survives. A successful retry followed by a second import preserves original records and adds metadata only once.
+- The Pages build passed. Two targeted quota scenarios passed in each of Chromium and WebKit (4/4). That checkpoint changed test coverage and documentation. All seven workflows had passed on the application baseline [a2ad976](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49149020203). Owner-device D1/D4/D7 and existing WebKit incidents remain open.
 
 ## Assignment 04 checkpoint
 
@@ -30,7 +36,7 @@
 
 ## Exact next task
 
-Run D1 at the owner's actual full, half and quarter desktop widths at 100% zoom. In Train open the London System and Caro-Kann, request a hint, take back, browse one ply and reload at quarter width. Confirm board and active controls stay reachable. Repeat the 360-pixel mobile check, then use the D4/D7 private library and rollback checklist to confirm organization backup transport on the owner's browser profiles. Preserve the three existing WebKit incident records and the Assignment 04 trace.
+Review PR #21 checks for the current SHA. If green, verify source and selected-ply parity for additional authorized training boards, starting with Repertoire's branch practice. Carry forward the recorded WebKit incidents. Owner-device checks remain in the existing [acceptance register](physical-acceptance.md).
 
 ## Earlier completed and verified
 
