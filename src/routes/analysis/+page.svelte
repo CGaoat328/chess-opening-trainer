@@ -138,7 +138,12 @@
  function recoverDraft(w:Workspace){if(workspaceBusy||draftBusy)return;try{validateWorkspace(w);if(meaningful()&&!confirm('Replace current board with a copy of this recovery draft?'))return;beforeReplacement();tree=structuredClone(w.tree);comments=structuredClone(w.comments??{});annotations=structuredClone(w.annotations??{});orientation=w.orientation;workspaceName=w.name;workspaceNotes=w.notes;activeWorkspace=null;promotion=null;boardRevision++;draftMessage='Recovered draft as a new editing session; original draft retained.';}catch(e){draftMessage=String(e);}}
  async function removeDraft(w:Workspace){if(draftBusy||w.id===draftId||!confirm('Delete this recovery draft? Named workspaces are unchanged.'))return;draftBusy=true;try{await deleteDraft(w.id,w.updatedAt);await refreshDrafts();draftMessage='Recovery draft deleted.';}catch(e){draftMessage=String(e);}finally{draftBusy=false;}}
  $effect(()=>{if(!draftReady||!draftEnabled||!meaningful())return;const id=draftId,data=draftData();const timer=setTimeout(()=>queueDraft(data,id),400);return()=>clearTimeout(timer);});
- onDestroy(()=>{checkpoint();alive=false;loadGeneration++;});
+ function releaseEngine(){void engine.releaseWhenIdle();}
+ onMount(()=>{
+  window.addEventListener('pagehide',releaseEngine);
+  return ()=>window.removeEventListener('pagehide',releaseEngine);
+ });
+ onDestroy(()=>{checkpoint();alive=false;loadGeneration++;releaseEngine();});
  async function refreshWorkspaces(){try{workspaces=await listWorkspaces();}catch(e){workspaceMessage=String(e);}}
  async function storeWorkspace(update:boolean){if(workspaceBusy)return;workspaceBusy=true;try{
   const old=update?activeWorkspace:null;if(update&&!old)throw Error('Open a saved workspace first.');
@@ -190,7 +195,8 @@
   void evaluationRetry;
   const history={start:path[0].fen,moves:path.slice(1).map(n=>n.uci)};
   result=null;evalError='';pending=false;
-  if(!on||!loaded||terminalEval(boardFen))return;
+  if(!on){releaseEngine();return;}
+  if(!loaded||terminalEval(boardFen))return;
   pending=true;
   const controller=new AbortController();
   const timer=setTimeout(async()=>{
