@@ -2269,14 +2269,14 @@ test('saved account history handoff preselects imports and refreshes identities 
   await expect(page.getByRole('link',{name:'Update history for lichess SecondPublic'})).toBeVisible();
   await page.getByRole('link',{name:'Update history for lichess SecondPublic'}).click();
   await expect(page.getByLabel('Platform',{exact:true})).toHaveValue('lichess');
-  await expect(page.getByRole('textbox',{name:'Username',exact:true})).toHaveValue('SecondPublic');
+  await expect(page.getByLabel('Username',{exact:true})).toHaveValue('SecondPublic');
   await expect(page.getByRole('button',{name:'Update 2 saved accounts'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Update history',exact:true})).toBeEnabled();
   await expect(page.getByRole('button',{name:'Cancel',exact:true})).toHaveCount(0);
   await other.getByRole('button',{name:'Remove lichess SecondPublic'}).click();
   await expect(page.getByRole('button',{name:'Update 1 saved accounts'})).toBeVisible();
   await go(page,'my-games?import=lichess&username=Unlisted');
-  await expect(page.getByRole('textbox',{name:'Username',exact:true})).not.toHaveValue('Unlisted');
+  await expect(page.getByLabel('Username',{exact:true})).not.toHaveValue('Unlisted');
  }finally{await other.close();}
 });
 

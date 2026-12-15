@@ -1,7 +1,7 @@
 name: Beta preflight
 on:
   push:
-    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability', 'feature/confirmed-quick-play', 'feature/gameplay-workspace', 'feature/simple-home-navigation', 'feature/personal-home-shortcuts', 'release/daily-use-candidate', 'release/daily-use-fixes', 'feature/gameplay-ux-subtraction', 'feature/active-game-context', 'feature/device-home-priorities', 'feature/competitive-handoff-guard', 'feature/engine-feature-lifecycle', 'feature/account-import-workflow', 'feature/automatic-history-refresh']
+    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability', 'feature/confirmed-quick-play', 'feature/gameplay-workspace', 'feature/simple-home-navigation', 'feature/personal-home-shortcuts', 'release/daily-use-candidate', 'release/daily-use-fixes', 'feature/gameplay-ux-subtraction', 'feature/active-game-context', 'feature/device-home-priorities', 'feature/competitive-handoff-guard', 'feature/engine-feature-lifecycle', 'feature/account-import-workflow', 'feature/automatic-history-refresh', 'feature/private-game-sync-foundation']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       - run: npm run build:phone-preview
 
   competitive-browser:
-    if: github.ref == 'refs/heads/feature/competitive-mobile-v2' || github.ref == 'refs/heads/feature/mobile-trainer-usability' || github.ref == 'refs/heads/feature/confirmed-quick-play' || github.ref == 'refs/heads/feature/gameplay-workspace' || github.ref == 'refs/heads/feature/simple-home-navigation' || github.ref == 'refs/heads/feature/personal-home-shortcuts' || github.ref == 'refs/heads/release/daily-use-candidate' || github.ref == 'refs/heads/feature/gameplay-ux-subtraction' || github.ref == 'refs/heads/feature/active-game-context' || github.ref == 'refs/heads/feature/device-home-priorities' || github.ref == 'refs/heads/feature/competitive-handoff-guard' || github.ref == 'refs/heads/feature/engine-feature-lifecycle' || github.ref == 'refs/heads/feature/account-import-workflow' || github.ref == 'refs/heads/feature/automatic-history-refresh'
+    if: github.ref == 'refs/heads/feature/competitive-mobile-v2' || github.ref == 'refs/heads/feature/mobile-trainer-usability' || github.ref == 'refs/heads/feature/confirmed-quick-play' || github.ref == 'refs/heads/feature/gameplay-workspace' || github.ref == 'refs/heads/feature/simple-home-navigation' || github.ref == 'refs/heads/feature/personal-home-shortcuts' || github.ref == 'refs/heads/release/daily-use-candidate' || github.ref == 'refs/heads/feature/gameplay-ux-subtraction' || github.ref == 'refs/heads/feature/active-game-context' || github.ref == 'refs/heads/feature/device-home-priorities' || github.ref == 'refs/heads/feature/competitive-handoff-guard' || github.ref == 'refs/heads/feature/engine-feature-lifecycle' || github.ref == 'refs/heads/feature/account-import-workflow' || github.ref == 'refs/heads/feature/automatic-history-refresh' || github.ref == 'refs/heads/feature/private-game-sync-foundation'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     container:
@@ -48,12 +48,12 @@ jobs:
           BASE_PATH: /chess-opening-trainer
       - run: npm install --no-package-lock --ignore-scripts
         working-directory: browser-tests
-      - if: github.ref != 'refs/heads/feature/account-import-workflow' && github.ref != 'refs/heads/feature/automatic-history-refresh'
+      - if: github.ref != 'refs/heads/feature/account-import-workflow' && github.ref != 'refs/heads/feature/automatic-history-refresh' && github.ref != 'refs/heads/feature/private-game-sync-foundation'
         run: npm test -- --grep "standard chess hides|tournament draw offer|focus and private board|casual chess clock starts|shared local chess board|bot resignation|contextual cards keep Play|tournament clock continues|local chess is saved|cached app survives disconnected origin|offline app reload|completed local game opens exact|fresh Home to local Stockfish|setup option card labels|mobile pawn promotion|quick play requires confirmation|game workspace|legacy start link|empty Play route|confirmed quick-play time|home presents primary activities|home tool finder|personal Home shortcuts|visual audit:"
         working-directory: browser-tests
 
       - name: Verify account and import journeys
-        if: github.ref == 'refs/heads/feature/account-import-workflow' || github.ref == 'refs/heads/feature/automatic-history-refresh'
+        if: github.ref == 'refs/heads/feature/account-import-workflow' || github.ref == 'refs/heads/feature/automatic-history-refresh' || github.ref == 'refs/heads/feature/private-game-sync-foundation'
         run: npm test -- --grep "automatic history refresh requires opt-in|saved account history handoff|shared accounts persist|library account actions|PGN import, duplicate protection|statistics account changes"
         working-directory: browser-tests
 
