@@ -88,6 +88,10 @@ Inspected 9f6b9c0 full regression logs: 408 passed, 6 failed, 14 skipped. Both T
 
 50386f8 offline comparison complete: with Stockfish 3/5, without Stockfish 2/5, saved moves 5/5. Both fail with WebKit internal navigation errors, so engine startup is not necessary for failure. All five failed nested traces unreadable. Persist standalone JSON route timelines and proxy evidence in test output, including afterEach recovery, so trace corruption does not destroy diagnostic evidence. No production worker or acceptance changes. Existing 0ea31cb regression and ae1c44c lifecycle repairs retained. Remaining preflight/browser regression jobs running at inspection. No deployment, production merge or sync. Release HOLD.
 
+## Final stabilization — focused staged regression
+
+50386f8 full regression still running (three shards finished failing on previously identified Trainer/restore/geometry cases; final shard active). To stop staged fixes waiting on unrelated full runs, added an isolated branch-only focused workflow on fix/v1-final-stabilization with desktop Chromium and mobile WebKit jobs, the same build/container and disabled sync settings as full regression, and the four exact repaired journeys (eight cases total, no retries). Retain evidence and full exact-head gates on release/v1-consolidated. This is additional verification, not a substitute for full regression, offline isolation or upgrade acceptance. No app changes, deployment or production changes in this commit. Release HOLD.
+
 ## Earlier checkpoints · 14 December 2026
 
 
