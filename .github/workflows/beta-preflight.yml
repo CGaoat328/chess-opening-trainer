@@ -57,7 +57,7 @@ jobs:
 
       - name: Focused timed-computer and existing clock journeys
         if: github.ref == 'refs/heads/feature/v1-core-usability'
-        run: npm test -- --grep "timed computer chess|casual chess clock starts|bot resignation|Home quick computer games|tournament clock continues|game workspace history|game workspace tournament history|analysis legal moves|position annotations|contextual cards keep Play|same-tab analysis review transfer|player-specific computer setup"
+        run: npm test -- --grep "timed computer chess|casual chess clock starts|bot resignation|Home quick computer games|tournament clock continues|game workspace history|game workspace tournament history|analysis legal moves|position annotations|contextual cards keep Play|same-tab analysis review transfer|player-specific computer setup|setup option card labels"
         working-directory: browser-tests
 
       - name: Verify account and import journeys

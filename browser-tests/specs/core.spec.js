@@ -2085,7 +2085,7 @@ test('tournament clock continues across reload and rejected claim plays intended
  const sides=page.getByRole('group',{name:'Play as',exact:true});await sides.getByText('Black',{exact:true}).click();await expect(sides.getByRole('radio',{name:'Black',exact:true})).toBeChecked();await sides.getByRole('radio',{name:'White',exact:true}).check();await expect(sides.getByRole('radio',{name:'White',exact:true})).toBeChecked();
  const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Tactical',{exact:true}).click();
  await expect(styles.getByRole('radio',{name:'Tactical',exact:true})).toBeChecked();
- await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
+ await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeDisabled();
  await opponents.getByText('Two players',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Two players/})).toBeChecked();
  });
 
@@ -2440,7 +2440,13 @@ test('player-specific computer setup keeps selected identity through a saved gam
  const selected=await profile.locator('option').filter({hasText:'Alex'}).getAttribute('value');
  expect(selected).toBeTruthy();
  await profile.selectOption(selected);
- await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await page.getByRole('button',{name:'Customize settings',exact:true}).click();
+ await expect(page.getByLabel('Playing profile',{exact:true})).toHaveValue(selected);
+ const adaptive=page.getByRole('checkbox',{name:'Match my level and adapt between games'});
+ await expect(adaptive).toBeEnabled();await adaptive.check();
+ await expect(page.getByText(/0 relevant completed games/)).toBeVisible();
+ await expect(page.getByRole('radio',{name:'Adaptive variety',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await expect(page.locator('.player-strip.own')).toContainText('Alex');
  await page.reload();

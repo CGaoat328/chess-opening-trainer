@@ -2,7 +2,7 @@ import {expect,it} from 'vitest';
 import {writeHandoff,readHandoff,clearHandoff,handoffLimit} from './tab-handoff';
 function memory(){
  const data=new Map<string,string>();
- return {getItem:(key:string)=>data.get(key)??null,setItem:(key:string,value:string)=>data.set(key,value),removeItem:(key:string)=>data.delete(key)} as Storage;
+ return {getItem:(key:string)=>data.get(key)??null,setItem:(key:string,value:string)=>{data.set(key,value);},removeItem:(key:string)=>{data.delete(key);}};
 }
 it('keeps a matching transfer readable after remount, but not an unrelated token',()=>{
  const store=memory(),value={fen:'position',moves:['e2e4']};

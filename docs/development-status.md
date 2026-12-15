@@ -30,6 +30,8 @@ Targeted Analysis, Review and Train handoffs use bounded sessionStorage slots an
 
 Adaptation now filters completed bot evidence by the explicit human-side stable local profile ID before choosing strength or style. Guests, old unlinked games, non-computer games, wrong-side IDs and ambiguous records are excluded; no guessed attribution or retroactive reassignment. Per-profile bot preferences replace the device-global preference for this path. Quick and detailed chess setup allow an explicit profile choice; guest is the default, with manual strength/style only. Save the selected profile on the human side using existing player references, retain it on resume/rematch, and prevent renaming computer-game identity mid-game. No schema change; local only, no authentication or remote family sync. Checkers bot adaptation is unchanged. Three unit tests and one browser identity scenario added; exact-head validation pending. Keep working on independent usability tasks when CI/release blockers persist; track and revisit unresolved gates before release. No deployment, merge to main or sync activation.
 
+Batch 4C exact-head run 49496071128: focused browser job passed; type checking failed with five test-helper typing errors (inferred UUID template literal and incomplete Storage mock). Explicit string token parameter and narrow storage interface resolve the reported source errors; rerun required. Updated setup-radio regression to verify Guest cannot enable adaptive variety, and new named-profile browser journey to verify both adaptation controls are available. Release reliability remains gated on offline/rollback failures; continue independent work without weakening acceptance.
+
 ## Earlier checkpoints · 14 December 2026
 
 
