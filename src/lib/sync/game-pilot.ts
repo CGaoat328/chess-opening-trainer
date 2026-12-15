@@ -2,9 +2,9 @@
 // Separate owner-scoped game projection. Only a future authenticated adapter
 // may supply the transport. Never attach this to the repertoire-only pilot.
 import type {Game} from '$lib/personal-history/history';
-import {encodeGame,checkGameSnapshot,planGameDownload} from './game-record';
+import {encodeGame,decodeGame,checkGameSnapshot,planGameDownload} from './game-record';
 import {stage,drain,ingest,indexedOutbox,listAcknowledged,type Transport} from './outbox';
-import {keyOf,type Snapshot} from './protocol';
+import {keyOf,sameValue,type Snapshot} from './protocol';
 
 export type GameTransport=Transport&{pull(after:string|null,limit:number):Promise<Snapshot[]>};
 export function gameScope(ownerScope:string){
@@ -55,4 +55,36 @@ export async function syncGameProjection(transport:GameTransport,cursor:string|n
 export async function previewGameDownload(ownerScope:string,read:(id:string)=>Promise<Game|undefined>){
  const {remote}=await gameProjection(ownerScope);
  return Promise.all(remote.map(async row=>planGameDownload(row,await read(row.id))));
+}
+
+
+// Explicitly selected snapshots from a preview, not a general automatic pull.
+// A future authenticated UI must supply a current owner/session guard and a
+// user-confirmed selection. Scope-specific Web Lock coordinates this path.
+export async function applySelectedGameDownloads(
+ ownerScope:string,selected:readonly Snapshot[],authorized:()=>boolean,
+ insert:(games:Game[])=>Promise<{added:string[];existing:string[]}>
+){
+ const scope=gameScope(ownerScope);
+ if(!authorized())throw Error('Game download authorization required');
+ if(!selected.length||selected.length>20||new Set(selected.map(keyOf)).size!==selected.length)throw Error('Select 1–20 distinct games');
+ if(!navigator.locks)throw Error('Coordinated download unavailable');
+ return navigator.locks.request('oct-game-download:'+scope,{ifAvailable:true},async lock=>{
+  if(!lock||!authorized())throw Error('Game download unavailable');
+  const remote=await listAcknowledged(scope);
+  const byKey=new Map(remote.map(row=>[keyOf(row),row]));
+  const pending=new Set((await indexedOutbox.list(scope)).map(row=>keyOf(row.mutation)));
+  const games:Game[]=[];
+  for(const expected of selected){
+   const current=byKey.get(keyOf(expected));
+   if(expected.kind!=='game'||expected.value.deleted||!current||current.revision!==expected.revision||!sameValue(current.value,expected.value)||pending.has(keyOf(expected)))throw Error('Game projection changed. Review downloads again.');
+   await checkGameSnapshot(current);
+   const game=await decodeGame(current.id,current.value);
+   if(!game)throw Error('Deleted game cannot be downloaded');
+   games.push(game);
+  }
+  if(!authorized())throw Error('Game download authorization expired');
+  // The insert transaction rechecks primary keys; a local record always wins.
+  return insert(games);
+ });
 }
