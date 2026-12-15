@@ -27,3 +27,16 @@ export function saveFeaturePreferences(raw:FeaturePreferences){
  localStorage.setItem(FEATURE_KEY,JSON.stringify(value));
  featurePreferences.set(value);
 }
+
+/** Storage events only occur in other same-origin documents. Always reread
+ * the current value rather than applying a possibly stale event payload.
+ * Clearing the preference restores the current build's defaults. */
+export function watchFeaturePreferences(){
+ function changed(event:StorageEvent){
+  if(event.key!==null&&event.key!==FEATURE_KEY)return;
+  try{if(event.storageArea!==window.localStorage)return;}catch{return;}
+  loadFeaturePreferences();
+ }
+ window.addEventListener('storage',changed);
+ return ()=>window.removeEventListener('storage',changed);
+}
