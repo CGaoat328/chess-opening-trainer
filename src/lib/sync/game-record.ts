@@ -60,7 +60,7 @@ export type GameDownloadPlan=
 export async function planGameDownload(snapshot:Snapshot,existing?:Game):Promise<GameDownloadPlan>{
  await checkGameSnapshot(snapshot);
  const game=await decodeGame(snapshot.id,snapshot.value);
- if(!game)return {status:'tombstone',id:snapshot.id};
+ if(snapshot.value.deleted||!game)return {status:'tombstone',id:snapshot.id};
  if(!existing)return {status:'missing',game};
  if(existing.id!==snapshot.id)throw Error('Local game key mismatch');
  try{if(await encodeGame(existing)===snapshot.value.payload)return {status:'identical',id:game.id};}catch{/* Unsupported local record must be preserved. */}
