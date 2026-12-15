@@ -6,7 +6,7 @@ import objectives from './registry.js';
 import inspect from './inspect.js';
 import { generate } from './gallery.js';
 
-const dir = process.argv[2] === 'local' ? 'visual-audit-02' : 'visual-audit';
+const dir = process.argv[2] === 'checkers' ? 'visual-audit-03' : process.argv[2] === 'local' ? 'visual-audit-02' : 'visual-audit';
 const report = {
   sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
   date: new Date().toISOString(),
@@ -20,7 +20,7 @@ try {
       ['iphone', 390, 844],
       ['max', 440, 956],
       ['desktop', 1920, 1080],
-      ...(objective.key === 'local' ? [['split', 960, 1080]] : []),
+      ...(['local','checkers'].includes(objective.key) ? [['split', 960, 1080]] : []),
     ]) {
       const mobile = device === 'iphone' || device === 'max';
       const run = { ...objective, device, width, height, steps: [], errors: [] };
@@ -54,7 +54,7 @@ try {
             : route.abort(),
         );
         let clicks = 0;
-        async function capture(action, dialog) {
+        async function capture(action, dialog, essential = true) {
           pending = action;
           const number = run.steps.length + 1;
           const path =
@@ -64,7 +64,7 @@ try {
             '-' +
             action.toLowerCase().replace(/[^a-z0-9]+/g, '-');
           const metrics = await page.evaluate(inspect, mobile);
-          const step = { number, action, dialog, clicks, ...metrics, image: path + '.png' };
+          const step = { number, action, dialog, essential, clicks, ...metrics, image: path + '.png' };
           const shot = (file, fullPage = false) =>
             page.screenshot({ path: dir + '/' + file, scale: 'css', fullPage });
           await shot(step.image);
@@ -75,17 +75,17 @@ try {
           run.steps.push(step);
           console.log(device, number, action);
         }
-        async function press(action, target, wait, position) {
+        async function press(action, target, wait, position, essential = true) {
           pending = action;
           await target[mobile ? 'tap' : 'click']({ position });
           clicks++;
-          await capture(action, await wait?.());
+          await capture(action, await wait?.(), essential);
         }
-        async function interact(action, fn, wait) {
+        async function interact(action, fn, wait, essential = true) {
           pending = action;
           await fn();
           clicks++;
-          await capture(action, await wait?.());
+          await capture(action, await wait?.(), essential);
         }
         await page.goto(url);
         await objective.run({

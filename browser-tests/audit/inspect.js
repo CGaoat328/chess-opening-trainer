@@ -70,9 +70,11 @@ export default async function inspect(mobile) {
     }
     seen.push({ el, r, name });
   }
-  const board = document.querySelector('cg-board')?.getBoundingClientRect();
+  const chessBoard = document.querySelector('cg-board');
+  const checkersBoard = document.querySelector('[aria-label="Checkers board"]');
+  const board = (chessBoard || checkersBoard)?.getBoundingClientRect();
   if (board) {
-    if (!pieces.length) throw Error('Missing chess pieces');
+    if (chessBoard && !pieces.length) throw Error('Missing chess pieces');
     if (
       board.top < -1 ||
       board.bottom > innerHeight + 1 ||
@@ -82,7 +84,7 @@ export default async function inspect(mobile) {
       issues.push('Board outside viewport in part or in full');
     if (Math.abs(board.width - board.height) > 1) issues.push('Board is not square');
     if (mobile && board.width / 8 < 44) issues.push('Board squares below 44px');
-    if (!document.querySelector('.result-actions')) {
+    if (chessBoard && !document.querySelector('.result-actions')) {
       const main = document.querySelector('main') || document.body;
       for (const line of main.innerText.split('\n')) {
         if (/\b(coach(ing)?|evaluation|best move|opening|hint|centipawns?)\b|[A-E]\d\d ·/i.test(line))

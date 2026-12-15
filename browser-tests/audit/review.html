@@ -122,6 +122,8 @@
     ><button id="next">Next →</button>
     <label><input type="checkbox" id="regular" /> Regular iPhone</label>
     <label><input type="checkbox" id="split" /> Split-screen desktop</label>
+    <label>Review scope <select id="scope"><option value="essential">Essential screens</option><option value="all">All captured steps</option></select></label>
+    <span id="progress"></span>
   </nav>
   <h2 id="action"></h2>
   <div id="dialogText"></div>
@@ -162,7 +164,8 @@
         items.get(key).devices[run.device] = { ...step, toPlay: run.toPlay };
       }
     }
-    const rows = [...items.values()];
+    const allRows = [...items.values()];
+    let rows = allRows;
     const problems = report.runs.flatMap((r) =>
       [r.failure, ...r.errors.map((e) => 'Step ' + e.step + ' ' + e.message)]
         .filter(Boolean)
@@ -173,14 +176,21 @@
     $('#meta').textContent = report.date + ' · ' + report.sha;
     const jump = $('#jump'),
       form = $('form');
-    for (const row of rows) jump.add(new Option(row.key + ' · ' + row.action));
+    function setScope(scope, previousKey) {
+      rows = scope === 'all' ? allRows : allRows.filter(row => Object.values(row.devices).some(d => d.essential !== false));
+      if (!rows.length) rows = allRows;
+      jump.replaceChildren();
+      for (const row of rows) jump.add(new Option(row.key + ' · ' + row.action));
+      const i = rows.findIndex(r => r.key === previousKey);
+      render(Math.max(0, i));
+    }
     let index = 0;
     const storage = 'chess-review/' + report.sha + '/';
     const notes = {};
     function noteKey(row) {
       return storage + row.key + '/' + row.action;
     }
-    for (const row of rows) {
+    for (const row of allRows) {
       try {
         notes[row.key] = JSON.parse(localStorage.getItem(noteKey(row))) || {};
       } catch {
@@ -200,6 +210,8 @@
         return;
       }
       index = jump.selectedIndex = i;
+      $('#progress').textContent = (i + 1) + ' / ' + rows.length + ' (' + allRows.length + ' total captures)';
+      try { localStorage.setItem(storage + 'last', rows[i].key); } catch {}
       const row = rows[i];
       $('#prev').disabled = i === 0;
       $('#next').disabled = i === rows.length - 1;
@@ -264,7 +276,7 @@
       }
     };
     function download(ext) {
-      const steps = rows.map(({ key, title, action }) => ({ key, title, action, ...notes[key] }));
+      const steps = allRows.map(({ key, title, action }) => ({ key, title, action, ...notes[key] }));
       const data =
         ext === 'json'
           ? JSON.stringify({ sha: report.sha, date: report.date, steps }, null, 2)
@@ -294,6 +306,10 @@
     $('#regular').onchange = () => render(index);
     $('#split').onchange = () => render(index);
     jump.onchange = () => render(jump.selectedIndex);
-    render(0);
+    $('#scope').onchange = () => setScope($('#scope').value, rows[index]?.key);
+    let last;
+    try { last = localStorage.getItem(storage + 'last'); } catch {}
+    if (last && allRows.some(r => r.key === last && Object.values(r.devices).every(d => d.essential === false))) $('#scope').value = 'all';
+    setScope($('#scope').value, last);
   </script>
 </html>

@@ -42,10 +42,14 @@ try {
       }
     }
   }
+  const essentialCount = new Set(report.runs.flatMap(r => r.steps.filter(s => s.essential !== false).map(s => r.id + '.' + s.number))).size;
+  assert.equal(await page.locator('#jump option').count(), essentialCount);
+  await page.selectOption('#scope', 'all');
   assert.equal(
     await page.locator('#jump option').count(),
     new Set(report.runs.flatMap((r) => r.steps.map((s) => r.id + '.' + s.number))).size,
   );
+  await page.selectOption('#scope', 'essential');
   if (report.runs.some(r => r.device === 'split' && r.id === report.runs[0].id)) {
     await page.check('#split');
     assert.match(await page.locator('main img').first().getAttribute('src'), /\/split\//);
