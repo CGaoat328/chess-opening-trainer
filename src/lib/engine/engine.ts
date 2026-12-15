@@ -55,18 +55,44 @@ export class Engine {
 
 	init(): Promise<void> {
 		if (this.initPromise) return this.initPromise;
-		let worker: Worker;
-		try { worker = this.createWorker(); } catch (e) { return Promise.reject(e); }
-		this.worker = worker;
-		worker.onmessage = (e: MessageEvent) => {
-			if (this.worker !== worker) return;
-			for (const line of String(e.data).split(/\r?\n/)) {
-				for (const listener of [...this.listeners]) listener(line.trim());
-			}
+		let starting = true;
+		const attach = (worker: Worker, retry: boolean) => {
+			this.worker = worker;
+			worker.onmessage = (e: MessageEvent) => {
+				if (this.worker !== worker) return;
+				for (const line of String(e.data).split(/\r?\n/)) {
+					for (const listener of [...this.listeners]) listener(line.trim());
+				}
+			};
+			worker.onerror = (e) => {
+				if (this.worker !== worker) return;
+				// WebKit can report an empty error when the script request fails
+				// during offline navigation. Keep the original handshake deadline.
+				if (starting && retry && !e.message) {
+					worker.terminate();
+					this.worker = null;
+					setTimeout(() => {
+						if (!starting || this.initPromise !== ready) return;
+						try {
+							attach(this.createWorker(), false);
+							this.send('uci');
+						} catch (err) {
+							this.reset(err instanceof Error ? err : new Error(String(err)));
+						}
+					}, 250);
+					return;
+				}
+				this.reset(new Error(e.message ? 'Stockfish worker error: '+e.message :
+					'Stockfish could not load. Check offline files and retry.'));
+			};
+			worker.onmessageerror = () => { if (this.worker === worker) this.reset(new Error('Stockfish message error')); };
 		};
-		worker.onerror = (e) => { if (this.worker === worker) this.reset(new Error('Stockfish worker error: '+e.message)); };
-		worker.onmessageerror = () => { if (this.worker === worker) this.reset(new Error('Stockfish message error')); };
-		const ready = this.expect(line => line === 'uciok' ? true : undefined).then(() => undefined);
+		try { attach(this.createWorker(), true); } catch (e) { return Promise.reject(e); }
+		const ready = this.expect(line => {
+			if (line !== 'uciok') return;
+			starting = false;
+			return true;
+		}).then(() => undefined);
 		this.initPromise = ready;
 		this.send('uci');
 		return ready;
