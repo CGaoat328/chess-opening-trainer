@@ -14,6 +14,7 @@
  import {legalDestinations} from '$lib/board/interaction';
  import {preferences} from '$lib/board/preferences';
  import Board from '$lib/board/Board.svelte';
+ import MoveControls from '$lib/board/MoveControls.svelte';
  import PositionCard from '$lib/board/PositionCard.svelte';
  import type {CardSource} from '$lib/board/position-card';
  let cardSource=$state<CardSource|null>(null);
@@ -276,7 +277,13 @@
      </div>
     {/if}{/snippet}</Board></div>{/key}
    </div>
-   <div class="controls center move-controls"><button onclick={()=>select(0)} aria-label="Start">⏮</button><button onclick={back} disabled={current.parent===null} aria-label="Previous move">◀</button><span>{path.length-1} plies</span><button onclick={next} disabled={!current.children.length} aria-label="Next move">▶</button><button onclick={end} aria-label="End of line">⏭</button><button onclick={()=>orientation=orientation==='white'?'black':'white'}>Flip</button></div>
+   <div class="controls center move-controls" role="group" aria-label="Move navigation"><MoveControls counter={(path.length-1)+' plies'} actions={[
+    {label:'Start',symbol:'⏮',disabled:current.parent===null,run:()=>select(0)},
+    {label:'Previous move',symbol:'‹',disabled:current.parent===null,run:back},
+    {label:'Next move',symbol:'›',disabled:!current.children.length,run:next},
+    {label:'End of line',symbol:'⏭',disabled:!current.children.length,run:end},
+    {label:'Flip',title:'Flip board',symbol:'⇅',run:()=>orientation=orientation==='white'?'black':'white'}
+   ]}/></div>
    </div>
    <p class="feedback" role="status">{notice}</p>
    {#if promotion}<div class="controls">Promote to {#each ['q','r','b','n'] as piece}<button onclick={()=>{if(promotion)playUci(promotion.from+promotion.to+piece);}}>{piece.toUpperCase()}</button>{/each}<button onclick={()=>{promotion=null;boardRevision++;}}>Cancel</button></div>{/if}
@@ -372,7 +379,7 @@
 .wrap .position-heading strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wrap .position-turn{white-space:nowrap;flex-shrink:0;font-size:12px}
 .wrap .move-controls{margin:6px 0;min-height:38px;gap:4px}
-.wrap .move-controls button{min-height:36px;padding:5px 8px}
+.wrap .move-controls :global(button){min-height:36px;padding:5px 8px}
 .wrap .side{position:sticky;top:8px}
 .wrap .workspace-content{max-height:max(160px,calc(100dvh - 170px))}
 .wrap.distance .board{max-width:min(80dvh,840px)}
@@ -381,7 +388,7 @@
  .wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr)}
  .wrap .side{position:static}
  .wrap .position-heading strong{font-size:13px}
- .wrap .move-controls button{min-height:44px}
+ .wrap .move-controls :global(button){min-height:44px}
  .wrap .workspace-content{max-height:48dvh}
 }
 @media(max-height:480px){
@@ -400,17 +407,17 @@
 .context-menu .controls{display:grid}
 .notes-panel>.panel{margin-top:10px}
 .wrap .move-controls{gap:6px}
-.wrap .move-controls button{min-width:38px;min-height:40px}
+.wrap .move-controls :global(button){min-width:38px;min-height:40px}
 .wrap .workspace-switch button{flex:1 1 27%;min-height:36px}
 .wrap .feedback:not(:empty){margin:6px 0}
-.wrap .move-controls span{font-variant-numeric:tabular-nums}
+.wrap .move-controls :global(span){font-variant-numeric:tabular-nums}
 .wrap .workspace-content{max-height:max(160px,calc(100dvh - 205px))}
 @media(max-width:780px){
  .wrap.adaptive-board-workspace{--workspace-reserve:210px}
  .wrap .layout.adaptive-columns{grid-template-columns:minmax(0,1fr)}
  .wrap .context-heading{margin-top:4px}
  .wrap .workspace-content{max-height:none;overflow:visible;padding-right:0}
- .wrap .move-controls button{min-height:44px}
+ .wrap .move-controls :global(button){min-height:44px}
 }
 @media(max-height:480px){.wrap.adaptive-board-workspace{--workspace-reserve:180px}}
 </style>

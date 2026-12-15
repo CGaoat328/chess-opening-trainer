@@ -18,6 +18,10 @@ The 49347be diagnostic head finished with preflight, full regression and storage
 
 Base 7a53efc; keep unresolved WebKit repairs on the reliability track. Existing optional chess clock now applies to computer games, with untimed default, quick-play time selection, existing custom increments/periods, bot clock charging, pause cancellation, resume, timed resignation and backup validation. Use existing flag adjudication and conservative no-mate logic rather than introduce an automatic arbiter. A paused clock never launches a bot turn; resume explicitly starts it. Bot errors pause a running clock. No change to checkers, standalone clock or data schema. Added backup validation case and desktop/mobile browser journey. Older builds explicitly rejected timed computer clocks in backup validation and discarded them on resume: rollback with such records requires separate acceptance before release. Validation pending. No deployment, cloud sync or production merge. Branch-specific focused preflight is independent of the release-candidate WebKit runs.
 
+## Batch 4B — shared move controls and touch engine-line navigation
+
+Reuses a small shared button renderer across Analysis, Review, Train and local Play, with existing contextual labels and layout styling. Common linear and engine-line navigation targets preserve route-owned state. Review and Train now show dedicated touch controls while exploring suggested engine moves, including explicit return and flip; hide ordinary navigation during the excursion to prevent unintended exit. Home/End and arrows browse the same positions as touch. Local Play gains guarded keyboard history browsing without enabling live tournament history, private-board history or move input in past positions. Existing competitive drawing and legal-move policy unchanged. Add unit coverage and extend the existing browser history/tournament journeys; include these and analysis/annotation journeys in focused usability CI. Checkers remains on its distinct board; no wholesale board rewrite. Validate exact head and inspect physical touch before release. No production or sync changes.
+
 ## Earlier checkpoints · 14 December 2026
 
 

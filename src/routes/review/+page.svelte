@@ -6,7 +6,9 @@
  import DistanceControls from '$lib/board/DistanceControls.svelte';
  let distance=$state(false);
  import Explore from '$lib/board/Explore.svelte';
- import {blocksNavigation} from '$lib/browse';
+ import {blocksNavigation,linearNavigationTarget,engineLineTarget} from '$lib/browse';
+ import MoveControls from '$lib/board/MoveControls.svelte';
+ import EngineLineControls from '$lib/board/EngineLineControls.svelte';
 	import Board from '$lib/board/Board.svelte';
  import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
  import PlayerStrip from '$lib/board/PlayerStrip.svelte';
@@ -577,30 +579,15 @@
 
 	function onKeydown(e: KeyboardEvent) {
 		if (cardSource || !current || blocksNavigation(e)) return;
-		if (excursion) {
-			if (e.key === 'ArrowLeft') {
-				if (excursion.step > 0) excursion.step--;
-				else exitExcursion();
-				e.preventDefault();
-			} else if (e.key === 'ArrowRight') {
-				excursion.step = Math.min(excursion.step + 1, excursion.steps.length);
-				e.preventDefault();
-			} else if (e.key === 'Escape') {
-				exitExcursion();
-				e.preventDefault();
-			}
-			return;
-		}
-		if (e.key === 'Home' || e.key === 'End') {
-    navTo(e.key === 'Home' ? 0 : moves.length);
-    e.preventDefault();
-   } else if (e.key === 'ArrowLeft') {
-			navTo(viewPly - 1);
-			e.preventDefault();
-		} else if (e.key === 'ArrowRight') {
-			navTo(viewPly + 1);
-			e.preventDefault();
-		}
+  if(excursion){
+   const target=engineLineTarget(excursion.step,excursion.steps.length,e.key);
+   if(target==='exit')exitExcursion();
+   else if(target!==null)excursion.step=target;
+   if(target!==null)e.preventDefault();
+   return;
+  }
+  const target=linearNavigationTarget(viewPly,moves.length,e.key);
+  if(target!==null){navTo(target);e.preventDefault();}
 	}
 
 	const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -739,19 +726,20 @@
 					{/if}
 				</div>
 			</div>
-<PlayerStrip color={flipped?'black':'white'} name={flipped?current.black.name:current.white.name} active={shownTurn===(flipped?'black':'white')}/>			<div class="nav" role="group" aria-label="Move navigation">
-				<button title="Start" onclick={() => navTo(0)} disabled={viewPly === 0}>⏮</button>
-				<button title="Previous (←)" onclick={() => navTo(viewPly - 1)} disabled={viewPly === 0}>←</button>
-				<button title="Next (→)" onclick={() => navTo(viewPly + 1)} disabled={viewPly >= moves.length}>→</button>
-				<button title="End" onclick={() => navTo(moves.length)} disabled={viewPly >= moves.length}>⏭</button>
-				<button title="Flip board" onclick={() => (flipped = !flipped)}>⇅</button>
-			</div>
+<PlayerStrip color={flipped?'black':'white'} name={flipped?current.black.name:current.white.name} active={shownTurn===(flipped?'black':'white')}/>			{#if !excursion}<div class="nav" role="group" aria-label="Move navigation">
+   <MoveControls actions={[{label:'Start',symbol:'⏮',disabled:viewPly===0,run:()=>navTo(0)},
+    {label:'Previous move',title:'Previous (←)',symbol:'‹',disabled:viewPly===0,run:()=>navTo(viewPly-1)},
+    {label:'Next move',title:'Next (→)',symbol:'›',disabled:viewPly>=moves.length,run:()=>navTo(viewPly+1)},
+    {label:'End',symbol:'⏭',disabled:viewPly>=moves.length,run:()=>navTo(moves.length)},
+    {label:'Flip board',symbol:'⇅',run:()=>flipped=!flipped}]}/>
+  </div>{/if}
 </div>
 			<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={flipped?'black':'white'}/>
  {#if distance}<DistanceControls fen={shownFen} orientation={flipped?'black':'white'} contextKey={shownFen+':'+viewPly+':'+(excursion?.step??'game')} enabled={false} message={'Review position '+viewPly+' of '+moves.length} onMove={()=>{}} actions={[{id:'previous',label:'Previous recorded position',enabled:viewPly>0||!!excursion,run:()=>navTo(Math.max(0,viewPly-1))},{id:'next',label:'Next recorded position',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(Math.min(moves.length,viewPly+1))},{id:'start',label:'Start of game',enabled:viewPly>0||!!excursion,run:()=>navTo(0)},{id:'end',label:'End of game',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(moves.length)},{id:'flip',label:'Flip board',enabled:true,run:()=>{flipped=!flipped;}},{id:'engine-on',label:'Analyze game',enabled:!!current&&!analysing,run:analyse}]}/>{/if}
    {#if excursion}
 				<div class="browse-note excursion-note">
 					Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
+    <EngineLineControls step={excursion.step} total={excursion.steps.length} onStep={n=>{if(excursion)excursion.step=n;}} onExit={()=>exitExcursion()} onFlip={()=>flipped=!flipped}/>
 					<button class="link" onclick={exitExcursion}>Back to game</button>
      {#if showRail&&excursionEvalError}<p role="alert">Engine evaluation unavailable. {excursionEvalError} <button class="link" onclick={()=>excursionEvalRetry++}>Retry evaluation</button></p>{/if}
 				</div>
@@ -1373,7 +1361,7 @@
 		gap: 0.4rem;
 	}
 
-	.nav button {
+	.nav :global(button) {
 		flex: 1;
 		background: var(--panel-raised);
 		color: var(--text);
@@ -1383,7 +1371,7 @@
 		font-size: 0.9rem;
 	}
 
-	.nav button:disabled {
+	.nav :global(button:disabled) {
 		opacity: 0.35;
 		cursor: default;
 	}
@@ -1415,7 +1403,7 @@
  .review-heading summary{cursor:pointer;padding:4px}
  .review-heading details[open]{flex-basis:100%}
  .review .nav{margin-top:6px}
- .review .nav button{min-height:40px}
+ .review .nav :global(button){min-height:40px}
  .review.distance{grid-template-columns:minmax(0,1fr)}
- @media(max-width:780px){.review.adaptive-board-workspace{--workspace-reserve:220px;grid-template-columns:minmax(0,1fr);width:100%}.review .nav button{min-height:44px;min-width:44px}.review .nav{flex-wrap:wrap}}
+ @media(max-width:780px){.review.adaptive-board-workspace{--workspace-reserve:220px;grid-template-columns:minmax(0,1fr);width:100%}.review .nav :global(button){min-height:44px;min-width:44px}.review .nav{flex-wrap:wrap}}
  </style>

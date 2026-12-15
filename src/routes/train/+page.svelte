@@ -10,7 +10,9 @@
  function jumpToSetup(){setupPanel?.scrollIntoView({block:'start'});}
  async function startFromSetup(){const pending=trainer.start();await tick();if(window.matchMedia('(max-width: 780px)').matches)boardColumn?.scrollIntoView({block:'start'});await pending;}
  import Explore from '$lib/board/Explore.svelte';
- import {blocksNavigation} from '$lib/browse';
+ import {blocksNavigation,linearNavigationTarget,engineLineTarget} from '$lib/browse';
+ import MoveControls from '$lib/board/MoveControls.svelte';
+ import EngineLineControls from '$lib/board/EngineLineControls.svelte';
 	import Board from '$lib/board/Board.svelte';
  import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
  import '$lib/board/workspace-fit.css';
@@ -383,30 +385,15 @@
  function onKeydown(e: KeyboardEvent) {
 		if (cardSource || blocksNavigation(e)) return;
 		// Inside an excursion the arrows walk the engine line, not the game.
-		if (excursion) {
-			if (e.key === 'ArrowLeft') {
-				if (excursion.step > 0) excursion.step--;
-				else exitExcursion();
-				e.preventDefault();
-			} else if (e.key === 'ArrowRight') {
-				excursion.step = Math.min(excursion.step + 1, excursion.steps.length);
-				e.preventDefault();
-			} else if (e.key === 'Escape') {
-				exitExcursion(true);
-				e.preventDefault();
-			}
-			return;
-		}
-		if (e.key === 'Home' || e.key === 'End') {
-    navTo(e.key === 'Home' ? 0 : game.history.length);
-    e.preventDefault();
-   } else if (e.key === 'ArrowLeft') {
-			navTo(shownPly - 1);
-			e.preventDefault();
-		} else if (e.key === 'ArrowRight') {
-			navTo(shownPly + 1);
-			e.preventDefault();
-		} else if (e.key === 's') {
+  if(excursion){
+   const target=engineLineTarget(excursion.step,excursion.steps.length,e.key);
+   if(target==='exit')exitExcursion(e.key==='Escape');
+   else if(target!==null)excursion.step=target;
+   if(target!==null)e.preventDefault();
+   return;
+  }
+  const target=linearNavigationTarget(shownPly,game.history.length,e.key);
+  if(target!==null){navTo(target);e.preventDefault();} else if (e.key === 's') {
 			trainer.showSuggestions = !trainer.showSuggestions;
 			e.preventDefault();
 		}
@@ -727,6 +714,7 @@
    {#if excursion}
 			<div class="browse-note excursion-note">
 				Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
+    <EngineLineControls step={excursion.step} total={excursion.steps.length} onStep={n=>{if(excursion)excursion.step=n;}} onExit={()=>exitExcursion()} onFlip={()=>reversed=!reversed}/>
 				<button class="link" onclick={() => exitExcursion(true)}>Back to game</button>
 			</div>
 		{:else if !viewingLive}
@@ -969,13 +957,13 @@
 		{/snippet}
 
 		{#snippet navButtons()}
-			<div class="nav" role="group" aria-label="Move navigation">
-				<button title="Flip board" aria-label="Flip board" onclick={() => reversed = !reversed}>⇅</button>
-    <button title="First move" onclick={() => navTo(0)} disabled={shownPly === 0}>⏮</button>
-				<button title="Previous move (←)" onclick={() => navTo(shownPly - 1)} disabled={shownPly === 0}>←</button>
-				<button title="Next move (→)" onclick={() => navTo(shownPly + 1)} disabled={viewingLive}>→</button>
-				<button title="Back to live" onclick={() => navTo(game.history.length)} disabled={viewingLive}>⏭</button>
-			</div>
+			{#if !excursion}<div class="nav" role="group" aria-label="Move navigation">
+   <MoveControls actions={[{label:'First move',symbol:'⏮',disabled:shownPly===0,run:()=>navTo(0)},
+    {label:'Previous move',title:'Previous move (←)',symbol:'‹',disabled:shownPly===0,run:()=>navTo(shownPly-1)},
+    {label:'Next move',title:'Next move (→)',symbol:'›',disabled:viewingLive,run:()=>navTo(shownPly+1)},
+    {label:'Back to live',symbol:'⏭',disabled:viewingLive,run:()=>navTo(game.history.length)},
+    {label:'Flip board',symbol:'⇅',run:()=>reversed=!reversed}]}/>
+  </div>{/if}
 		{/snippet}
 
 		{#snippet moveHistory(fixed: boolean)}
@@ -1241,7 +1229,7 @@
 		gap: 0.4rem;
 	}
 
-	.nav button {
+	.nav :global(button) {
 		flex: 1;
 		background: var(--panel-raised);
 		color: var(--text);
@@ -1251,7 +1239,7 @@
 		font-size: 0.9rem;
 	}
 
-	.nav button:disabled {
+	.nav :global(button:disabled) {
 		opacity: 0.35;
 		cursor: default;
 	}
@@ -1295,7 +1283,7 @@
  .trainer-options{font-size:13px}
  .trainer-options summary{cursor:pointer;font-weight:600;padding:6px 0}
  .trainer-options button{margin-top:8px}
- .train .nav button,.train .actions button{min-height:40px}
+ .train .nav :global(button),.train .actions button{min-height:40px}
  .setup-entry{display:none}
  .train .side,.train .panel>.btn{min-height:44px}
  .train .panel,.train .board-col{scroll-margin-top:60px}
@@ -1313,5 +1301,5 @@
   .train .wide-actions{display:none}
   .train .compact-actions{display:flex;flex-wrap:wrap;margin-block:6px}
  }
- @media(max-width:780px){.train.adaptive-board-workspace{--workspace-reserve:240px;grid-template-columns:minmax(0,1fr);width:100%}.train .nav button,.train .actions button{min-height:44px}}
+ @media(max-width:780px){.train.adaptive-board-workspace{--workspace-reserve:240px;grid-template-columns:minmax(0,1fr);width:100%}.train .nav :global(button),.train .actions button{min-height:44px}}
 </style>

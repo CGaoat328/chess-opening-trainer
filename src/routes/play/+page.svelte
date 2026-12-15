@@ -5,6 +5,8 @@
  import type {CardSource} from '$lib/board/position-card';
  let cardSource=$state<CardSource|null>(null);
  import Board from '$lib/board/Board.svelte';
+ import MoveControls from '$lib/board/MoveControls.svelte';
+ import {blocksNavigation,linearNavigationTarget} from '$lib/browse';
  import '$lib/board/workspace-fit.css';
  import ScoreSheet from '$lib/board/ScoreSheet.svelte';
  import PlayerStrip from '$lib/board/PlayerStrip.svelte';
@@ -166,6 +168,7 @@
   return {fen,turn:(position.turn()==='w'?'white':'black') as Color,check:position.isCheck(),last:historyLast[viewedPly-1]};
  });
  function browseTo(ply:number){if(!historyAllowed)return;const target=Math.max(0,Math.min(chessMoves.length,ply));historyPly=target===chessMoves.length?null:target;boardRevision++;}
+ function browseKeys(e:KeyboardEvent){if(!ready||!id||!historyAllowed||!chessMoves.length||setupOpen||cardSource||blocksNavigation(e))return;const target=linearNavigationTarget(viewedPly,chessMoves.length,e.key);if(target!==null){e.preventDefault();browseTo(target);}}
 
  // Chess and English checkers use different result-side conventions.
  let resultCode=$derived.by(()=>{boardFen;status;return variant==='chess'?chessResult():checkers.result;});
@@ -360,6 +363,7 @@
   return()=>{alive=false;retryStartup=()=>{};window.removeEventListener('focus',refreshProfiles);document.removeEventListener('visibilitychange',visibility);if(clockInterval)clearInterval(clockInterval);};
  });
 </script>
+<svelte:window onkeydown={browseKeys}/>
 <svelte:head><title>Local play | Chess Opening Trainer</title></svelte:head>
 <section class="wrap" class:distance class:prototype class:focus={layout==='focus'} class:workspace={layout==='workspace'} class:fit class:focusDisplay={display==='focus'} class:privateBoard={display==='private-board'} class:immersivePlay={immersive} class:activeGame={activeWorkspace} class:adaptive-board-workspace={fit&&!distance}>
 <div class="layout-comparison" hidden={immersive||(!compareLayouts&&fit)} role="group" aria-label="Compare play layouts"><span>Layout preview</span>{#each [{id:'current',label:'Current'},{id:'workspace',label:'A · Workspace'},{id:'focus',label:'B · Board first'},{id:'fit',label:'C · Fit to screen'}] as option}<button aria-pressed={layout===option.id} onclick={()=>selectLayout(option.id as Layout)}>{option.label}</button>{/each}<button onclick={()=>{selectLayout('fit');compareLayouts=false;}}>Close comparison</button></div>
@@ -461,11 +465,12 @@
   {/if}
  {/if}
 {#if historyAllowed&&chessMoves.length}<div class="history-nav" role="group" aria-label="Game move navigation">
- <button aria-label="First position" title="First position" disabled={viewedPly===0} onclick={()=>browseTo(0)}>⏮</button>
- <button aria-label="Previous position" title="Previous position" disabled={viewedPly===0} onclick={()=>browseTo(viewedPly-1)}>‹</button>
- <span class="history-counter">{browsing?'Ply '+viewedPly+' / '+chessMoves.length:'Live position'}</span>
- <button aria-label="Next position" title="Next position" disabled={!browsing} onclick={()=>browseTo(viewedPly+1)}>›</button>
- <button aria-label="Return to live position" title="Return to live position" disabled={!browsing} onclick={()=>browseTo(chessMoves.length)}>⏭</button>
+ <MoveControls counter={browsing?'Ply '+viewedPly+' / '+chessMoves.length:'Live position'} actions={[
+  {label:'First position',symbol:'⏮',disabled:viewedPly===0,run:()=>browseTo(0)},
+  {label:'Previous position',symbol:'‹',disabled:viewedPly===0,run:()=>browseTo(viewedPly-1)},
+  {label:'Next position',symbol:'›',disabled:!browsing,run:()=>browseTo(viewedPly+1)},
+  {label:'Return to live position',symbol:'⏭',disabled:!browsing,run:()=>browseTo(chessMoves.length)}
+ ]}/>
  </div>{#if browsing}<p class="history-notice" role="status">Viewing a past position · Board is read-only. Live clock and game continue.</p>{/if}{/if}
  {#if fit&&clock&&!finished&&!flagged&&display!=='private-board'}<div class="board-clock-action"><button class="board-clock-control" disabled={clockStarted===null&&(busy||saveFailed)} onclick={()=>clockStarted===null?startClock():requestPause()}>{clockStarted===null?'Start / resume clock':rules==='tournament'?'Arbiter pause':'Pause clock'}</button></div>{/if}
  <div class="controls play-primary">{#if display!=='private-board'&&(variant!=='chess'||permissions.undo)}<button class="icon-action" onclick={undo} disabled={browsing||(variant==='chess'&&!permissions.undo)||!!clock||!!recordedEnd||((!!series||!!tournament)&&finished)||(variant==='chess'?resigned||!chessMoves.length:!paths.length)}>{@render gameIcon('undo')}<span>Undo turn</span></button>{/if}{#if variant==='chess'}<button class="icon-action" onclick={()=>boardOrientation=boardOrientation==='white'?'black':'white'}>{@render gameIcon('flip')}<span>Flip board</span></button>{:else}<button class="icon-action" onclick={()=>checkersFlipped=!checkersFlipped}>{@render gameIcon('flip')}<span>Flip checkers board</span></button>{/if}{#if !immersive}<button class="icon-action" onclick={()=>changeDisplay('focus')}>{@render gameIcon('expand')}<span>Focus</span></button>{/if}</div>{#if display==='private-board'}<p class="private-status" role="status">{variant==='chess'?status:checkers.result!=='*'?'Game ended: '+checkers.result:(checkers.turn===1?'Black':'White')+' to move'}</p>{#if flagged}<p class="private-status">Time expired · Exit private board to record the result.</p>{/if}{#if saveFailed}<p class="private-status" role="alert">Save needs attention · Exit private board.</p>{/if}{/if}{#if variant==='checkers'}<p>{paths.length} recorded turns{checkersRoot?' · Custom checkers start':''}</p>{/if}</div>
@@ -653,8 +658,8 @@
 .quick-confirm>button.confirm-start{background:var(--accent);border-color:var(--accent);color:#16200e;font-weight:750}
 .quick-confirm>button.confirm-start:hover:not(:disabled){filter:brightness(1.08)}
 .history-nav{display:grid;grid-template-columns:44px 44px minmax(0,1fr) 44px 44px;gap:4px;max-width:480px;margin:6px auto;align-items:center}
-.history-nav button{min-width:0;min-height:44px;padding:4px;font-size:20px}
-.history-counter{text-align:center;font-size:12px;color:var(--text-dim);font-variant-numeric:tabular-nums}
+.history-nav :global(button){min-width:0;min-height:44px;padding:4px;font-size:20px}
+.history-nav :global(.history-counter){text-align:center;font-size:12px;color:var(--text-dim);font-variant-numeric:tabular-nums}
 .history-notice{font-size:12px;text-align:center;color:var(--text-dim);margin:4px 0}
 .board-clock-action{display:flex;justify-content:center;margin:6px auto}
 .wrap .board-clock-action button.board-clock-control{min-height:44px;padding-inline:14px;font-weight:700;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#182211}.wrap .board-clock-action button.board-clock-control:disabled{opacity:.55}

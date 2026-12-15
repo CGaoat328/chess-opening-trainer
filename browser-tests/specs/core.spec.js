@@ -2146,6 +2146,12 @@ test('game workspace history is read-only and returns to the saved live position
  await expect(navigation.getByText('Ply 1 / 2')).toBeVisible();
  await navigation.getByRole('button',{name:'Return to live position',exact:true}).click();
  await expect(navigation.getByText('Live position')).toBeVisible();
+ await page.keyboard.press('Home');
+ await expect(navigation.getByText('Ply 0 / 2')).toBeVisible();
+ await page.keyboard.press('ArrowRight');
+ await expect(navigation.getByText('Ply 1 / 2')).toBeVisible();
+ await page.keyboard.press('End');
+ await expect(navigation.getByText('Live position')).toBeVisible();
  await expect(page.locator('.chessboard .board.interactive')).toHaveCount(1);
  const panel=page.getByRole('group',{name:'Game panel',exact:true});
  await panel.getByRole('button',{name:'Info',exact:true}).click();
@@ -2166,6 +2172,10 @@ test('game workspace tournament history remains unavailable during live play',as
  await move(page,'e2','e4');
  await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  await expect(page.getByRole('group',{name:'Game move navigation'})).toHaveCount(0);
+ await page.keyboard.press('Home');
+ await page.keyboard.press('ArrowLeft');
+ await expect(page.getByRole('group',{name:'Game move navigation'})).toHaveCount(0);
+ await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
 });
 
 test('legacy start link requires confirmation rather than auto-creating a game',async({page})=>{
