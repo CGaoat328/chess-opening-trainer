@@ -93,7 +93,8 @@
  import {parsePairing,fixtures,tournamentStatus,type TournamentGame} from '$lib/players/tournament';
  let tournament=$state<TournamentGame|undefined>(undefined),pendingPairing=$state<TournamentGame|undefined>(undefined);
  let series=$state<SeriesRound|undefined>(undefined),seriesLimit=$state(0),seriesFormat=$state<SeriesRound['format']>('fixed');
- let incompleteIndex=$state(false),restoreError=$state('');
+ let incompleteIndex=$state(false),restoreError=$state(''),startupBusy=$state(false);
+ let retryStartup:()=>void=()=>{};
  let missingResume=$state(false),missingSeries=$state(false),invalidPairing=$state(false);
  let requestedKind=$state<'chess'|'checkers'|null>(null);
  let quickConfirm=$state(false),confirmKind=$state<'chess'|'checkers'>('chess');
@@ -267,9 +268,15 @@
   void loadCatalogue().then(c=>catalogue=c).catch(()=>{});
   const autoResume=!requestedFen&&!requestedCheckers&&!requestedWhite&&!requestedBlack
    &&!request.has('pairing')&&!request.has('series')&&!fragment.has('start')&&!fragment.has('resume')&&!fragment.has('setup')&&!fragment.has('confirm');
-  const history=autoResume?confirmedGames(readLocalGames):readLocalGames();
-  void Promise.all([history,refreshProfiles()]).then(([g])=>{
-   if(!g){incompleteIndex=true;return;}
+  let alive=true;
+  retryStartup=()=>{
+   if(!alive||startupBusy)return;
+   startupBusy=true;
+   const history=autoResume?confirmedGames(readLocalGames):readLocalGames();
+   void Promise.all([history,refreshProfiles()]).then(([g])=>{
+   if(!alive)return;
+   if(!g){restoreError='';incompleteIndex=true;return;}
+   restoreError='';incompleteIndex=false;
    games=g;
    const direct=!requestedFen&&!requestedCheckers&&!requestedWhite&&!requestedBlack&&!requestedPairing&&!requestedSeries;
    const start=direct?fragment.get('start'):null;
@@ -332,8 +339,10 @@
    }else if(requestedWhite||requestedBlack){
     startError='Requested players are unavailable. Choose players before starting a game.';
    }
-  }).catch(e=>{restoreError=String(e);incompleteIndex=true;});
-  return()=>{window.removeEventListener('focus',refreshProfiles);document.removeEventListener('visibilitychange',visibility);if(clockInterval)clearInterval(clockInterval);};
+   }).catch(e=>{if(alive){restoreError=String(e);incompleteIndex=true;}}).finally(()=>{if(alive)startupBusy=false;});
+  };
+  retryStartup();
+  return()=>{alive=false;retryStartup=()=>{};window.removeEventListener('focus',refreshProfiles);document.removeEventListener('visibilitychange',visibility);if(clockInterval)clearInterval(clockInterval);};
  });
 </script>
 <svelte:head><title>Local play | Chess Opening Trainer</title></svelte:head>
@@ -387,7 +396,7 @@
 
 {#if incompleteIndex}
  <p role="alert">{restoreError?'Saved games could not be read. No new game was created. '+restoreError:'The last save in this tab is missing from the game list. No new game was created.'}</p>
- <button onclick={()=>location.reload()}>Retry saved games</button>
+ <button disabled={startupBusy} onclick={()=>retryStartup()}>{startupBusy?'Checking saved games…':'Retry saved games'}</button>
  <a href={base+'/my-games'}>Check the library</a> · <a href={base+'/'}>Return home</a>
 {:else if invalidPairing}
  <p role="alert">{message} No other game was loaded.</p>
