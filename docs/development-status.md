@@ -10,6 +10,10 @@ Base: 8efee02ecb024e91e705d688be093122870fd674, PR #61. Exact-head preflight, fu
 
 Base 49347be. Both Stockfish bestMove and evaluate now use the same abort-and-drain search path. Local Play owns an AbortController for each computer turn; undo, resign, game replacement and route teardown cancel the outstanding request. The existing token and position guards remain. Release the idle worker on leaving Play. Add three unit cases for cancelling a queued bot move, draining an active bot before analysis and recovering a nonresponsive worker. No clock, scoring, storage format, cloud or cache-policy change. Candidate integration and tests pending. Staged independently to avoid cancelling the current WebKit diagnostic CI runs; integrate by fast-forward only if the candidate head is unchanged, otherwise review and reconcile. No deployment requested.
 
+## Batch 3D — guarded local game saves
+
+The 49347be diagnostic head finished with preflight, full regression and storage integration green, but both WebKit isolation and upgrade acceptance still red. On top of staged bot cancellation, local Play now captures the exact loaded or last acknowledged record and compares it inside the same IndexedDB write transaction. Identical retries are no-ops; divergent moves, metadata changes, missing records and ID collisions reject without replacing the saved game. A conflict stops board moves and bot scheduling, surfaces the conflict, and preserves permitted unsaved-notation export and explicit leave confirmation. Five unit cases and a two-tab integration scenario added. No database schema or backup format change. The optional guard preserves legacy callers; this protects the current local Play workflow, not simultaneous old-version tabs or every possible writer. New changes require exact-head validation. Release HOLD, deployment deferred and sync disabled.
+
 ## Earlier checkpoints · 14 December 2026
 
 
