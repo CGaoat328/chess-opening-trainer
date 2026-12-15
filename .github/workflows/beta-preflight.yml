@@ -1,7 +1,7 @@
 name: Beta preflight
 on:
   push:
-    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability', 'feature/confirmed-quick-play', 'feature/gameplay-workspace', 'feature/simple-home-navigation', 'feature/personal-home-shortcuts', 'release/daily-use-candidate', 'release/daily-use-fixes']
+    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability', 'feature/confirmed-quick-play', 'feature/gameplay-workspace', 'feature/simple-home-navigation', 'feature/personal-home-shortcuts', 'release/daily-use-candidate', 'release/daily-use-fixes', 'feature/gameplay-ux-subtraction']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       - run: npm run build:phone-preview
 
   competitive-browser:
-    if: github.ref == 'refs/heads/feature/competitive-mobile-v2' || github.ref == 'refs/heads/feature/mobile-trainer-usability' || github.ref == 'refs/heads/feature/confirmed-quick-play' || github.ref == 'refs/heads/feature/gameplay-workspace' || github.ref == 'refs/heads/feature/simple-home-navigation' || github.ref == 'refs/heads/feature/personal-home-shortcuts' || github.ref == 'refs/heads/release/daily-use-candidate'
+    if: github.ref == 'refs/heads/feature/competitive-mobile-v2' || github.ref == 'refs/heads/feature/mobile-trainer-usability' || github.ref == 'refs/heads/feature/confirmed-quick-play' || github.ref == 'refs/heads/feature/gameplay-workspace' || github.ref == 'refs/heads/feature/simple-home-navigation' || github.ref == 'refs/heads/feature/personal-home-shortcuts' || github.ref == 'refs/heads/release/daily-use-candidate' || github.ref == 'refs/heads/feature/gameplay-ux-subtraction'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     container:
