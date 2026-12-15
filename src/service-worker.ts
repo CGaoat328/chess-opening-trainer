@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { immutable, assets as files, prerendered } from "$app/manifest";
+import { navigationShell } from './lib/navigation-cache';
 import { version } from "$app/env";
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
@@ -40,27 +41,17 @@ sw.addEventListener('fetch', event => {
  const path = url.pathname;
  if (!known.has(path) && request.mode !== 'navigate') return;
  event.respondWith((async () => {
-  const cache = await caches.open(name);
   if (request.mode === 'navigate') {
-   // Accept both slash forms of prerendered routes; query parameters aren't game data.
-   const alternatives = [path, path.endsWith('/') ? path.slice(0,-1) : path+'/', path.replace(/\/$/,'')+'/index.html'];
-   for (const candidate of alternatives) {
-    if (!known.has(candidate)) continue;
-    const hit = await cache.match(candidate);
-    if (hit) {
-     // A cached slash alias may carry a different response URL or redirect metadata.
-     // Reconstruct the HTML navigation response without transport-only headers.
-     const headers = new Headers(hit.headers);
-     headers.delete('content-encoding');
-     headers.delete('content-length');
-     headers.delete('location');
-     return new Response(await hit.arrayBuffer(), {status:200,headers});
-    }
+   try {
+    const shell=await navigationShell(path,known,key=>caches.match(key,{cacheName:name}));
+    if(shell)return shell;
+   } catch(error) {
+    console.warn('Offline route read failed after retry',error);
    }
    try { return await fetch(request); }
    catch { return new Response('This page is not available offline. Reconnect and open the app.', {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}); }
   }
-  const hit = await cache.match(path);
+  const hit = await caches.match(path,{cacheName:name});
   if (hit) return hit;
   return fetch(request);
  })());
