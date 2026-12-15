@@ -1,4 +1,5 @@
 <script lang="ts">
+ import {downloadStatistics} from './csv';
  import {onDestroy} from 'svelte';
  import {base} from '$lib/base';
  import {readGame} from '$lib/personal-history/storage';
@@ -13,6 +14,14 @@
  const gradeLabels={great:'Great',best:'Best',excellent:'Excellent',good:'Good',inaccuracy:'Inaccuracies',miss:'Misses',mistake:'Mistakes',blunder:'Blunders'};
  let outcomeView=$state<'comebacks'|'lost'|'draws'|null>(null),outcomePage=$state(0);
  let outcomeGames=$derived.by(()=>outcomeView==='comebacks'?summary.comebackGames:outcomeView==='lost'?summary.lostAdvantageGames:outcomeView==='draws'?summary.savedDrawGames:[]);
+ function exportOutcomes(){
+  if(!outcomeView||!outcomeGames.length)return;
+  downloadStatistics([
+   ['Outcome group','Search ms','Game ID','Date','Opponent','Player side','Result','Ply before move','FEN','Local analysis URL'],
+   ...outcomeGames.map(g=>[outcomeView,quality,g.gameId,g.date,g.opponent,g.side,g.result,g.ply,g.fen,
+    new URL(base+'/analysis?'+new URLSearchParams({game:g.gameId,ply:String(g.ply),fen:g.fen,side:g.side}),location.origin).href])
+  ],'chess-'+outcomeView+'.csv');
+ }
  function selectOutcome(view:'comebacks'|'lost'|'draws'){outcomeView=outcomeView===view?null:view;outcomePage=0;}
  let {rows,libraryRows,revision}:{rows:LibraryRow[];libraryRows:LibraryRow[];revision:number}=$props();
  let reported=$state.raw(new Set<string>());
@@ -108,6 +117,8 @@
    <div class="metrics outcome-metrics"><button aria-pressed={outcomeView==='comebacks'} onclick={()=>selectOutcome('comebacks')}><span>Wins from disadvantage</span><strong>{summary.disadvantage.wins}</strong><small>View games</small></button><button aria-pressed={outcomeView==='lost'} onclick={()=>selectOutcome('lost')}><span>Losses from advantage</span><strong>{summary.advantage.losses}</strong><small>View games</small></button><button aria-pressed={outcomeView==='draws'} onclick={()=>selectOutcome('draws')}><span>Draws from disadvantage</span><strong>{summary.savedDrawGames.length}</strong><small>View games</small></button></div>
    {#if outcomeView}<section aria-label="Outcome game evidence"><h4>{outcomeView==='comebacks'?'Wins from disadvantage':outcomeView==='lost'?'Losses from advantage':'Draws from disadvantage'}</h4>
    <p class="muted">First qualifying position on your turn in each game. Threshold: ±2 pawns or a mate evaluation. Open the actual saved game at that position.</p>
+   {#if outcomeGames.length}<button onclick={exportOutcomes}>Export matching positions (CSV)</button>
+    <p class="muted">Includes all {outcomeGames.length} matching games and opponent names. Analysis links require this local library.</p>{/if}
    {#each outcomeGames.slice(outcomePage*20,outcomePage*20+20) as game (game.gameId)}<p><a href={base+'/analysis?'+new URLSearchParams({game:game.gameId,ply:String(game.ply),fen:game.fen,side:game.side})}>{game.date||'Undated'} · vs {game.opponent} · Review position</a></p>{:else}<p>No matching games in the current results.</p>{/each}
    {#if outcomeGames.length>20}<div class="row"><button disabled={outcomePage===0} onclick={()=>outcomePage--}>Previous</button><span>{outcomePage*20+1}–{Math.min((outcomePage+1)*20,outcomeGames.length)} of {outcomeGames.length}</span><button disabled={(outcomePage+1)*20>=outcomeGames.length} onclick={()=>outcomePage++}>Next</button></div>{/if}
    </section>{/if}

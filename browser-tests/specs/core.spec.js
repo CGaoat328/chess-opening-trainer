@@ -2357,6 +2357,13 @@ test('analytics outcome evidence follows verified reports and current filters',a
   expect(url.searchParams.get('ply')).toBe('0');
   expect(url.searchParams.get('fen')).toBe(reports.find(r=>r.gameId===id).moves[0].fenBefore);
   expect(url.searchParams.get('side')).toBe('white');
+  if(id==='synthetic-saved-draw'){
+   const pending=page.waitForEvent('download');
+   await evidence.getByRole('button',{name:'Export matching positions (CSV)'}).click();
+   const csv=await (await import('node:fs/promises')).readFile(await (await pending).path(),'utf8');
+   expect(csv).toContain(url.href);
+   expect(csv).not.toContain('synthetic-comeback');
+  }
  }
  await page.getByLabel('Year',{exact:true}).selectOption('2026');
  await expect(page.getByRole('button',{name:/Draws from disadvantage/}).locator('strong')).toHaveText('0');

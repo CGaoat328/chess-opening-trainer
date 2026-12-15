@@ -59,7 +59,7 @@
  function inspectGroup(key:string){groupSelection=key;drillPage=0;}
 
  function pct(c:Counts,metric=score){const n=metric(c);return n===null?'—':(n*100).toFixed(1)+'%';}
- function csvCell(v:unknown){let s=String(v??'');if(/^[\s]*[=+@\-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
+ import {downloadStatistics} from '$lib/statistics/csv';
  function exportCsv(search=false){
   const accountScope=identity||JSON.stringify(accounts.map(a=>[a.source,a.username]));
   const scope=[dimension,accountScope,filters.kind,filters.source,filters.speed,filters.side,filters.year,from,to,filters.mode,search?groupQuery.trim():'',population];
@@ -67,7 +67,8 @@
    ['Group','Games','Wins','Draws','Losses','Unknown','Score %','Completed','Win rate %','Group by','Accounts','Type','Source','Speed','Colour','Year','From','Through','Play mode','Group search','Population'],
    ...(search?visibleGroups:groups).map(({key,counts:c})=>[key,c.games,c.wins,c.draws,c.losses,c.unknown,pct(c),completed(c),pct(c,winRate),...scope])
   ];
-  const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='chess-statistics-'+dimension+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  downloadStatistics(lines,'chess-statistics-'+dimension+'.csv');
+ }
  async function refresh(){busy=true;error='';try{accounts=safeAccounts(readAccounts());opponents=readOpponents();if(identity&&!accounts.some(a=>JSON.stringify([a.source,a.username])===identity))identity='';games=await readLibraryIndex();libraryRevision++;}catch(e){games=[];error=String(e);}finally{busy=false;}}
  onMount(()=>{
   // refresh reads account identities synchronously before loading the library.
