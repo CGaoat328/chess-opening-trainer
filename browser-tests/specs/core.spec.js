@@ -1360,7 +1360,7 @@ test('round-robin tournament saves a pairing and derives standings from the reco
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByRole('link',{name:'Return to tournament',exact:true}).click();
  await expect(page.getByText(/1\/3 games complete/)).toBeVisible();
- await expect(page.locator('tbody tr').first().locator('td').last()).toHaveText('1');
+ await expect(page.getByRole('table',{name:'Tournament standings'}).locator('tbody tr').first().locator('[data-stat="points"]')).toHaveText('1');
  await expect(page.getByRole('link',{name:'Review',exact:true})).toHaveCount(1);
  await expect(page.getByRole('link',{name:'Set up game',exact:true})).toHaveCount(2);
  await page.reload();
