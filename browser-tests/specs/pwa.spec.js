@@ -1,4 +1,21 @@
 import {test,expect,devices,request as apiRequest} from '@playwright/test';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {dirname} from 'node:path';
+
+// Store plain JSON outside the trace archive, which can be incomplete after
+// a WebKit navigation timeout. These files contain synthetic test data only.
+async function saveEvidence(info,name,data){
+ const path=info.outputPath(name+'.json');
+ await mkdir(dirname(path),{recursive:true});
+ await writeFile(path,JSON.stringify(data,null,2));
+}
+async function offlineHttpEvidence(client,baseURL,info,name){
+ let data;
+ try{const response=await client.get(new URL('/__test_diagnostics',baseURL).href,{timeout:5000});data=await response.json();}
+ catch(error){data={diagnosticError:String(error)};}
+ try{await saveEvidence(info,name,data);}catch(error){console.warn('Could not preserve offline evidence:',String(error));}
+ return data;
+}
 
 // Restore the shared proxy even if the browser fixture was disposed by a timeout.
 // A failed offline scenario must not leave later unrelated tests disconnected.
@@ -6,6 +23,8 @@ test.afterEach(async({baseURL},info)=>{
  if(!info.title.startsWith('disconnected app '))return;
  const control=await apiRequest.newContext();
  try{
+  // The test body may time out before reaching its diagnostic finally block.
+  await offlineHttpEvidence(control,baseURL,info,'offline-http-final');
   const response=await control.post(new URL('/__test_network',baseURL).href,{headers:{'x-test-offline':'false'},timeout:10000});
   expect(response.status()).toBe(204);
  }finally{await control.dispose();}
@@ -92,22 +111,31 @@ test(title,async({page,request,baseURL})=>{
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+  // Persist the attempted route before navigation so evidence survives a timeout.
+  const journey=[];
+  const record=async(route,state,error)=>{
+   journey.push({route,state,previousURL:page.url(),...(error?{error:String(error)}:{})});
+   try{await saveEvidence(test.info(),'offline-route-journey',{withEngine,journey});}catch(e){console.warn('Could not preserve route evidence:',String(e));}
+  };
   // Newly added local-first tools must be available from the same installed cache.
   for(const [route,title] of [['cards','My cards'],['guided-learning','Guided games & notation'],['checkers-editor','Checkers editor'],['curriculum','Opening curriculum'],['backup','Backup & restore']]){
+   await record(route,'attempt');
    try{await page.goto('./'+route,{waitUntil:'domcontentloaded'});}
    catch(error){
+    await record(route,'navigation-error',error);
     await test.info().attach('offline-route-failure',{body:JSON.stringify({route,previousURL:page.url(),error:String(error)}),contentType:'application/json'});
     throw error;
    }
    await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+   await record(route,'heading-visible');
   }
  }finally{
   // Do not reuse the browser-bound request fixture during failure recovery.
   const cleanup=await apiRequest.newContext();
   try{
    try{
-    const response=await cleanup.get(new URL('/__test_diagnostics',baseURL).href,{timeout:5000});
-    await test.info().attach('offline-http-evidence',{body:JSON.stringify(await response.json()),contentType:'application/json'});
+    const data=await offlineHttpEvidence(cleanup,baseURL,test.info(),'offline-http-evidence');
+    await test.info().attach('offline-http-evidence',{body:JSON.stringify(data),contentType:'application/json'});
    }catch(error){await test.info().attach('offline-http-evidence',{body:JSON.stringify({diagnosticError:String(error)}),contentType:'application/json'});}
    expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);
   }finally{await cleanup.dispose();}

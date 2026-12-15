@@ -84,6 +84,10 @@ Inspected 9f6b9c0 full regression logs: 408 passed, 6 failed, 14 skipped. Both T
 
 50386f8 verified: 851 units (2 optional skips), zero errors and warnings, two mobile fixture cases passed, storage 20/20, offline saved moves 5/5. WebKit rollback again failed; artifact 16860146672 final capture has 223 successful HTTP 200 old-build requests, no pending and no recorded request errors. Waiting polls and snapshots disagree. Strengthen upgrade harness to require three fresh consistent waiting-worker observations, keep existing time limits, exact versions, rollback data and no-retry assertions. No app service-worker change. No-engine comparison and full regression remain in progress at inspection. Stage with 0ea31cb repairs; no deployment, sync or main merge. Release HOLD.
 
+## Final stabilization — matched offline controls
+
+50386f8 offline comparison complete: with Stockfish 3/5, without Stockfish 2/5, saved moves 5/5. Both fail with WebKit internal navigation errors, so engine startup is not necessary for failure. All five failed nested traces unreadable. Persist standalone JSON route timelines and proxy evidence in test output, including afterEach recovery, so trace corruption does not destroy diagnostic evidence. No production worker or acceptance changes. Existing 0ea31cb regression and ae1c44c lifecycle repairs retained. Remaining preflight/browser regression jobs running at inspection. No deployment, production merge or sync. Release HOLD.
+
 ## Earlier checkpoints · 14 December 2026
 
 
