@@ -1,7 +1,7 @@
 name: Offline WebKit isolation
 on:
   push:
-    branches: ['feature/competitive-handoff-guard']
+    branches: ['feature/competitive-handoff-guard', 'feature/engine-feature-lifecycle'
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,6 +36,12 @@ jobs:
       - name: Repeat original failing scenario without retries
         run: npm test -- --project=mobile-webkit --grep "disconnected app loads a book, starts Stockfish and persists checkers" --repeat-each=5 --retries=0
         working-directory: browser-tests
+      - name: Repeat offline saved-move reload without retries
+        if: always() && !cancelled()
+        run: npm test -- --project=mobile-webkit --grep "cached app survives disconnected origin and retains offline moves" --repeat-each=5 --retries=0 --output=test-results-reload
+        working-directory: browser-tests
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-reload
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -43,5 +49,7 @@ jobs:
           path: |
             browser-tests/playwright-report/
             browser-tests/test-results/
+            browser-tests/test-results-reload/
+            browser-tests/playwright-report-reload/
           if-no-files-found: warn
           retention-days: 7
