@@ -1,0 +1,49 @@
+name: Visual usability audit 02
+on:
+  push:
+    branches: [qa/visual-usability-audit-02]
+    paths:
+      - 'browser-tests/audit/**'
+      - '.github/workflows/visual-audit-02.yml'
+      - 'package.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: visual-audit-02-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BASE_PATH: /chess-opening-trainer
+      VITE_CHESS_SYNC_PILOT: '0'
+      VITE_CHESS_CLOUD_URL: ''
+      VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm install --prefix browser-tests --no-package-lock --ignore-scripts
+      - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
+      - run: npm run audit:local
+      - run: node browser-tests/audit/verify.js visual-audit-02
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chess-visual-audit-02
+          path: visual-audit-02/
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: chess-visual-audit-02-PARTIAL-diagnostics
+          path: visual-audit-02/
+          retention-days: 7
+          if-no-files-found: ignore

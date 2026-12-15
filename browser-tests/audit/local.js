@@ -4,7 +4,7 @@ export default async function local({ page, capture, press, interact, ready }) {
   const summary = name => page.locator('summary:visible').filter({ hasText: name });
   const board = page.locator('cg-board:visible');
   const status = text => page.locator('.game-status:visible').filter({ hasText: text }).first().waitFor();
-  const saved = () => page.locator('.save-feedback').getByText('Saved on this device.', { exact: true }).waitFor();
+  const saved = () => page.locator('.save-feedback').filter({ hasText: /^Saved on this device\.$/ }).waitFor();
   const pieces = () => board.locator('piece:not(.ghost)').nth(31).waitFor();
   const choose = (name, action = name, wait) => press(action, button(name), wait);
   const showBoard = async action => {
@@ -140,7 +140,7 @@ export default async function local({ page, capture, press, interact, ready }) {
   await page.locator('.game-info-list').getByText('2 plies', { exact: true }).waitFor();
   await choose('Moves', 'Return to move scoresheet');
   await press('Open finish game controls', summary('Finish game'));
-  await dialog('Agree draw and confirm', 'Agree draw', 'Both players agree to a draw?', () => button('Rematch').waitFor());
+  await dialog('Agree draw and confirm', 'Agree draw', 'Both players agree to a draw?', async () => { await button('Rematch').waitFor(); await saved(); });
   await button('Rematch').scrollIntoViewIfNeeded();
   await capture('Inspect saved result and available rematches');
   await choose('Rematch · swap colours', 'Start rematch with swapped players', async () => {
@@ -148,10 +148,13 @@ export default async function local({ page, capture, press, interact, ready }) {
     await saved();
   });
   await showBoard('Inspect swapped players on board');
+  await choose('Info', 'Confirm colour-swapped player identities');
+  await page.locator('.game-info-list dd').nth(0).filter({ hasText: 'Audit Casey' }).waitFor();
+  await page.locator('.game-info-list dd').nth(1).filter({ hasText: 'Audit Ally' }).waitFor();
+  await choose('Moves', 'Return to rematch scoresheet');
   await press('Open finish game for rematch', summary('Finish game'));
-  await dialog('Confirm White resignation', 'White resigns', 'White resigns?', () => button('Rematch').waitFor());
+  await dialog('Confirm White resignation', 'White resigns', 'White resigns?', async () => { await button('Rematch').waitFor(); await saved(); });
   await button('Rematch').scrollIntoViewIfNeeded();
   await capture('Review final result');
-  await press('Open game tools to inspect history', summary('Game tools'));
   await choose('Saved games', 'Inspect saved local game history');
 }
