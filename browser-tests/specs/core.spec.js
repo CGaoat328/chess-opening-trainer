@@ -2279,3 +2279,38 @@ test('saved account history handoff preselects imports and refreshes identities 
   await expect(page.getByRole('textbox',{name:'Username',exact:true})).not.toHaveValue('Unlisted');
  }finally{await other.close();}
 });
+
+
+test('automatic history refresh requires opt-in and only updates previously imported due accounts',async({page})=>{
+ await go(page,'accounts');
+ test.skip(!await page.evaluate(()=>!!navigator.locks),'Automatic updates deliberately require Web Locks.');
+ await page.evaluate(()=>{
+  localStorage.setItem('personal-explorer-accounts','chess.com:DueAccount\nchess.com:NewAccount\nlichess:RecentAccount');
+  localStorage.setItem('chess-import-v1:chess.com:dueaccount',JSON.stringify({archives:[],lastCompleted:Date.now()-172800000}));
+  localStorage.setItem('chess-import-v1:lichess:recentaccount',JSON.stringify({archives:[],lastCompleted:Date.now()-1000}));
+ });
+ let requests=[];
+ await page.route('https://api.chess.com/pub/player/**',async route=>{
+  requests.push(route.request().url());
+  await route.fulfill({json:{archives:[]},headers:{'access-control-allow-origin':'*'}});
+ });
+ await page.route('https://lichess.org/api/games/user/**',async route=>{
+  requests.push(route.request().url());
+  await route.fulfill({body:'',headers:{'access-control-allow-origin':'*','content-type':'application/x-ndjson'}});
+ });
+ await go(page,'my-games?import=all');
+ await page.bringToFront();
+ await page.getByText('Automatic history updates',{exact:true}).click();
+ const optIn=page.getByRole('checkbox',{name:'Automatically refresh previously imported accounts'});
+ await expect(optIn).not.toBeChecked();
+ expect(requests).toHaveLength(0);
+ await optIn.check();
+ await expect(page.getByText('Finished. 1 accounts completed · 0 failed · 0 new games saved.',{exact:true})).toBeVisible();
+ expect(requests).toEqual(['https://api.chess.com/pub/player/dueaccount/games/archives']);
+ await optIn.uncheck();
+ await go(page,'play');
+ expect(requests).toHaveLength(1);
+ await go(page,'my-games?import=all');
+ await page.getByText('Automatic history updates',{exact:true}).click();
+ await expect(page.getByRole('checkbox',{name:'Automatically refresh previously imported accounts'})).not.toBeChecked();
+});
