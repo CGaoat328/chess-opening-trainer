@@ -3,6 +3,10 @@
  let {actions,counter,counterAfter=2}:{actions:Action[];counter?:string;counterAfter?:number}=$props();
 </script>
 {#each actions as action,i (action.label)}
- <button type="button" aria-label={action.label} title={action.title??action.label} disabled={!!action.disabled} onclick={action.run}>{action.symbol}</button>
+ <button class="shared-move-control" type="button" aria-label={action.label} title={action.title??action.label} disabled={!!action.disabled} onclick={action.run}>{action.symbol}</button>
  {#if counter!==undefined&&i+1===counterAfter}<span class="history-counter">{counter}</span>{/if}
 {/each}
+
+<style>
+ @media(pointer:coarse){button.shared-move-control{min-inline-size:44px;min-block-size:44px}}
+</style>

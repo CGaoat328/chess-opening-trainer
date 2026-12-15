@@ -45,6 +45,11 @@
 @media (max-height: 480px) {
  .adaptive-board-workspace { --workspace-reserve: 190px; }
 }
+/* A phone held sideways can scroll. Do not reduce a playable square to
+   roughly 20px solely to fit every control in the first viewport. */
+@media (max-height: 480px) and (orientation: landscape) and (min-width: 600px) {
+ .adaptive-board-workspace { --workspace-edge: max(280px, calc(100dvh - var(--workspace-reserve))); }
+}
 
 /* Opt-in bounded tools panel: board and game feedback stay outside this scroll area.
    Narrow/mobile and short layouts keep ordinary page scrolling. */

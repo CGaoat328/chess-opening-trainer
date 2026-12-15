@@ -230,3 +230,26 @@ test('Home quick computer games start on the human first turn and keep the stand
  await page.locator('[aria-label="Play tools"]').getByRole('link',{name:'Chess clock',exact:true}).click();
  await expect(page).toHaveURL(/\/clock\/?$/);
 });
+
+test('responsive workspace keeps a square board and reachable controls at tablet and landscape widths',async({page},info)=>{
+ const sizes=[{width:390,height:844},{width:844,height:390},{width:820,height:1180},{width:1180,height:820},{width:640,height:800},{width:320,height:568}];
+ await page.goto('./analysis');
+ const board=page.locator('cg-board').first();
+ const controls=page.getByRole('group',{name:'Move navigation',exact:true});
+ const flip=controls.getByRole('button',{name:'Flip',exact:true});
+ await expect(board).toBeVisible();await expect(flip).toBeEnabled();
+ for(const size of sizes){
+  await page.setViewportSize(size);
+  await expect.poll(async()=>{
+   const b=await board.boundingBox();
+   return b?Math.abs(b.width-b.height):999;
+  }).toBeLessThanOrEqual(2);
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+  const b=await board.boundingBox();expect(b.width).toBeGreaterThanOrEqual(size.height===390?232:200);
+  await flip.scrollIntoViewIfNeeded();await expect(flip).toBeInViewport({ratio:1});
+  if(info.project.name==='mobile-webkit'){
+   const bounds=await flip.boundingBox();expect(bounds.width).toBeGreaterThanOrEqual(44);expect(bounds.height).toBeGreaterThanOrEqual(44);
+  }
+ }
+ await flip.click();await expect(page.locator('.cg-wrap.orientation-black').first()).toBeVisible();
+});
