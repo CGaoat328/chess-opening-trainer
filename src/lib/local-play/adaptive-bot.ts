@@ -4,8 +4,10 @@ export type StyleChoice=BotStyle|'auto';
 export const strengthPercent=(rating:number)=>Math.round(Math.max(0,Math.min(100,(rating-400)/24)));
 export const targetRating=(percent:number)=>400+24*Math.round(Math.max(0,Math.min(100,percent)));
 export function adaptiveBot(games:readonly Game[],baseline:number,style:StyleChoice,adaptive:boolean){
- const recent=games.filter(g=>g.source==='local'&&g.mode==='computer'&&g.variant!=='checkers'&&!!g.humanColor&&['1-0','0-1','1/2-1/2'].includes(g.result))
+ const seen=new Set<string>();
+ const recent=games.filter(g=>g.source==='local'&&g.mode==='computer'&&g.variant!=='checkers'&&(g.humanColor==='white'||g.humanColor==='black')&&['1-0','0-1','1/2-1/2'].includes(g.result)&&Number.isFinite(g.importedAt))
   .sort((a,b)=>b.importedAt-a.importedAt||a.id.localeCompare(b.id)).flatMap(g=>{
+   if(seen.has(g.id))return [];seen.add(g.id);
    const h=tags(g.pgn),config=readBotConfig(h);
    if(!config||h.SetUp==='1'||Math.abs(config.rating-baseline)>480)return [];
    const score=g.result==='1/2-1/2'?.5:(g.result==='1-0')===(g.humanColor==='white')?1:0;
@@ -13,7 +15,11 @@ export function adaptiveBot(games:readonly Game[],baseline:number,style:StyleCho
   }).slice(0,18);
  let rating=baseline,reason='Starting from your selected level.';
  if(adaptive&&recent.length){
-  const last=recent[0].rating,atLevel=recent.filter(g=>Math.abs(g.rating-last)<=50).slice(0,5);
+  const last=recent[0].rating;
+  const boundary=recent.findIndex(g=>Math.abs(g.rating-last)>50);
+  // A previous visit to this strength must not immediately trigger another
+  // adjustment after the player has just returned to it.
+  const atLevel=recent.slice(0,boundary===-1?5:Math.min(boundary,5));
   rating=last;
   if(atLevel.length>=3){
    const score=atLevel.reduce((n,g)=>n+g.score,0)/atLevel.length;
