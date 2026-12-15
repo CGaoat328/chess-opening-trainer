@@ -655,14 +655,14 @@ test('bot resignation records final result and cannot resume or undo as unfinish
  await expect(page.getByRole('button',{name:'Resign game'})).toBeVisible();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Resign game'}).click();
  await expect(page.getByText('Game ended: 0-1 · Resignation',{exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'Undo turn'})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Undo turn'})).toHaveCount(0);
  const saved=page.getByRole('button',{name:/chess · computer · You vs Computer · 0-1/});
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Saved games',exact:true}).click();await expect(saved).toBeVisible();
  await page.reload();await page.getByRole('button',{name:'Saved games',exact:true}).click();await expect(saved).toBeVisible();await saved.click();
  await expect(page.getByText('Game ended: 0-1 · Resignation',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Resign game'})).toHaveCount(0);
- await expect(page.getByRole('button',{name:'Undo turn'})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Undo turn'})).toHaveCount(0);
 });
 
 
@@ -1268,7 +1268,7 @@ test('casual chess clock starts paused, survives reload and records an agreed dr
  await page.getByLabel('Time control',{exact:true}).selectOption('60');
  await page.getByLabel('Increment',{exact:true}).selectOption('2');
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
- await expect(page.locator('.clock-panel')).toContainText('1:00');
+ await expect(page.locator('.workspace-player .clock-readout')).toHaveCount(2);await expect(page.locator('.workspace-player .clock-readout')).toHaveText(['1:00','1:00']);await expect(page.locator('.clock-values')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'Start / resume clock',exact:true}).click();
  await move(page,'e2','e4');
@@ -1276,8 +1276,8 @@ test('casual chess clock starts paused, survives reload and records an agreed dr
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.reload();
  await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeVisible();
- await expect(page.locator('.clock-values')).toContainText('White');
- await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();
+ await expect(page.locator('.workspace-player .clock-readout')).toHaveCount(2);await expect(page.locator('.clock-values')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toHaveCount(0);
  await page.getByText('Finish game',{exact:true}).click();
  page.once('dialog',dialog=>dialog.accept());
  await page.getByRole('button',{name:'Agree draw',exact:true}).click();
@@ -2062,7 +2062,7 @@ test('optional voice and controller switches persist independently without disab
 });
 
  test('standard chess hides opening and takebacks across reload',async({page})=>{
- await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await expect(page.locator('[aria-label="Current opening"]')).toHaveCount(0);await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();await page.reload();await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();await page.locator('.play-options').getByText('Options',{exact:true}).click();await expect(page.getByRole('button',{name:'Create position card',exact:true})).toHaveCount(0);
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await expect(page.locator('[aria-label="Current opening"]')).toHaveCount(0);await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toHaveCount(0);await page.reload();await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toHaveCount(0);await page.locator('.play-options').getByText('Options',{exact:true}).click();await expect(page.getByRole('button',{name:'Create position card',exact:true})).toHaveCount(0);
  });
 
  test('tournament draw offer survives reload and is accepted by the other side',async({page})=>{
@@ -2070,7 +2070,7 @@ test('optional voice and controller switches persist independently without disab
  });
 
  test('focus and private board layouts preserve the active position and hide secondary chrome',async({page})=>{
- await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Focus',exact:true}).click();await expect(page.getByRole('button',{name:'Exit focus',exact:true})).toBeVisible();await expect(page.locator('.app-header')).toBeHidden();await expect(page.getByRole('heading',{name:'Move scoresheet'})).toHaveCount(0);await page.getByRole('button',{name:'Exit focus',exact:true}).click();await expect(page.locator('.app-header')).toBeVisible();await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await page.locator('.play-options').getByText('Options',{exact:true}).click();await page.getByLabel('Board display',{exact:true}).selectOption('private-board');await expect(page.getByRole('button',{name:'Exit private board',exact:true})).toBeVisible();await expect(page.locator('.game-sidebar')).toHaveCount(0);await expect(page.locator('footer')).toBeHidden();await expect(page.getByRole('button',{name:'Saved games',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Exit private board',exact:true}).click();await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await go(page,'play');await expect(page.locator('cg-board')).toBeVisible();await move(page,'e2','e4');await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Focus',exact:true}).click();await expect(page.getByRole('button',{name:'Exit focus',exact:true})).toBeVisible();await expect(page.locator('.app-header')).toBeHidden();await expect(page.getByRole('heading',{name:'Move scoresheet'})).toBeVisible();await page.getByRole('button',{name:'Exit focus',exact:true}).click();await expect(page.locator('.app-header')).toBeVisible();await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();await page.locator('.play-options').getByText('Options',{exact:true}).click();await page.getByLabel('Board display',{exact:true}).selectOption('private-board');await expect(page.getByRole('button',{name:'Exit private board',exact:true})).toBeVisible();await expect(page.locator('.game-sidebar')).toHaveCount(0);await expect(page.locator('footer')).toBeHidden();await expect(page.getByRole('button',{name:'Saved games',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Exit private board',exact:true}).click();await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  });
 
 test('tournament clock continues across reload and rejected claim plays intended move',async({page})=>{
@@ -2138,7 +2138,7 @@ test('game workspace history is read-only and returns to the saved live position
  await navigation.getByRole('button',{name:'First position',exact:true}).click();
  await expect(navigation.getByText('Ply 0 / 2')).toBeVisible();
  await expect(page.locator('.chessboard .board.interactive')).toHaveCount(0);
- await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Undo turn',exact:true})).toHaveCount(0);
  await navigation.getByRole('button',{name:'Next position',exact:true}).click();
  await expect(navigation.getByText('Ply 1 / 2')).toBeVisible();
  await navigation.getByRole('button',{name:'Return to live position',exact:true}).click();
