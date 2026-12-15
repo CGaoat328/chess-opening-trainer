@@ -1,7 +1,7 @@
 name: Beta preflight
 on:
   push:
-    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability', 'feature/confirmed-quick-play', 'feature/gameplay-workspace', 'feature/simple-home-navigation', 'feature/personal-home-shortcuts', 'release/daily-use-candidate', 'release/daily-use-fixes', 'feature/gameplay-ux-subtraction', 'feature/active-game-context', 'feature/device-home-priorities', 'feature/competitive-handoff-guard', 'feature/engine-feature-lifecycle', 'feature/account-import-workflow', 'feature/automatic-history-refresh', 'feature/private-game-sync-foundation', 'release/consolidated-daily-use', 'feature/report-sync-and-analysis-queue', 'feature/verified-report-reconciliation', 'feature/private-library-read-and-analysis-workspace']
+    branches: ['feature/quick-play-entry', 'feature/visual-game-setup', 'feature/competitive-mobile-v2', 'feature/mobile-trainer-usability', 'feature/confirmed-quick-play', 'feature/gameplay-workspace', 'feature/simple-home-navigation', 'feature/personal-home-shortcuts', 'release/daily-use-candidate', 'release/daily-use-fixes', 'feature/gameplay-ux-subtraction', 'feature/active-game-context', 'feature/device-home-priorities', 'feature/competitive-handoff-guard', 'feature/engine-feature-lifecycle', 'feature/account-import-workflow', 'feature/automatic-history-refresh', 'feature/private-game-sync-foundation', 'release/consolidated-daily-use', 'feature/report-sync-and-analysis-queue', 'feature/verified-report-reconciliation', 'feature/private-library-read-and-analysis-workspace', 'feature/tactical-performance-and-coaching']
   workflow_dispatch:
 permissions:
   contents: read
