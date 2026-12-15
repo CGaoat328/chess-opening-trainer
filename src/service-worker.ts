@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { immutable, assets as files, prerendered } from "$app/manifest";
-import { navigationShell } from './lib/navigation-cache';
+import { navigationShell, cachedAsset } from './lib/navigation-cache';
 import { version } from "$app/env";
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
@@ -76,8 +76,15 @@ sw.addEventListener('fetch', event => {
    try { const response=await fetch(request);markNavigation(id,path,'network-response');return response; }
    catch { markNavigation(id,path,'network-failed');return new Response('This page is not available offline. Reconnect and open the app.', {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}); }
   }
-  const hit = await caches.match(path,{cacheName:name});
-  if (hit) return hit;
+  // A transient cache disconnect should not prevent a known script or book
+  // from loading. Keep version isolation and the unmodified response stream.
+  try {
+   const hit=await cachedAsset(new URL(path,sw.location.origin).href,key=>caches.match(key,{cacheName:name}));
+   if(hit?.ok)return hit;
+  } catch(error) {
+   console.warn('Offline asset lookup failed after retry',error);
+  }
+  // Online recovery is possible even when CacheStorage is unavailable.
   return fetch(request);
  })());
 });

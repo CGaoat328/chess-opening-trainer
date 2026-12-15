@@ -96,6 +96,10 @@ Inspected 9f6b9c0 full regression logs: 408 passed, 6 failed, 14 skipped. Both T
 
 0850857 focused regression 8/8, installed upgrade 2/2 (first successful WebKit rollback with expanded timed record assertions), 851 units, preflight and storage passed. Engine navigation 4/5, saved moves 5/5; no-engine and fourth regression shard still running at inspection. Downloaded actual engine artifact: failed Cards navigation never reached the proxy; only probe and two worker script requests, no pending requests. Add opt-in CI-only in-memory worker milestones and bounded post-journey diagnostic retrieval to clarify whether the navigation reaches cache handling or fails after shell creation. No behavior change intended, no persistent storage, no extra navigation or retries; production flag defaults disabled. Stage independently, retain existing candidate runs. No deployment, sync or main merge. Release HOLD.
 
+## Final stabilization — static asset cache resilience
+
+0850857 full regression 416 passed, 14 skipped, zero failed; both upgrade/rollback tests passed, focused 8/8, preflight and storage green. 764d65d integrated worker diagnostics; exact-head units/build, storage, focused and saved-move checks passed at inspection; other workflows active. Source inspection identified an independent resilience gap: known non-navigation asset cache lookup rejection previously aborted the fetch even online. Add one bounded 250ms retry on rejected lookup only, absolute cache key, current-version cache restriction, original streaming response, normal network fallback on persistent failure/miss. No body buffering for WASM, no stale-cache fallback, no change to install/activate, no retry of browser test or network request. Three unit cases cover recovery, miss, persistent failure. This is an unvalidated repair for a concrete code path, not an established cause of the intermittent hard-navigation errors. Stage independently; preserve in-progress CI and release HOLD. No deployment, production merge or sync.
+
 ## Earlier checkpoints · 14 December 2026
 
 

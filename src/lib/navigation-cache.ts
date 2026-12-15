@@ -25,3 +25,16 @@ export async function navigationShell(path:string, known:ReadonlySet<string>,
   }
  }
 }
+
+// Known immutable/static assets use their original streaming Response. Retry
+// only a rejected lookup, not a missing entry or a failed network request.
+// In particular, do not buffer Stockfish WASM or substitute HTML for scripts.
+export async function cachedAsset(key:string,
+ match:(key:string)=>Promise<Response|undefined>,
+ wait:(ms:number)=>Promise<void>=ms=>new Promise(resolve=>setTimeout(resolve,ms))):Promise<Response|undefined>{
+ try{return await match(key);}
+ catch{
+  await wait(250);
+  return match(key);
+ }
+}
