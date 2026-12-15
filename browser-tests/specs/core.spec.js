@@ -2427,3 +2427,23 @@ test('same-tab analysis review transfer retains selected position on reload and 
  await expect(page).toHaveURL(/\/analysis$/);
  await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
 });
+
+test('player-specific computer setup keeps selected identity through a saved game',async({page})=>{
+ await go(page,'players');
+ await page.getByLabel('Player name',{exact:true}).fill('Alex');
+ await page.getByRole('button',{name:'Add player',exact:true}).click();
+ await expect(page.locator('.players')).toContainText('Alex');
+ await go(page);
+ await page.getByRole('link',{name:'Play computer',exact:true}).click();
+ const profile=page.getByLabel('Playing profile',{exact:true});
+ await expect(profile).toHaveValue('');
+ const selected=await profile.locator('option').filter({hasText:'Alex'}).getAttribute('value');
+ expect(selected).toBeTruthy();
+ await profile.selectOption(selected);
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await expect(page.locator('.player-strip.own')).toContainText('Alex');
+ await page.reload();
+ await expect(page.locator('.player-strip.own')).toContainText('Alex');
+ await expect(page.locator('.player-strip.opponent')).toContainText('Computer');
+});

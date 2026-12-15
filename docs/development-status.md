@@ -26,6 +26,10 @@ Reuses a small shared button renderer across Analysis, Review, Train and local P
 
 Targeted Analysis, Review and Train handoffs use bounded sessionStorage slots and opaque URL tokens, leaving the older in-memory API for other callers. A practice transfer verifies legal moves, SAN, continuity and the exact destination FEN; Review uses the displayed exploration path rather than the recorded-game prefix. Ordinary training and a transferred practice use separate checkpoint slots. Trainer-to-Review invalidates pending work without resetting the session, and explicit return uses its checkpoint. Analysis return uses the existing history snapshot/recovery draft; Review-to-Train return preserves the recorded game and selected anchor (not the transient engine excursion). Only the latest transfer of each kind is retained, within the same tab; missing tokens show an error, not a different game. No cross-device promise, sync, deployment or production change. Added six unit cases and focused browser coverage. Exact-head validation pending.
 
+## Batch 4D — player-specific computer opponents
+
+Adaptation now filters completed bot evidence by the explicit human-side stable local profile ID before choosing strength or style. Guests, old unlinked games, non-computer games, wrong-side IDs and ambiguous records are excluded; no guessed attribution or retroactive reassignment. Per-profile bot preferences replace the device-global preference for this path. Quick and detailed chess setup allow an explicit profile choice; guest is the default, with manual strength/style only. Save the selected profile on the human side using existing player references, retain it on resume/rematch, and prevent renaming computer-game identity mid-game. No schema change; local only, no authentication or remote family sync. Checkers bot adaptation is unchanged. Three unit tests and one browser identity scenario added; exact-head validation pending. Keep working on independent usability tasks when CI/release blockers persist; track and revisit unresolved gates before release. No deployment, merge to main or sync activation.
+
 ## Earlier checkpoints · 14 December 2026
 
 

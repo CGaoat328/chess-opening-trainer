@@ -1,5 +1,6 @@
 import {tags,type Game} from '$lib/personal-history/history';
 import {BOT_STYLES,readBotConfig,type BotStyle} from './chess-bot';
+import {validPlayerId} from '$lib/players/model';
 export type StyleChoice=BotStyle|'auto';
 export const strengthPercent=(rating:number)=>Math.round(Math.max(0,Math.min(100,(rating-400)/24)));
 export const targetRating=(percent:number)=>400+24*Math.round(Math.max(0,Math.min(100,percent)));
@@ -36,4 +37,19 @@ export function adaptiveBot(games:readonly Game[],baseline:number,style:StyleCho
   chosen=ranked[0].id;
  }
  return {rating,style:chosen,reason,samples:recent.length};
+}
+
+// Identity is the human-side stable profile ID, never a display name or
+// the device's aggregate game history. Anonymous/legacy games are excluded.
+export function playerBotGames(games:readonly Game[],playerId:string):Game[]{
+ if(!validPlayerId(playerId))return [];
+ return games.filter(g=>g.source==='local'&&g.mode==='computer'&&g.variant!=='checkers'&&
+  (g.humanColor==='white'?g.whitePlayerId===playerId&&!g.blackPlayerId:
+   g.humanColor==='black'?g.blackPlayerId===playerId&&!g.whitePlayerId:false));
+}
+export function playerAdaptiveBot(games:readonly Game[],playerId:string,baseline:number,style:StyleChoice,adaptive:boolean){
+ return adaptiveBot(playerBotGames(games,playerId),baseline,style,adaptive&&!!playerId);
+}
+export function botPreferenceKey(playerId:string):string|null{
+ return validPlayerId(playerId)?'oct:bot-setup-player-v1:'+playerId:null;
 }
