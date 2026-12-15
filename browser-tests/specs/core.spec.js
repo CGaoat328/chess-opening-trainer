@@ -2472,3 +2472,27 @@ test('simplified navigation hides secondary shortcuts without removing tools or 
  await preferences.getByRole('button',{name:'Show all categories',exact:true}).click();
  await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Connect',exact:true})).toHaveCount(1);
 });
+
+test('Train past positions do not permit live hints or takebacks',async({page})=>{
+ const key='oct:train:checkpoint:v1';
+ await go(page);
+ await page.evaluate(key=>{
+  sessionStorage.setItem(key,JSON.stringify({
+   version:1,root:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+   fen:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+   moves:['e2e4','e7e5'],basePly:0,opening:'',variation:'',mode:'play',manualSide:'white',userSide:'white',
+   practiceLabel:null,elo:1200,variability:0,pin:null,pinName:null,feedback:[{ply:0,label:'1.',san:'e4',badge:'good'}],
+   hint:null,takebacks:0,reversed:false,viewPly:0
+  }));
+ },key);
+ await go(page,'train');
+ await expect(page.getByText('Training session resumed.',{exact:true})).toBeVisible();
+ const hint=page.getByRole('button',{name:'Hint',exact:true}).filter({visible:true});
+ const undo=page.getByRole('button',{name:'Take back',exact:true}).filter({visible:true});
+ await expect(hint).toBeDisabled();await expect(undo).toBeDisabled();
+ await page.getByRole('button',{name:'Back to live',exact:true}).filter({visible:true}).click();
+ await expect(hint).toBeEnabled();await expect(undo).toBeEnabled();
+ await undo.click();
+ await expect.poll(()=>page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)).moves.length,key)).toBe(0);
+ await expect(page.getByText('Takebacks: 1',{exact:true})).toBeVisible();
+});

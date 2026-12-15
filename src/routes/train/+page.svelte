@@ -179,6 +179,7 @@
    persist();
    alive=false;
    trainer.invalidate();
+   void engine.releaseWhenIdle();
    stop();
    window.removeEventListener('pagehide',persist);
   };
@@ -670,7 +671,7 @@
 					<button
 						class="btn btn-secondary"
 						onclick={() => trainer.showHint()}
-						disabled={trainer.phase !== 'userTurn' || trainer.hintLoading}
+						disabled={!viewingLive || trainer.phase !== 'userTurn' || trainer.hintLoading}
 					>
 						{trainer.hintLoading ? 'Hint…' : 'Hint'}
 					</button>
@@ -678,7 +679,7 @@
 				<button
 					class="btn {trainer.retrySuggested ? 'retry' : 'btn-secondary'}"
 					onclick={() => trainer.takeBack()}
-					disabled={!trainer.canTakeBack}
+					disabled={!viewingLive || !trainer.canTakeBack}
 				>
 					{trainer.retrySuggested ? 'Undo & retry' : 'Take back'}
 				</button>
@@ -887,6 +888,8 @@
 			</p>
 
    {#if trainer.hint}<p role="status">{trainer.hint.source==='book'?'Opening book hint':'Engine hint'}</p>{/if}
+   {#if trainer.hintError}<p role="alert">{trainer.hintError}</p>{/if}
+   {#if trainer.failedGrades.length}<div role="group" aria-label="Interrupted move feedback"><p>Some move feedback is unavailable. Continue playing or retry it.</p>{#each trainer.failedGrades as ply (ply)}<button onclick={()=>trainer.retryGrade(ply)}>Retry feedback for {game.history[ply]?.san}</button>{/each}</div>{/if}
    {#if restoredSession}<p role="status">Training session resumed.</p>{/if}
    {#if trainer.takebacks}<p>Takebacks: {trainer.takebacks}</p>{/if}
    {#if trainer.computerError}<p role="alert">{trainer.computerError}</p><button onclick={()=>trainer.retryComputer()}>Retry computer turn</button>{/if}
