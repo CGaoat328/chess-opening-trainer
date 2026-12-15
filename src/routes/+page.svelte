@@ -53,6 +53,9 @@
   {path:'/cards',name:'My cards',description:'Review saved positions and custom puzzles'},
   {path:'/bulk-analysis',name:'My insights',description:'Find recurring mistakes and preparation gaps'}
  ];
+ // The directory has one browsable entry per destination. Search and pins are intentional alternate paths.
+ const priorityLibraryPaths=new Set<string>(library.map(item=>item.path));
+ const remainingGroups=navigation.slice(1).map(group=>({...group,links:group.links.filter(link=>!priorityLibraryPaths.has(link.path))})).filter(group=>group.links.length);
 </script>
 
 <section class="home">
@@ -96,6 +99,8 @@
     <span class="chevron" aria-hidden="true">›</span>
    </a>
   {/each}
+  <a class="task device-mobile" href={base+'/community'}><span class="symbol" aria-hidden="true">♙</span><span class="task-copy"><strong>Community</strong><span>Friends, family and shared games</span></span></a>
+  <a class="task device-desktop" href={base+'/tournaments'}><span class="symbol" aria-hidden="true">♜</span><span class="task-copy"><strong>Tournaments</strong><span>Pairings, results and standings</span></span></a>
  </div>
  {#if shortcuts.length}
  <section class="pinned-home" aria-label="Pinned tools">
@@ -119,16 +124,16 @@
    {#if shortcutNotice}<p role="status">{shortcutNotice}</p>{/if}
   </details>
   <section class="tool-search" aria-label="Find tools"><label for="tool-query">Find a tool</label><input id="tool-query" type="search" bind:value={query} placeholder="Try clock, checkers, puzzles, backup…"/>{#if query.trim()}<p role="status">{results.length} matching tools</p><div class="library-links">{#each results as item (item.path)}<a href={playEntry(item.path)}><strong>{item.label}</strong><span>{item.group} · {item.description}</span></a>{:else}<p>No matching tool. Try a different word.</p>{/each}</div>{/if}</section>
-  <div class="directory-priority">
+  {#if !query.trim()}<div class="directory-priority">
    <section aria-label="Your chess library"><h2>Your library</h2><div class="directory-links">{#each library as item}<a href={playEntry(item.path)}>{item.name}</a>{/each}</div></section>
-   <section aria-label="Play tools"><h2>Play tools</h2><div class="directory-links">{#each navigation[0].links as link}<a href={playEntry(link.path)}>{link.label}</a>{/each}</div></section>
+   <section aria-label="Play tools"><h2>Play tools</h2><div class="directory-links">{#each navigation[0].links.filter(link=>link.path!=='/play') as link}<a href={playEntry(link.path)}>{link.label}</a>{/each}</div></section>
   </div>
   <section class="opponent-starts" aria-label="More game choices"><h2>More game choices</h2><div class="opponent-links"><a href={base+'/play#setup=chess&opponent=computer'}><strong>Chess vs computer</strong><span>Choose rating and style</span></a><a href={base+'/play#setup=checkers&opponent=computer'}><strong>Checkers vs computer</strong><span>Choose side and level</span></a></div></section>
   <div class="shortcuts" aria-label="Other quick starts">
    <a href={base+'/play#confirm=chess'} aria-label="Play chess"><span class="shortcut-icon" aria-hidden="true">♔</span><strong>Play chess</strong><small>Two players</small></a>
    <a href={base+'/play#confirm=checkers'} aria-label="Play checkers"><span class="shortcut-icon" aria-hidden="true">⛂</span><strong>Play checkers</strong><small>Two players</small></a>
   </div>
-  <div class="groups">{#each navigation.slice(1) as group}<section aria-label={group.name+' tools'}><h2>{group.name}</h2>{#each group.links as link}<a href={playEntry(link.path)}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>
+  <div class="groups">{#each remainingGroups as group}<section aria-label={group.name+' tools'}><h2>{group.name}</h2>{#each group.links as link}<a href={playEntry(link.path)}><strong>{link.label}</strong><span>{link.description}</span></a>{/each}</section>{/each}</div>{/if}
  </details>
  <p class="local-note">Your library is stored on this device. <a href={base+'/backup'}>Backup &amp; transfer</a></p>
 </section>
@@ -199,4 +204,12 @@
 .directory-links{display:grid;gap:4px}.directory-links a{min-height:44px;display:flex;align-items:center;padding:6px 9px;border:1px solid var(--border);border-radius:6px;text-decoration:none;color:var(--text);font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .directory-links a:hover{background:var(--panel-raised)}
 @media(max-width:640px){.intro{gap:6px;margin-bottom:8px}.intro h1{font-size:21px}.intro p{display:none}.intro-actions .settings{font-size:13px;padding:7px 9px}.quick-play-home{padding:10px;gap:6px;margin-bottom:10px}.home .essentials a{min-height:64px}.home .tasks .task{min-height:52px}.home .directory{scroll-margin-top:8px}}
+/* Device-specific defaults, not restrictions. The full directory stays available. */
+.home .tasks .device-desktop{display:none}
+@media(min-width:1200px){
+ .home .tasks{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .home .tasks .device-mobile{display:none}
+ .home .tasks .device-desktop{display:flex;grid-column:auto}
+}
+@media(max-width:1199px){.home .tasks .device-mobile{grid-column:1/-1}}
 </style>

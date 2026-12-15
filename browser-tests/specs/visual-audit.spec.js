@@ -206,3 +206,28 @@ test('visual audit: active game keeps unrelated controls collapsed and accessibl
  await page.reload();await expect(page.locator('cg-board')).toBeVisible();await expect(menu).not.toHaveAttribute('open','');
  await expect(page.getByRole('button',{name:'New game',exact:true})).toBeHidden();
 });
+
+test('visual audit: device-specific Home priorities and unique tool directory',async({page},info)=>{
+ await page.goto('/chess-opening-trainer/');
+ const home=page.locator('.home'),activities=home.locator('[aria-label="Main activities"]');
+ const community=activities.getByRole('link',{name:/Community/});
+ const tournaments=activities.getByRole('link',{name:/Tournaments/});
+ // Use actual viewport width, matching the CSS layout breakpoint.
+ const wide=await page.evaluate(()=>innerWidth>=1200);
+ await expect(wide?tournaments:community).toBeVisible();
+ await expect(wide?community:tournaments).toBeHidden();
+ await capture(page,info,'device-home-priority');
+ await home.locator('.intro-actions button').click();
+ const directory=home.locator('details.directory');
+ await expect(directory.getByRole('link',{name:/Community/})).toBeVisible();
+ await expect(directory.getByRole('link',{name:/Tournaments/})).toBeVisible();
+ const hrefs=await directory.locator('a:visible').evaluateAll(links=>links.map(link=>link.getAttribute('href')));
+ expect(hrefs.length).toBe(new Set(hrefs).size);
+ await capture(page,info,'device-home-directory');
+ await directory.getByLabel('Find a tool',{exact:true}).fill('statistics');
+ await expect(directory.locator('.directory-priority')).toHaveCount(0);
+ await expect(directory.locator('.groups')).toHaveCount(0);
+ await expect(directory.getByRole('link',{name:/Statistics Results/})).toBeVisible();
+ await directory.getByLabel('Find a tool',{exact:true}).fill('');
+ await expect(directory.locator('.directory-priority')).toBeVisible();
+});
