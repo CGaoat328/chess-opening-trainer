@@ -100,3 +100,22 @@ export const assignHistoricalPlayers=coordinated(async(expected:Game,refs:Player
   tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(reason??tx.error??Error('Player assignment aborted'));tx.onerror=()=>reject(reason??tx.error);
  });}finally{db.close();}
 });
+
+
+// Insert-only synchronization handoff. Do not use saveGames here: it may
+// enrich an existing provider record. A concurrent import wins without mutation.
+export const insertMissingImportedGames=coordinated(async(games:Game[])=>{
+ if(games.length>20||new Set(games.map(g=>g.id)).size!==games.length||games.some(g=>!g.id||!['chess.com','lichess','pgn'].includes(g.source)||g.variant!=='chess'||!['1-0','0-1','1/2-1/2'].includes(g.result)))throw Error('Invalid imported game batch');
+ if(!games.length)return {added:[] as string[],existing:[] as string[]};
+ const db=await openDb();
+ try{return await new Promise<{added:string[];existing:string[]}>((resolve,reject)=>{
+  const tx=db.transaction('games','readwrite'),store=tx.objectStore('games'),added:string[]=[],existing:string[]=[];
+  for(const game of games){
+   const q=store.getKey(game.id);
+   q.onsuccess=()=>{if(q.result===undefined){store.add(game);added.push(game.id);}else existing.push(game.id);};
+  }
+  tx.oncomplete=()=>resolve({added,existing});
+  tx.onabort=()=>reject(tx.error??Error('Import reconciliation aborted'));
+  tx.onerror=()=>reject(tx.error??Error('Import reconciliation failed'));
+ });}finally{db.close();}
+});
