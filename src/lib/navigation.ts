@@ -13,11 +13,26 @@ export function activityLabel(path:string){
  for(const group of navigation)for(const link of group.links)if(link.path===path)return link.label;
 }
 
+// Search vocabulary is separate from navigation labels, so alternate terms
+// locate an existing workspace without introducing additional destinations.
+const aliases:Record<string,string>={
+ '/play':'play computer bot opponent offline local checkers draughts quick game',
+ '/checkers-review':'draughts checkers analysis review practice retry mistake tactics PDN',
+ '/checkers-editor':'draughts checkers custom position setup FEN',
+ '/bulk-analysis':'stockfish game review analysis queue batch engine insights',
+ '/personal-puzzles':'tactics mistakes puzzles blunders exercises',
+ '/repertoire':'opening preparation lines variations recall gaps',
+ '/players':'family contact individual progression aliases player',
+ '/tournaments':'round robin standings pairings tiebreak competition',
+ '/backup':'export restore recovery data transfer',
+ '/accounts':'chess.com lichess usernames identities',
+ '/rooms':'TV remote controller shared room'
+};
 /** Search existing destinations without renaming routes or duplicating navigation. */
 export function findTools(query:string){
  const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
  return navigation.flatMap(group=>group.links.map(link=>({...link,group:group.name}))).filter(link=>{
-  const haystack=[link.label,link.description,link.path,link.group].join(' ').toLowerCase();
+  const haystack=[link.label,link.description,link.path,link.group,aliases[link.path]??''].join(' ').toLowerCase();
   return terms.every(term=>haystack.includes(term));
  });
 }
