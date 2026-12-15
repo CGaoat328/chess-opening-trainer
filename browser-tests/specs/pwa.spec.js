@@ -31,9 +31,9 @@ async function offlineWorkerEvidence(page,info){
  finally{clearTimeout(timer);}
  try{await saveEvidence(info,'offline-worker-evidence',data);}catch(error){console.warn('Could not preserve worker evidence:',String(error));}
 }
-async function offlineHttpEvidence(client,baseURL,info,name){
+async function offlineHttpEvidence(client,info,name){
  let data;
- try{const response=await client.get(new URL('/__test_diagnostics',baseURL).href,{timeout:5000});data=await response.json();}
+ try{const response=await client.get('http://127.0.0.1:4179/__test_diagnostics',{timeout:5000});data=await response.json();}
  catch(error){data={diagnosticError:String(error)};}
  try{await saveEvidence(info,name,data);}catch(error){console.warn('Could not preserve offline evidence:',String(error));}
  return data;
@@ -41,13 +41,13 @@ async function offlineHttpEvidence(client,baseURL,info,name){
 
 // Restore the shared proxy even if the browser fixture was disposed by a timeout.
 // A failed offline scenario must not leave later unrelated tests disconnected.
-test.afterEach(async({baseURL},info)=>{
+test.afterEach(async({},info)=>{
  if(!info.title.startsWith('disconnected app '))return;
  const control=await apiRequest.newContext();
  try{
   // The test body may time out before reaching its diagnostic finally block.
-  await offlineHttpEvidence(control,baseURL,info,'offline-http-final');
-  const response=await control.post(new URL('/__test_network',baseURL).href,{headers:{'x-test-offline':'false'},timeout:10000});
+  await offlineHttpEvidence(control,info,'offline-http-final');
+  const response=await control.post('http://127.0.0.1:4179/__test_network',{headers:{'x-test-offline':'false'},timeout:10000});
   expect(response.status()).toBe(204);
  }finally{await control.dispose();}
 });
@@ -89,7 +89,7 @@ test(title,async({page,request,baseURL})=>{
  test.setTimeout(180000);
  await page.goto('./');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
- const control=new URL('/__test_network',baseURL).href;
+ const control='http://127.0.0.1:4179/__test_network';
  expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
  try{
   await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
@@ -157,7 +157,7 @@ test(title,async({page,request,baseURL})=>{
   const cleanup=await apiRequest.newContext();
   try{
    try{
-    const data=await offlineHttpEvidence(cleanup,baseURL,test.info(),'offline-http-evidence');
+    const data=await offlineHttpEvidence(cleanup,test.info(),'offline-http-evidence');
     await test.info().attach('offline-http-evidence',{body:JSON.stringify(data),contentType:'application/json'});
    }catch(error){await test.info().attach('offline-http-evidence',{body:JSON.stringify({diagnosticError:String(error)}),contentType:'application/json'});}
    expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);
@@ -216,7 +216,7 @@ test('temporary database disconnect retries once and a lasting outage remains vi
 test('disconnected app imports a local PGN and preserves it on reload',async({page,request,baseURL})=>{
  await page.goto('./my-games');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
- const control=new URL('/__test_network',baseURL).href;
+ const control='http://127.0.0.1:4179/__test_network';
  expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
  await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
   await page.locator('input[type=file]').setInputFiles({
@@ -462,7 +462,7 @@ test('disconnected app recovers from an opaque worker script error with a real e
  await page.goto('./analysis');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- const control=new URL('/__test_network',baseURL).href;
+ const control='http://127.0.0.1:4179/__test_network';
  expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
  await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
  await page.getByRole('button',{name:'Engine',exact:true}).click();

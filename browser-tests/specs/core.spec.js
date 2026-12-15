@@ -186,8 +186,8 @@ test('cached app survives disconnected origin and retains offline moves',async({
  await go(page,'play');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- const control='http://127.0.0.1:4174/__test_network';
- await request.post(control,{headers:{'x-test-offline':'true'}});
+ const control='http://127.0.0.1:4179/__test_network';
+ expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
  try{
   // A separate uncached HTTP request must actually fail. The controlled page
   // should still reload using the service worker, with HTTP cache disabled by proxy.
