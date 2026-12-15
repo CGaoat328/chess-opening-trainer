@@ -1,7 +1,7 @@
 name: V1 installed-app upgrade acceptance
 on:
   push:
-    branches: ['test/v1-upgrade-acceptance']
+    branches: ['test/v1-upgrade-acceptance', 'release/v1-consolidated']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 35
     env:
       UPGRADE_OLD_SHA: '7d7f4e5a7135f2d2b2c78ffb898adc86ee3de454'
-      UPGRADE_NEXT_SHA: '49a358b1230017824134ea0e1faeaf41b6701bfc'
+      UPGRADE_NEXT_SHA: ${{ github.sha }}
       VITE_CHESS_SYNC_PILOT: '0'
       VITE_CHESS_CLOUD_URL: ''
       VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4.4.0
         with:
-          node-version: '26'
+          node-version: '24'
           cache: npm
           cache-dependency-path: |
             upgrade-old/package-lock.json
