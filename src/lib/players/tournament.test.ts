@@ -45,3 +45,26 @@ describe('local round-robin',()=>{
   expect(()=>parsePairing(JSON.stringify({plan,fixture:999}))).toThrow();
  });
 });
+
+it('reports round progress and byes without awarding bye points',()=>{
+ const status=tournamentStatus(plan,[game(plan,0,'1-0')]);
+ expect(status.rounds.map(r=>r.completed)).toEqual([1,0,0]);
+ expect(status.rounds.every(r=>r.byes.length===1)).toBe(true);
+ expect(status.standings.reduce((sum,s)=>sum+s.points,0)).toBe(1);
+ expect(status.standings.map(s=>s.rank)).toEqual([1,2,2]);
+});
+it('calculates informational SB from opponent points without breaking shared ranks',()=>{
+ const rows=fixtures(plan).map(f=>game(plan,f.index,'1/2-1/2'));
+ const s=tournamentStatus(plan,rows);
+ expect(s.standings.map(p=>[p.rank,p.sonnebornBerger])).toEqual([[1,1],[1,1],[1,1]]);
+ const conflict=tournamentStatus(plan,[...rows,{...rows[0],id:'local:duplicate'}]);
+ expect(conflict.standings.every(p=>p.sonnebornBerger===null)).toBe(true);
+});
+it('uses the checkers result convention for informational SB',()=>{
+ const t={...plan,kind:'checkers' as const};
+ const rows=fixtures(t).map(f=>game(t,f.index,'1/2-1/2'));
+ rows[0]=game(t,0,'1-0');
+ const s=tournamentStatus(t,rows),winner=s.standings.find(p=>p.id===rows[0].blackPlayerId)!;
+ expect(winner.points).toBe(1.5);
+ expect(winner.sonnebornBerger).toBe(1);
+});
