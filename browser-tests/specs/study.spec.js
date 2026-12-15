@@ -44,7 +44,14 @@ test('review transfers a full repeating line for independent analysis',async({pa
  await page.getByRole('button',{name:'End of line'}).click();
  await expect(page.getByText(/Threefold repetition/)).toBeVisible();
  await page.getByRole('button',{name:'Review line'}).click();
- await page.locator('button[title="End"]:visible').first().click();
+ const nav=page.getByRole('group',{name:'Move navigation',exact:true});
+ // The selected analysis ply is now preserved on entry to Review.
+ // Exercise the same complete repeating line from its beginning to its end.
+ await expect(nav.getByRole('button',{name:'End',exact:true})).toBeDisabled();
+ await nav.getByRole('button',{name:'Start',exact:true}).click();
+ await expect(nav.getByRole('button',{name:'Start',exact:true})).toBeDisabled();
+ await nav.getByRole('button',{name:'End',exact:true}).click();
+ await expect(nav.getByRole('button',{name:'End',exact:true})).toBeDisabled();
  const pending=page.waitForEvent('popup');
  await page.getByRole('link',{name:/Explore from here/}).click();
  const copy=await pending;

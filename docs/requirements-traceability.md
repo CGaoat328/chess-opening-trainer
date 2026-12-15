@@ -1,5 +1,7 @@
 # Integrated candidate traceability · 13 December 2026
 
+> **15 December V1 reconciliation:** [Current V1 feature inventory and acceptance](v1-feature-inventory.md) supersedes this register's historical validation status for release decisions. Original product IDs and earlier evidence are retained.
+
 [Approved direction](functional-specification.md) · [Original requirements and provenance](product-requirements.md) · [Integration evidence](assignment-02.md) · [Release gates](release-acceptance.md) · [Physical checklist](physical-acceptance.md)
 
 This register updates the earlier source audit for draft #21. Each product ID maps to the acceptance row that supplies its implementation, files, automation, physical gate and dependencies. Extra rows cover work outside those journeys. Use the narrower product status where a scenario spans multiple requirements.

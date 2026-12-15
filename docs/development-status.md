@@ -60,6 +60,10 @@ Reviewed existing Play/Analysis/Train/Review layout, shared board geometry, Play
 
 Latest combined preflight and storage integration passed on 145bbda; both WebKit offline/upgrade jobs failed and full regression was still running at inspection. Stop the stale tab clock and bot on an optimistic save conflict, discard queued writes after conflict, prevent new writes/result changes, and retain existing allowed notation recovery. Add a two-tab UI regression for conflicting moves. Extend installed-origin acceptance to compare clock, result, identity and mode metadata and create a paused timed computer game only in the new build; read-only older-build rollback must preserve its record, then re-upgrade must restore paused clock values. This does not certify actively playing or importing that record on older builds (known incompatible); do not resume it on legacy code. Add merge-plan coverage for clock conflicts and explain active same-tab checkpoint exclusions on Backup. All new tests unrun; preserve original upgrade/version assertions. No schema change, main merge, deployment or sync. Continue independent work; release HOLD.
 
+## Batch 5F — requirements reconciliation and release handoff
+
+Added [V1 feature inventory](v1-feature-inventory.md) with current-scope product crosswalk, exact-head evidence, all batch dispositions and mandatory next gates. 145bbda preflight passed 845 units (2 skips), 0 errors/10 warnings, 156 competitive browser passes (2 skips), 14 import passes; storage passed. Offline engine/navigation 4/5 and WebKit upgrade failed; full regression shards 2 and 4 failed a stale End-button click in the repeating-line Review test, shard 1 passed and shard 3 remained running at inspection. Corrected that journey to verify the restored final ply, navigate Start then End and retain original popup repetition/8-ply assertions. Latest staged changes remain unvalidated. No physical testing, real imports or deployment. Release HOLD. Return to failed gates; do not block independent safe work or declare implementation equivalent to acceptance.
+
 ## Earlier checkpoints · 14 December 2026
 
 

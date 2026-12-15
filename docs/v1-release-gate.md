@@ -1,6 +1,6 @@
 # V1.0 release gate — consolidated candidate
 
-Status: HOLD. Candidate branch release/v1-consolidated begins at PR #60 9dce634, which includes the integrated Codex recovery work from PR #57 and subsequent adaptive bots, repertoire, tournament, contact and checkers features. PR #56 is retained as an independent recovery baseline; do not merge its full tree over the development lineage. Compare any remaining recovery commits before transferring them. No production changes or hosted data access.
+Status: HOLD. See [current V1 feature inventory and acceptance](v1-feature-inventory.md) for the 15 December reconciliation, latest verified baseline and outstanding blockers. Candidate branch release/v1-consolidated begins at PR #60 9dce634, which includes the integrated Codex recovery work from PR #57 and subsequent adaptive bots, repertoire, tournament, contact and checkers features. PR #56 is retained as an independent recovery baseline; do not merge its full tree over the development lineage. Compare any remaining recovery commits before transferring them. No production changes or hosted data access.
 
 ## Exact-head acceptance
 
