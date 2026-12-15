@@ -43,6 +43,16 @@ export class Engine {
 		this.listeners.clear();
 	}
 
+	/** Release the WASM heap once existing work drains. A new owner can
+	 * supersede this request by queuing a search before the drain completes. */
+	async releaseWhenIdle(): Promise<void> {
+		const tail = this.chain;
+		await tail;
+		if (tail === this.chain && !this.failures.size && this.worker) {
+			this.reset(new Error('Stockfish released'));
+		}
+	}
+
 	init(): Promise<void> {
 		if (this.initPromise) return this.initPromise;
 		let worker: Worker;
