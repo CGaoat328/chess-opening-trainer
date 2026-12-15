@@ -1,7 +1,9 @@
 name: Offline WebKit isolation
 on:
   push:
-    branches: ['feature/competitive-handoff-guard']
+    branches:
+      - feature/competitive-handoff-guard
+      - feature/engine-feature-lifecycle
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,12 +11,21 @@ concurrency:
   group: offline-isolation-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  disconnected-engine-navigation:
+  offline:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: engine-navigation
+            grep: disconnected app loads a book, starts Stockfish and persists checkers
+          - scenario: saved-move-reload
+            grep: cached app survives disconnected origin and retains offline moves
+    name: Offline ${{ matrix.scenario }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -33,13 +44,15 @@ jobs:
           VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
       - run: npm install --no-package-lock --ignore-scripts
         working-directory: browser-tests
-      - name: Repeat original failing scenario without retries
-        run: npm test -- --project=mobile-webkit --grep "disconnected app loads a book, starts Stockfish and persists checkers" --repeat-each=5 --retries=0
+      - name: Repeat offline scenario five times without retries
+        run: npm test -- --project=mobile-webkit --grep "$TEST_GREP" --repeat-each=5 --retries=0
         working-directory: browser-tests
+        env:
+          TEST_GREP: ${{ matrix.grep }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: offline-isolation-${{ github.run_id }}
+          name: offline-${{ matrix.scenario }}-${{ github.run_id }}
           path: |
             browser-tests/playwright-report/
             browser-tests/test-results/

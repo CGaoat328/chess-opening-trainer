@@ -119,8 +119,20 @@ export class Engine {
 				if (info) byRank.set(info.multipv, { score: info.score, pv: info.pv, depth: info.depth });
 			};
 			this.listeners.add(infoListener);
+			// Cancellation belongs to this FIFO job. Drain its bestmove before the
+			// next search starts; an unresponsive worker must not hold the queue.
+			const worker = this.worker;
+			let stopTimer: ReturnType<typeof setTimeout> | undefined;
+			const stop = () => {
+				if (!worker || this.worker !== worker) return;
+				this.send('stop');
+				stopTimer = setTimeout(() => {
+					if (this.worker === worker) this.reset(new Error('Stockfish did not stop; worker restarted for the next request.'));
+				}, 1500);
+			};
 			try {
 				const best = this.expect(parseBestMove, Math.max(this.deadlineMs, movetime + 10000));
+				opts.signal?.addEventListener('abort', stop, { once: true });
 				this.send(`go movetime ${movetime}`);
 				const { uci } = await best;
 				const lines = [...byRank.entries()]
@@ -130,6 +142,8 @@ export class Engine {
 				opts.signal?.throwIfAborted();
 				return { ...(top?.score ?? {}), bestUci: uci, pv: top?.pv ?? [], lines };
 			} finally {
+				opts.signal?.removeEventListener('abort', stop);
+				clearTimeout(stopTimer);
 				this.listeners.delete(infoListener);
 			}
 		});

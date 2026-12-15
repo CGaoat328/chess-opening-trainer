@@ -93,7 +93,7 @@
  import {parsePairing,fixtures,tournamentStatus,type TournamentGame} from '$lib/players/tournament';
  let tournament=$state<TournamentGame|undefined>(undefined),pendingPairing=$state<TournamentGame|undefined>(undefined);
  let series=$state<SeriesRound|undefined>(undefined),seriesLimit=$state(0),seriesFormat=$state<SeriesRound['format']>('fixed');
- let incompleteIndex=$state(false);
+ let incompleteIndex=$state(false),restoreError=$state('');
  let missingResume=$state(false),missingSeries=$state(false),invalidPairing=$state(false);
  let requestedKind=$state<'chess'|'checkers'|null>(null);
  let quickConfirm=$state(false),confirmKind=$state<'chess'|'checkers'>('chess');
@@ -322,7 +322,7 @@
    }else if(requestedWhite||requestedBlack){
     startError='Requested players are unavailable. Choose players before starting a game.';
    }
-  }).catch(e=>message=String(e));
+  }).catch(e=>{restoreError=String(e);incompleteIndex=true;});
   return()=>{window.removeEventListener('focus',refreshProfiles);document.removeEventListener('visibilitychange',visibility);if(clockInterval)clearInterval(clockInterval);};
  });
 </script>
@@ -369,7 +369,7 @@
 {#snippet gameState()}{#if tournament}<p class="opening-label"><strong>{tournament.plan.title}</strong> · Round {fixtures(tournament.plan)[tournament.fixture].round} · <a href={base+'/tournaments?id='+encodeURIComponent(tournament?.plan.id??'')}>Tournament standings</a></p>{/if}{#if clock&&(!prototype||variant!=='chess'||clock.period||flagged||(!fit&&!finished))}<div class="clock-panel">{#if !prototype||variant!=='chess'}<div class="clock-values"><span>White <strong>{clockLabel('white')}</strong></span><span>Black <strong>{clockLabel('black')}</strong></span></div>{/if}{#if clock.period}<p class="clock-period">{clock.period.moves}-move period · White {clock.period.whiteMoves}/{clock.period.moves} · Black {clock.period.blackMoves}/{clock.period.moves}</p>{/if}{#if !finished}{#if flagged}<p>Time expired. Confirm result; if the opponent cannot possibly checkmate, record a draw.</p><button onclick={()=>decideFlag(false)}>Record loss on time</button><button onclick={()=>decideFlag(true)}>Record draw on time</button>{:else if !fit}<button disabled={clockStarted===null&&(busy||saveFailed)} onclick={()=>clockStarted===null?startClock():requestPause()}>{clockStarted===null?'Start / resume clock':rules==='tournament'?'Arbiter pause':'Pause clock'}</button>{/if}{/if}</div>{/if}{#if botThinking}<p class="bot-thinking" aria-live="polite">Computer thinking…</p>{/if}{#if botError}<p role="alert">{botError}</p><button onclick={scheduleBot}>Retry computer move</button>{/if}{#if mode==='computer'&&(variant==='chess'?boardMovable!==undefined||botThinking||!!botError:checkers.result==='*')&&!resigned}<button onclick={()=>{cancelBot();mode='local';syncChess();persist();}}>Continue as two players</button>{/if}{#if variant==='chess'&&mode==='computer'&&!resigned&&status.startsWith('Game ended:')===false}<button onclick={resign}>Resign game</button>{/if}{#if variant==='chess'&&rules!=='casual'&&!finished&&!flagged&&!computerTurn()&&!promotion&&!browsing}<details><summary>Claim draw</summary><label>Intended move (optional, coordinate notation)<input bind:value={claimMove} maxlength={5} placeholder="Leave blank for current position"/></label><button onclick={()=>submitClaim('threefold')}>Claim threefold repetition</button><button onclick={()=>submitClaim('fifty-move')}>Claim 50-move rule</button>{#if claimNotice}<p role="status">{claimNotice}</p>{/if}</details>{/if}{#if mode!=='computer'&&!finished&&!flagged}<details><summary>Finish game</summary><div class="controls"><button onclick={()=>resignSide('white')}>White resigns</button><button onclick={()=>resignSide('black')}>Black resigns</button>{#if variant==='chess'&&rules==='tournament'}{#if chessOffer}<p role="status">{chessOffer==='white'?'White':'Black'} offers a draw.</p><button onclick={()=>respondChessDraw(true)}>Accept draw</button><button onclick={()=>respondChessDraw(false)}>Decline draw</button>{:else}<button disabled={!chessMoves.length||!!promotion} onclick={offerChessDraw}>Offer draw as {boardTurn==='white'?'Black':'White'}</button><small>Offer immediately after making a move; playing a reply declines the offer.</small>{/if}{:else}<button onclick={agreeDraw}>Agree draw</button>{/if}</div></details>{/if}<p class="game-status" role="status">{variant==='chess'?status:checkers.result!=='*'?'Game ended: '+checkers.result+(recordedEnd?' · '+(recordedEnd.reason==='resignation'?'Resignation':'Draw agreed'):''):(checkers.turn===1?'Black':'White')+' to move'+(legal(checkers).some(m=>m.captures.length)?' · Capture required':'')}</p>{/snippet}
 
 {#if incompleteIndex}
- <p role="alert">The last save in this tab is missing from the game list. No new game was created.</p>
+ <p role="alert">{restoreError?'Saved games could not be read. No new game was created. '+restoreError:'The last save in this tab is missing from the game list. No new game was created.'}</p>
  <button onclick={()=>location.reload()}>Retry saved games</button>
  <a href={base+'/my-games'}>Check the library</a> · <a href={base+'/'}>Return home</a>
 {:else if invalidPairing}

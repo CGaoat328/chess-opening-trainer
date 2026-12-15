@@ -9,7 +9,7 @@
  });
 	import '$lib/board/board-theme.css';
 	import {preferences,loadPreferences} from '$lib/board/preferences';
-	import {loadFeaturePreferences} from '$lib/features/preferences';
+	import {loadFeaturePreferences,watchFeaturePreferences} from '$lib/features/preferences';
 	import {navigation,activityLabel} from '$lib/navigation';
 	import { onMount } from 'svelte';
 	import favicon from '$lib/assets/favicon.svg';
@@ -40,6 +40,7 @@
 	onMount(() => {
 		navReady=true;
   loadFeaturePreferences();
+  const stopFeatureWatching=watchFeaturePreferences();
   const stopWatching=watchRestore(active=>externalRestore=active);
   if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryBlocked.set(true));
   else loadPreferences();
@@ -80,7 +81,7 @@
 		window.addEventListener('online', refresh);
 		window.addEventListener('offline', refresh);
 		navigator.serviceWorker?.addEventListener('controllerchange', controllerChanged);
-		return () => { alive=false;window.clearInterval(updateTimer);window.removeEventListener('focus',automaticCheck);window.removeEventListener('online',automaticCheck);document.removeEventListener('visibilitychange',automaticCheck);registration?.removeEventListener('updatefound',trackInstall);installing?.removeEventListener('statechange',inspectUpdate);stopWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', controllerChanged); };
+		return () => { alive=false;window.clearInterval(updateTimer);window.removeEventListener('focus',automaticCheck);window.removeEventListener('online',automaticCheck);document.removeEventListener('visibilitychange',automaticCheck);registration?.removeEventListener('updatefound',trackInstall);installing?.removeEventListener('statechange',inspectUpdate);stopWatching();stopFeatureWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', controllerChanged); };
 	});
 </script>
 

@@ -171,7 +171,7 @@ test('an incomplete local game index after reload never creates a replacement ga
    return getAll.call(this,key,...args);
   };
  });
- await page.evaluate(()=>sessionStorage.setItem('test.missing','1'));
+ await page.evaluate(()=>sessionStorage.setItem('test.missing','3'));
  await page.reload();
  await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
  await page.evaluate(()=>sessionStorage.setItem('test.missing','10'));
@@ -180,6 +180,57 @@ test('an incomplete local game index after reload never creates a replacement ga
  await page.evaluate(()=>sessionStorage.removeItem('test.missing'));
  await click('Retry saved games');
  await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ await page.goto('./my-games');
+ await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+});
+
+test('saved-game startup read failure offers retry without creating a replacement',async({page})=>{
+ await page.goto('./play#confirm=checkers');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+ await page.getByRole('button',{name:'Square 13',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.addInitScript(()=>{
+  const open=IDBFactory.prototype.open;
+  IDBFactory.prototype.open=function(name,...args){
+   if(name==='personal-chess-history'&&sessionStorage.getItem('test.read-denied')==='yes')throw new DOMException('Synthetic read failure','SecurityError');
+   return open.call(this,name,...args);
+  };
+ });
+ await page.evaluate(()=>sessionStorage.setItem('test.read-denied','yes'));
+ await page.reload();
+ await expect(page.getByRole('alert')).toContainText('Saved games could not be read. No new game was created.');
+ await expect(page.getByRole('button',{name:'Start game',exact:true})).toHaveCount(0);
+ await page.evaluate(()=>sessionStorage.removeItem('test.read-denied'));
+ await page.getByRole('button',{name:'Retry saved games'}).click();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ await page.goto('./my-games');
+ await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+});
+
+test('transient database server disconnect during startup recovers the original game',async({page})=>{
+ await page.goto('./play#confirm=checkers');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+ await page.getByRole('button',{name:'Square 13',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.addInitScript(()=>{
+  const open=IDBFactory.prototype.open;
+  IDBFactory.prototype.open=function(name,...args){
+   const remaining=Number(sessionStorage.getItem('test.startup-disconnect'));
+   if(name==='personal-chess-history'&&remaining>0){
+    sessionStorage.setItem('test.startup-disconnect',String(remaining-1));
+    throw new DOMException('Synthetic database server disconnect','UnknownError');
+   }
+   return open.call(this,name,...args);
+  };
+ });
+ await page.evaluate(()=>sessionStorage.setItem('test.startup-disconnect','3'));
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>sessionStorage.getItem('test.startup-disconnect'))).toBe('0');
  await page.goto('./my-games');
  await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
 });

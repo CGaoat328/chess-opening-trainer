@@ -1,7 +1,7 @@
 name: Daily-use full regression
 on:
   push:
-    branches: ['release/daily-use-fixes', 'feature/active-game-context']
+    branches: ['release/daily-use-fixes', 'feature/active-game-context', 'feature/engine-feature-lifecycle']
   workflow_dispatch:
 permissions:
   contents: read

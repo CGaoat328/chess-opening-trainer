@@ -41,8 +41,13 @@ export async function confirmedGames(read:()=>Promise<Game[]>){
  if(typeof id!=='string'||!id.startsWith('local:')||!Number.isFinite(stamp))return games;
  const containsSave=(rows:Game[])=>rows.some(g=>g.id===id&&g.importedAt>=stamp);
  if(containsSave(games))return games;
- // Open a fresh connection after the same short interval as IDB reconnect.
- await new Promise(resolve=>setTimeout(resolve,250));
- const retry=await read();
- return containsSave(retry)?retry:null;
+ // A receipt is evidence of a committed save, not a replacement record.
+ // Allow bounded recovery across a temporarily incomplete WebKit index.
+ // Never return an older or empty snapshot as permission to start a game.
+ for(const delay of [250,500,1000]){
+  await new Promise(resolve=>setTimeout(resolve,delay));
+  const retry=await read();
+  if(containsSave(retry))return retry;
+ }
+ return null;
 }
