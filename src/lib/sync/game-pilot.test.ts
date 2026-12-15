@@ -14,7 +14,7 @@ async function fixture(){
 beforeEach(()=>{
  vi.resetAllMocks();
  db.listAcknowledged.mockResolvedValue([]);db.list.mockResolvedValue([]);
- db.stage.mockResolvedValue(true);db.ingest.mockImplementation(async(_scope,rows:Snapshot[])=>rows.length);
+ db.stage.mockResolvedValue(true);db.ingest.mockImplementation(async(_scope:string,rows:Snapshot[])=>rows.length);
  db.drain.mockResolvedValue({applied:0,conflicts:[],error:null});
 });
 describe('isolated game projection',()=>{
