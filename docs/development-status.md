@@ -1,5 +1,11 @@
 # OpenChessTrainer · resume here · 14 December 2026
 
+## Current checkpoint · active game context · 14 December 2026
+
+- PR #41 (head `232fe8f9ed70a5a8e29023f9a5553ed8f58842c4`): Beta preflight [49425219088](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49425219088) completed successfully; 741 unit tests passed/2 skipped, 140 selected browser tests passed/2 skipped, zero type errors, 10 existing warnings, phone preview build passed. Physical-device acceptance remains open. This is selected browser coverage, not a new full regression result.
+- New branch `feature/active-game-context`, based on PR #41: default fit-layout live games use compact global navigation and a closed Game tools disclosure (new game, player names, saved games). Expanded management panels follow disclosure visibility; reset on game changes. Existing clock, save, resume, draw and promotion behavior is not intentionally altered. Legacy layouts and explicit Focus/private-board remain distinct. Added browser assertions and adapted relevant existing journeys. Exact-head tests and visual inspection pending.
+- Next: inspect both preflight and full regression, correct failures, compare desktop/mobile visual artifacts; then consolidate Home navigation and account refresh/sync workflows without introducing duplicate pages. No main/production changes or live cloud writes. Existing stable origin stays intact.
+
 ## Quick-play follow-up · staged on separate draft
 
 Added direct Home computer starts for chess (White) and English checkers (Black), both medium and untimed, preserving the existing four quick shortcuts and explicit resume/custom/series/pairing handling. Added standalone clock as a Home destination; omit chess clock from explicitly requested checkers setup. Existing full setup remains available; complete variant-specific setup redesign, screenshot and physical verification remain pending. Tests authored, exact-head results pending. Based on 76d7723; do not merge independently or deploy.
