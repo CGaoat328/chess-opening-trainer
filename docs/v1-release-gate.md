@@ -27,3 +27,10 @@ Stable = current production origin, unchanged. Candidate = this consolidated rel
 
 ## Current changes
 Explicit accessible names for checkers review selects; direct Vite child ownership and Playwright graceful shutdown to address a demonstrated sequential-suite lock failure. These changes are pending exact-head verification and do not purport to solve the WebKit disconnections. No production deployment.
+
+
+## Stabilization pass — 1c6bebd evidence and follow-up
+
+The exact-head baseline passed preflight (813 tests, two skipped, no Svelte errors or warnings), 18/18 integration, and competitive/import suites (156 + 14 passes, two skipped). This confirms the prior checkers label fix and sequential Vite process cleanup on that head. Full regression passed one of four shards; two failures were the same stale tournament assertion (last table cell now contains informational SB rather than points), and another was disconnected WebKit navigation. Both repeated offline jobs passed 4/5; saved-move failure artifact 16843493921 shows a saved acknowledgement followed by a reload where IndexedDB reports its server connection lost. The app refused to create a new game. This does not establish whether the committed record survived; navigation failure remains distinct and its underlying cause is unproven.
+
+Follow-up: label the standings table and target the actual points cell in the regression, retaining the expected score and existing restore assertions. Retry startup reads within the same document, keep the existing receipt confirmation and bounded database reconnect logic, guard against concurrent retries and late completion after unmount. Strengthen the existing injected read-failure test to attempt a second failed read, then recover the original move without a document reload and verify exactly one saved game. No retries were added to the real offline acceptance tests and no service-worker/cache behavior was changed. These fixes require exact-head validation. Production remains on hold.
