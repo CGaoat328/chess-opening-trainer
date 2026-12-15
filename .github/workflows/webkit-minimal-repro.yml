@@ -1,0 +1,44 @@
+name: WebKit minimal navigation reproduction
+on:
+  push:
+    branches: ['diagnostic/webkit-minimal-repro']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: webkit-minimal-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  minimal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [socket-loss, http-unavailable]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '26'
+      - run: npm install --no-package-lock --ignore-scripts
+        working-directory: browser-tests
+      - name: Repeat isolated navigation ten times without retries
+        run: npm test -- --config=webkit-repro.config.js --project=mobile-webkit --grep "$TEST_MODE" --repeat-each=10 --retries=0
+        working-directory: browser-tests
+        env:
+          TEST_MODE: ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: minimal-webkit-${{ matrix.mode }}-${{ github.run_id }}
+          path: |
+            browser-tests/playwright-report/
+            browser-tests/test-results/
+          if-no-files-found: warn
+          retention-days: 7
