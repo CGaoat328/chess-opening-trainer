@@ -1,3 +1,4 @@
+import { version } from '$app/env';
 import { base } from '$lib/base';
 import { normalizeToWhite, parseBestMove, parseInfoLine, type EvalScore } from './uci';
 
@@ -18,11 +19,14 @@ const ENGINE_JS = 'stockfish-18-lite-single.js';
 const enginePath = `${base}/stockfish/${ENGINE_JS}`;
 const scriptWorker = () => new Worker(enginePath);
 
-// Worker script requests can miss WebKit's offline interception even when
-// fetch from the controlled document still works. Use only our fixed assets.
+// After a WebKit disconnect both worker and document requests may miss
+// interception. Only use this build's installed, fixed engine assets.
 async function installedEngine(signal: AbortSignal) {
 	const read = async (path: string, mime: RegExp) => {
-		const response = await fetch(path, {signal, mode:'same-origin', redirect:'error'});
+		const url = new URL(path, location.origin);
+		const installed = await caches.match(url.href, {cacheName:'personal-chess-trainer:'+version});
+		signal.throwIfAborted();
+		const response = installed ?? await fetch(url, {signal, mode:'same-origin', redirect:'error'});
 		if (!response.ok || !mime.test(response.headers.get('content-type') ?? '')) {
 			throw Error('Stockfish offline files unavailable. Reconnect and retry.');
 		}

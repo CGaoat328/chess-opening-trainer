@@ -359,6 +359,13 @@ test('disconnected app recovers from an opaque worker script error with a real e
  await page.addInitScript(()=>{
   const NativeWorker=window.Worker;
   window.stockfishStarts=0;
+  const nativeFetch=window.fetch;
+  window.fetch=(input,options)=>{
+   if(String(input instanceof Request?input.url:input).includes('/stockfish/')){
+    return Promise.reject(new TypeError('Simulated worker and page network loss'));
+   }
+   return nativeFetch(input,options);
+  };
   window.Worker=class extends NativeWorker{
    constructor(url,options){
     super(url,options);
