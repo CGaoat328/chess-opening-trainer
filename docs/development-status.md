@@ -1,5 +1,10 @@
 # OpenChessTrainer · resume here · 14 December 2026
 
+
+## Tactical performance and coaching checkpoint
+
+Base PR #54 e086ecb: preflight 782 passed, 2 skipped, zero type errors, ten existing warnings; real-browser integration workflow 49443888775 passed. In statistics, use existing personal-puzzle motif taxonomy and selected verified report budget to show unique practice positions, observed error occurrences and exact links. Do not imply tactical opportunity rates or duplicate puzzle progress. Add a conservative separate possible brilliant-move candidate heuristic: engine-best/great move, usable runner-up, limited model-win drop, non-lopsided initial evaluation and legal principal opponent capture that concedes >=2 net material points. This is not a validated brilliant grade or proof of a sound sacrifice; forced or temporary sacrifices may appear and deeper review is required. Preserve existing classifier version and report structure. Calculate tactics on opening the disclosure only. Deduplicate coverage and exclude checkers and unassigned rows. Daily practice offers an explicit focus suggestion based on >=20 graded moves, >=3 serious errors, >=3 games and available matching exercises; fallback to high-priority personal activities or balanced practice. Opening game errors do not imply repertoire recall failure. No new planner, auto-start or new progress data. Mixed saved search budgets limit coaching inference. Add synthetic unit/browser acceptance; verify exact head. No live cloud transfers, production deployment or release waiver.
+
 ## Consolidated daily-use release candidate
 
 Base: PR #48 head 139b617, [preflight 49437887513](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49437887513) passed 765 unit tests (2 skipped), 12 account/import browser checks, zero type errors and 10 existing warnings. All four regular regression groups passed on earlier stabilization head d85a4b1. That head's repeated offline isolation remained red: 3/5 engine navigation, 4/5 saved-move reload. Neither failure is waived.
