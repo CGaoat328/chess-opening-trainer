@@ -1,3 +1,4 @@
+import {openGameManagement} from '../helpers/game-management.js';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 
@@ -93,4 +94,4 @@ test('White-to-move PDN numbering follows the setup side',async({page})=>{
  await expect(page.locator('.notation button')).toHaveText(['1... 32-28','2. 1-5']);
 });
 
-async function openGameManagement(page){const menu=page.locator('details.game-management');if(await menu.count()&&!(await menu.getAttribute('open')!==null))await menu.locator('summary').click();}
+
