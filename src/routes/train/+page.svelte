@@ -217,12 +217,13 @@
      return;
     }
    }
-   if(practiceToken){
-    if(!transferredPractice)throw Error('The requested practice transfer is unavailable in this tab.');
+   if(practiceToken&&!transferredPractice)throw Error('The requested practice transfer is unavailable in this tab.');
+   await restoreSettings(index.openings);
+   if(!alive)return;
+   if(practiceToken&&transferredPractice){
     trainer.practice=transferredPractice;
     await trainer.start();
    }
-   await restoreSettings(index.openings);
   }catch(e){
    if(!alive)return;
    recoveryError='Training recovery unavailable. '+(e instanceof Error?e.message:'');

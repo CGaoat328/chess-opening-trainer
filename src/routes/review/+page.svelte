@@ -29,7 +29,7 @@
 		type ViewerGame
 	} from '$lib/review/fetch';
 	import { parsePgn, pgnToMoves } from '$lib/pgn';
-	import { takeReviewRequest,stageReview,readReview,discardReview,type ReviewTransfer } from '$lib/review/handoff';
+	import { takeReviewRequest,stageReview,readReview,discardReview } from '$lib/review/handoff';
 	import { analyseGame, type GameReport } from '$lib/review/analyse';
 	import { engine } from '$lib/engine/engine';
  import {scheduleEvaluation} from '$lib/engine/scheduled-evaluation';
@@ -393,7 +393,7 @@
 		const num = Number(shownFen.split(' ')[5]) || 1;
   try{
    // Preserve the recorded game and its anchor independently of the variation.
-   const returnToken=stageReview({game:$state.snapshot(current),moves:$state.snapshot(moves),orientation:flipped?'black':'white',ply:viewPly,...(transferredReview?.returnTo?{returnTo:transferredReview.returnTo,practiceToken:transferredReview.practiceToken}:{})});
+   const returnToken=stageReview({game:$state.snapshot(current),moves:$state.snapshot(moves),orientation:flipped?'black':'white',ply:viewPly,...(transferredReview?.returnTo==='train'?{returnTo:'train' as const,practiceToken:transferredReview.practiceToken}:{})});
    const token=stagePractice({fen:shownFen,label:`${current.white.name} - ${current.black.name}, move ${num}`,moves:exploration.map(m=>({...m})),returnTo:'review',reviewToken:returnToken});
    void goto(base+'/train?handoff='+encodeURIComponent(token));
   }catch(e){localReviewError=String(e);}

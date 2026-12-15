@@ -24,5 +24,5 @@ import {writeHandoff,readHandoff,clearHandoff} from '$lib/tab-handoff';
 const reviewKey='oct:handoff:review:v1';
 export type ReviewTransfer=ReviewRequest&{returnTo?:'train'|'analysis';practiceToken?:string};
 export function stageReview(request:ReviewTransfer){return writeHandoff(sessionStorage,reviewKey,request);}
-export function readReview(token:string){return readHandoff<ReviewTransfer>(sessionStorage,reviewKey,token);}
+export function readReview(token:string){try{const value=readHandoff<ReviewTransfer>(sessionStorage,reviewKey,token);if(!value||!value.game||typeof value.game.pgn!=='string'||!Array.isArray(value.moves)||!['white','black'].includes(value.orientation))return null;return value;}catch{return null;}}
 export function discardReview(token:string){clearHandoff(sessionStorage,reviewKey,token);}
