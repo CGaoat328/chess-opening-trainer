@@ -22,6 +22,10 @@ Base 7a53efc; keep unresolved WebKit repairs on the reliability track. Existing 
 
 Reuses a small shared button renderer across Analysis, Review, Train and local Play, with existing contextual labels and layout styling. Common linear and engine-line navigation targets preserve route-owned state. Review and Train now show dedicated touch controls while exploring suggested engine moves, including explicit return and flip; hide ordinary navigation during the excursion to prevent unintended exit. Home/End and arrows browse the same positions as touch. Local Play gains guarded keyboard history browsing without enabling live tournament history, private-board history or move input in past positions. Existing competitive drawing and legal-move policy unchanged. Add unit coverage and extend the existing browser history/tournament journeys; include these and analysis/annotation journeys in focused usability CI. Checkers remains on its distinct board; no wholesale board rewrite. Validate exact head and inspect physical touch before release. No production or sync changes.
 
+## Batch 4C — same-tab training/review transfers
+
+Targeted Analysis, Review and Train handoffs use bounded sessionStorage slots and opaque URL tokens, leaving the older in-memory API for other callers. A practice transfer verifies legal moves, SAN, continuity and the exact destination FEN; Review uses the displayed exploration path rather than the recorded-game prefix. Ordinary training and a transferred practice use separate checkpoint slots. Trainer-to-Review invalidates pending work without resetting the session, and explicit return uses its checkpoint. Analysis return uses the existing history snapshot/recovery draft; Review-to-Train return preserves the recorded game and selected anchor (not the transient engine excursion). Only the latest transfer of each kind is retained, within the same tab; missing tokens show an error, not a different game. No cross-device promise, sync, deployment or production change. Added six unit cases and focused browser coverage. Exact-head validation pending.
+
 ## Earlier checkpoints · 14 December 2026
 
 

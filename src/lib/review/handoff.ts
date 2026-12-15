@@ -19,3 +19,10 @@ const channel = oneShot<ReviewRequest>();
 
 export const setReviewRequest = channel.set;
 export const takeReviewRequest = channel.take;
+
+import {writeHandoff,readHandoff,clearHandoff} from '$lib/tab-handoff';
+const reviewKey='oct:handoff:review:v1';
+export type ReviewTransfer=ReviewRequest&{returnTo?:'train'|'analysis';practiceToken?:string};
+export function stageReview(request:ReviewTransfer){return writeHandoff(sessionStorage,reviewKey,request);}
+export function readReview(token:string){return readHandoff<ReviewTransfer>(sessionStorage,reviewKey,token);}
+export function discardReview(token:string){clearHandoff(sessionStorage,reviewKey,token);}

@@ -29,7 +29,7 @@
 		type ViewerGame
 	} from '$lib/review/fetch';
 	import { parsePgn, pgnToMoves } from '$lib/pgn';
-	import { takeReviewRequest } from '$lib/review/handoff';
+	import { takeReviewRequest,stageReview,readReview,discardReview,type ReviewTransfer } from '$lib/review/handoff';
 	import { analyseGame, type GameReport } from '$lib/review/analyse';
 	import { engine } from '$lib/engine/engine';
  import {scheduleEvaluation} from '$lib/engine/scheduled-evaluation';
@@ -51,7 +51,7 @@
 	import { browser } from '$app/env';
 	import { VERDICT_GLYPH } from '$lib/verdict';
 	import { formatEval } from '$lib/trainer/classify';
-	import { setPractice } from '$lib/practice';
+	import { stagePractice } from '$lib/practice';
 	import { decodeShare, encodeShare } from '$lib/share';
 	import ShareDialog from '$lib/ShareDialog.svelte';
 	import { fileStamp } from '$lib/date';
@@ -94,20 +94,22 @@
 	});
 
 	// Arriving from the trainer with a "review this game" request: open it immediately.
-	const reviewRequest = takeReviewRequest();
+	let reviewToken=$state(browser?new URLSearchParams(location.search).get('handoff')??'':'');
+ const transferredReview=reviewToken?readReview(reviewToken):null;
+ const reviewRequest=reviewToken?transferredReview:takeReviewRequest();
 	if (reviewRequest) {
 		current = reviewRequest.game;
 		moves = reviewRequest.moves;
 		flipped = reviewRequest.orientation === 'black';
 		viewPly = Math.max(0, Math.min(reviewRequest.ply ?? 0, reviewRequest.moves.length));
-	} else if (browser && location.hash.length > 1) {
+	} else if (!reviewToken && browser && location.hash.length > 1) {
 		// Shared link: the whole game state lives in the URL fragment.
 		void openShared(location.hash);
 	}
 
  let localReview=false;
  let sourceGameId=$state('');
- let localReviewError=$state('');
+ let localReviewError=$state(reviewToken&&!transferredReview?'This review transfer is unavailable in this tab. Open the original game again.':'');
  let restoredPosition:{ply:number;flipped:boolean}|undefined;
  snapshot({
   id:'review-history-v1',
@@ -389,15 +391,12 @@
 	function practiceFromHere() {
 		if (!current || shownPositionOver) return;
 		const num = Number(shownFen.split(' ')[5]) || 1;
-		setPractice({
-			fen: shownFen,
-			// ASCII hyphen only: this label ends up in PGN tag values, and byte-naive
-			// parsers (e.g. GNOME Chess) reject any non-ASCII byte in the file.
-			label: `${current.white.name} - ${current.black.name}, move ${num}`,
-			// Plain copies: the moves leading here, so the trainer can show them.
-			moves: moves.slice(0, viewPly).map((m) => ({ ...m }))
-		});
-		void goto(`${base}/train`);
+  try{
+   // Preserve the recorded game and its anchor independently of the variation.
+   const returnToken=stageReview({game:$state.snapshot(current),moves:$state.snapshot(moves),orientation:flipped?'black':'white',ply:viewPly,...(transferredReview?.returnTo?{returnTo:transferredReview.returnTo,practiceToken:transferredReview.practiceToken}:{})});
+   const token=stagePractice({fen:shownFen,label:`${current.white.name} - ${current.black.name}, move ${num}`,moves:exploration.map(m=>({...m})),returnTo:'review',reviewToken:returnToken});
+   void goto(base+'/train?handoff='+encodeURIComponent(token));
+  }catch(e){localReviewError=String(e);}
 	}
 
 	// --- PGN / FEN import ---
@@ -433,8 +432,8 @@
 
 		// A bare FEN is a position, not a game — hand it to the trainer instead.
 		if (looksLikeFen(trimmed)) {
-			setPractice({ fen: trimmed, label: 'Imported position' });
-			void goto(`${base}/train`);
+			const token=stagePractice({ fen: trimmed, label: 'Imported position' });
+			void goto(`${base}/train?handoff=${encodeURIComponent(token)}`);
 			return;
 		}
 
@@ -548,7 +547,8 @@
 		current = null;
   localReview=false;
   sourceGameId='';
-  if(new URLSearchParams(location.search).has('game'))replaceState(location.pathname,{});
+  if(reviewToken){try{discardReview(reviewToken);}catch{/* storage unavailable */}reviewToken='';replaceState(location.pathname,{});}
+  else if(new URLSearchParams(location.search).has('game'))replaceState(location.pathname,{});
 		report = null;
 		excursion = null;
 		// A shared-link fragment describes the game we just closed — drop it.
@@ -755,6 +755,7 @@
    {/if}
 
 			<button class="btn btn-secondary back" onclick={closeGame}>← Games</button>
+   {#if reviewToken&&transferredReview?.returnTo}<button class="btn btn-secondary" onclick={()=>{if(transferredReview.returnTo==='train')void goto(base+'/train'+(transferredReview.practiceToken?'?handoff='+encodeURIComponent(transferredReview.practiceToken):''));else history.back();}}>Return to {transferredReview.returnTo==='train'?'training':'analysis'}</button>{/if}
 
 			{#snippet nameChip(p: { name: string }, chip: string)}
 				<span

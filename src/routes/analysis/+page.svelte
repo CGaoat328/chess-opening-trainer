@@ -25,8 +25,8 @@
  import {formatEval} from '$lib/trainer/classify';
  import {terminalEval} from '$lib/terminal';
  import {movesToPgn} from '$lib/pgn';
- import {setPractice} from '$lib/practice';
- import {setReviewRequest} from '$lib/review/handoff';
+ import {stagePractice} from '$lib/practice';
+ import {stageReview} from '$lib/review/handoff';
  import {canLoadSavedAnalysis} from '$lib/local-play/play-policy';
  import {makeGame} from '$lib/personal-history/history';
  import {saveGames,readGame} from '$lib/personal-history/storage';
@@ -253,8 +253,8 @@
   tapping=false;firstSquare='';boardRevision++;
  }
  async function save(){if(!path.length||path.length===1){notice='Play at least one move before saving the current line.';return;}try{const count=await saveGames([await makeGame(pgn(),'pgn')]);notice=count?'Current line saved to My Games.':'This line is already in My Games.';}catch(e){notice=String(e);}}
- function train(){setPractice({fen,label:'Analysis position',moves:playedMoves(tree)});void goto(base+'/train');}
- function review(){const moves=playedMoves(tree);if(!moves.length)return;setReviewRequest({game:{white:{name:'White'},black:{name:'Black'},result:'*',speed:'analysis',pgn:pgn()},moves,orientation});void goto(base+'/review');}
+ function train(){try{const token=stagePractice({fen,label:'Analysis position',moves:playedMoves(tree),returnTo:'analysis'});checkpoint();void goto(base+'/train?handoff='+encodeURIComponent(token));}catch(e){notice=String(e);}}
+ function review(){const moves=playedMoves(tree);if(!moves.length)return;try{const token=stageReview({game:{white:{name:'White'},black:{name:'Black'},result:'*',speed:'analysis',pgn:pgn()},moves,orientation,ply:moves.length,returnTo:'analysis'});checkpoint();void goto(base+'/review?handoff='+encodeURIComponent(token));}catch(e){notice=String(e);}}
 </script>
 <svelte:window onkeydown={keys} onpagehide={checkpoint}/>
 <svelte:head><title>Analysis Board | Chess Opening Trainer</title></svelte:head>

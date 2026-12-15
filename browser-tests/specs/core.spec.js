@@ -2412,3 +2412,18 @@ test('timed computer chess waits for start, charges its turn, and restores pause
  await expect(page.getByText('Computer thinking…',{exact:true})).toHaveCount(0);
  await expect(page.locator('.workspace-player .clock-readout')).toHaveCount(2);
 });
+
+test('same-tab analysis review transfer retains selected position on reload and returns to analysis',async({page})=>{
+ await go(page,'analysis');
+ await move(page,'e2','e4');await move(page,'c7','c5');
+ await page.getByRole('button',{name:'Review line',exact:true}).click();
+ await expect(page).toHaveURL(/\/review\?handoff=/);
+ await expect(page.getByRole('button',{name:'Return to analysis',exact:true})).toBeVisible();
+ await expect(page.locator('cg-board')).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Return to analysis',exact:true})).toBeVisible();
+ await expect(page.locator('cg-board')).toBeVisible();
+ await page.getByRole('button',{name:'Return to analysis',exact:true}).click();
+ await expect(page).toHaveURL(/\/analysis$/);
+ await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
+});

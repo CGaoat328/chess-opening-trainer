@@ -36,9 +36,9 @@
 	import { positionAt, type BrowsePosition } from '$lib/browse';
 	import { pgnDate, fileStamp } from '$lib/date';
 	import { VERDICT_GLYPH } from '$lib/verdict';
-	import { getPractice, clearPractice } from '$lib/practice';
+	import { getPractice, clearPractice,readPractice,discardPractice } from '$lib/practice';
 	import { movesToPgn, pgnToMoves } from '$lib/pgn';
-	import { setReviewRequest } from '$lib/review/handoff';
+	import { stageReview } from '$lib/review/handoff';
 	import { decodeShare, encodeShare } from '$lib/share';
 	import ShareDialog from '$lib/ShareDialog.svelte';
 	import { browser } from '$app/env';
@@ -53,14 +53,19 @@
 	let sharedElo = false;
 
 	// Arriving from review with a "practice from here" request: start immediately.
-	const practiceRequest = getPractice();
+	let practiceToken=$state(browser?new URLSearchParams(location.search).get('handoff')??'':'');
+ const transferredPractice=practiceToken?readPractice(practiceToken):null;
+ const practiceRequest=practiceToken?transferredPractice:getPractice();
+ // Keep an exploratory practice checkpoint separate from the ordinary drill.
+ const transferCheckpointKey=trainCheckpointKey+':handoff';
+ const checkpointKey=()=>practiceToken?transferCheckpointKey:trainCheckpointKey;
  const sharedEntry=browser&&location.hash.length>1;
  let checkpointReady=$state(false),recoveryError=$state(''),restoredSession=$state(false);
  let alive=true;
-	if (practiceRequest) {
+	if (practiceRequest&&!practiceToken) {
 		trainer.practice = practiceRequest;
 		void trainer.start();
-	} else if (sharedEntry) {
+	} else if (sharedEntry&&!practiceToken) {
 		// Shared link: the whole practice state lives in the URL fragment.
 		void startShared(location.hash);
 	}
@@ -125,6 +130,7 @@
 	}
 
 	function leavePractice() {
+  if(practiceToken){try{discardPractice(practiceToken);sessionStorage.removeItem(transferCheckpointKey);}catch{/* storage unavailable */}practiceToken='';replaceState(location.pathname,{});}
 		clearPractice();
 		trainer.exitPractice();
 		// A shared-link fragment describes the practice we just left — drop it.
@@ -148,7 +154,8 @@
    if(!checkpointReady)return;
    try{
     if(trainer.phase==='idle'){
-     if(!recoveryError)sessionStorage.removeItem(trainCheckpointKey);
+     if(!recoveryError&&practiceToken)sessionStorage.removeItem(transferCheckpointKey);
+     else if(!recoveryError&&!transferredPractice)sessionStorage.removeItem(trainCheckpointKey);
      return;
     }
     const data:TrainCheckpoint={
@@ -160,9 +167,9 @@
      pin:trainer.pinnedLine,pinName:trainer.pinnedName,
      feedback:trainer.feedback,hint:trainer.hint,takebacks:trainer.takebacks,reversed,viewPly
     };
-    const serialized=JSON.stringify(data);
+    const serialized=JSON.stringify({...data,...(practiceToken?{handoffToken:practiceToken}:{})});
     if(data.moves.length>512||serialized.length>maxTrainCheckpointSize)throw Error('Training checkpoint is too large.');
-    sessionStorage.setItem(trainCheckpointKey,serialized);
+    sessionStorage.setItem(checkpointKey(),serialized);
    }catch{recoveryError='Could not save training recovery in this tab.';}
   }
   const stop=$effect.root(()=>{$effect(persist);});
@@ -182,9 +189,9 @@
    const index=await loadIndex();
    if(!alive)return;
    openings=index.openings;
-   if(!practiceRequest&&!sharedEntry){
-    const raw=sessionStorage.getItem(trainCheckpointKey);
-    if(raw){
+   if((!practiceRequest&&!sharedEntry)||practiceToken){
+    const raw=sessionStorage.getItem(checkpointKey());
+    if(raw&&(!practiceToken||JSON.parse(raw).handoffToken===practiceToken)){
      const {data,history}=decodeTrainCheckpoint(raw);
      const opening=index.openings.find(entry=>entry.id===data.opening);
      if(data.opening&&!opening)throw Error('The saved opening is unavailable.');
@@ -209,6 +216,11 @@
      settingsLoaded=true;
      return;
     }
+   }
+   if(practiceToken){
+    if(!transferredPractice)throw Error('The requested practice transfer is unavailable in this tab.');
+    trainer.practice=transferredPractice;
+    await trainer.start();
    }
    await restoreSettings(index.openings);
   }catch(e){
@@ -624,7 +636,7 @@
 		const moves = plainHistory();
 		if (moves.length === 0) return;
 		const headers = trainingHeaders();
-		setReviewRequest({
+		try{const token=stageReview({
 			game: {
 				white: { name: headers.White },
 				black: { name: headers.Black },
@@ -634,10 +646,12 @@
 				pgn: movesToPgn(moves, headers)
 			},
 			moves,
-			orientation: trainer.userSide
+			orientation: boardSide,ply:shownPly,returnTo:'train',...(practiceToken?{practiceToken}:{})
 		});
-		trainer.endSession(); // cancel in-flight bot replies/evals before leaving
-		void goto(`${base}/review`);
+  // Invalidate pending work, but retain the checkpoint for return to training.
+  trainer.invalidate();
+		void goto(`${base}/review?handoff=${encodeURIComponent(token)}`);
+  }catch(e){recoveryError=String(e);}
 	}
 
 	function onUserMove(from: string, to: string) {
@@ -647,6 +661,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 {#if recoveryError}<p role="status">{recoveryError}</p>{/if}
+{#if practiceToken&&transferredPractice?.returnTo}<div class="controls"><button onclick={()=>{if(transferredPractice.returnTo==='review'&&transferredPractice.reviewToken)void goto(base+'/review?handoff='+encodeURIComponent(transferredPractice.reviewToken));else history.back();}}>Return to {transferredPractice.returnTo==='review'?'game review':'analysis'}</button><a href={base+'/train'}>Return to regular training</a></div>{/if}
 
 {#snippet moveActions(placement:string)}
 			<div class="actions {placement}" role="group" aria-label="Move actions">
