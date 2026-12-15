@@ -69,6 +69,8 @@ test('installed origin preserves synthetic records through upgrade rollback and 
   await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
   await page.getByRole('button',{name:'Square 13',exact:true}).click();
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+  // Leave Play first: a hash-only navigation does not remount its setup.
+  await page.goto('./');
   await page.goto('./play#start=chess');
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await move(page,'e2','e4');
