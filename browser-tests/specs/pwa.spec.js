@@ -1,12 +1,53 @@
 import {test,expect,devices,request as apiRequest} from '@playwright/test';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {dirname} from 'node:path';
+
+// Store plain JSON outside the trace archive, which can be incomplete after
+// a WebKit navigation timeout. These files contain synthetic test data only.
+async function saveEvidence(info,name,data){
+ const path=info.outputPath(name+'.json');
+ await mkdir(dirname(path),{recursive:true});
+ await writeFile(path,JSON.stringify(data,null,2));
+}
+async function offlineWorkerEvidence(page,info){
+ // Ask the existing controlled document, never open a replacement page or
+ // retry a failed navigation. A stopped worker may have lost its ring buffer.
+ let timer,data;
+ try{
+  data=await Promise.race([page.evaluate(async()=>{
+   const worker=navigator.serviceWorker?.controller;
+   if(!worker)return {diagnosticError:'No controlling worker'};
+   const channel=new MessageChannel();
+   let deadline;
+   try{
+    return await new Promise(resolve=>{
+     channel.port1.onmessage=event=>resolve(event.data);
+     deadline=setTimeout(()=>resolve({diagnosticError:'Worker did not reply'}),1800);
+     worker.postMessage({type:'oct-test-navigation-evidence'},[channel.port2]);
+    });
+   }finally{clearTimeout(deadline);channel.port1.close();}
+  }),new Promise(resolve=>{timer=setTimeout(()=>resolve({diagnosticError:'Page evaluation timed out'}),2500);})]);
+ }catch(error){data={diagnosticError:String(error)};}
+ finally{clearTimeout(timer);}
+ try{await saveEvidence(info,'offline-worker-evidence',data);}catch(error){console.warn('Could not preserve worker evidence:',String(error));}
+}
+async function offlineHttpEvidence(client,info,name){
+ let data;
+ try{const response=await client.get('http://127.0.0.1:4179/__test_diagnostics',{timeout:5000});data=await response.json();}
+ catch(error){data={diagnosticError:String(error)};}
+ try{await saveEvidence(info,name,data);}catch(error){console.warn('Could not preserve offline evidence:',String(error));}
+ return data;
+}
 
 // Restore the shared proxy even if the browser fixture was disposed by a timeout.
 // A failed offline scenario must not leave later unrelated tests disconnected.
-test.afterEach(async({baseURL},info)=>{
+test.afterEach(async({},info)=>{
  if(!info.title.startsWith('disconnected app '))return;
  const control=await apiRequest.newContext();
  try{
-  const response=await control.post(new URL('/__test_network',baseURL).href,{headers:{'x-test-offline':'false'},timeout:10000});
+  // The test body may time out before reaching its diagnostic finally block.
+  await offlineHttpEvidence(control,info,'offline-http-final');
+  const response=await control.post('http://127.0.0.1:4179/__test_network',{headers:{'x-test-offline':'false'},timeout:10000});
   expect(response.status()).toBe(204);
  }finally{await control.dispose();}
 });
@@ -42,11 +83,13 @@ test('mobile manifest resolves under Pages and supplies install icons',async({br
  }finally{await context.close();}
 });
 
-test('disconnected app loads a book, starts Stockfish and persists checkers',async({page,request,baseURL})=>{
+for(const withEngine of [true,false]){
+const title=withEngine?'disconnected app loads a book, starts Stockfish and persists checkers':'disconnected app navigates cached routes without engine';
+test(title,async({page,request,baseURL})=>{
  test.setTimeout(180000);
  await page.goto('./');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
- const control=new URL('/__test_network',baseURL).href;
+ const control='http://127.0.0.1:4179/__test_network';
  expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
  try{
   await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
@@ -55,9 +98,11 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
    const response=await fetch('./openings/italian.json');
    return response.ok&&Object.keys(await response.json()).length>0;
   })).toBe(true);
-  await page.getByRole('button',{name:'Engine',exact:true}).click();
-  await page.getByLabel('Live evaluation').check();
-  await expect(page.locator('.pv strong').first()).toBeVisible({timeout:30000});
+  if(withEngine){
+   await page.getByRole('button',{name:'Engine',exact:true}).click();
+   await page.getByLabel('Live evaluation').check();
+   await expect(page.locator('.pv strong').first()).toBeVisible({timeout:30000});
+  }
   // Cache enumeration is diagnostic, not the offline acceptance criterion.
   // WebKit has thrown an internal error here before reaching Play. Keep that
   // evidence, but still exercise actual disconnected navigation and persistence.
@@ -88,18 +133,38 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+  // Persist the attempted route before navigation so evidence survives a timeout.
+  const journey=[];
+  const record=async(route,state,error)=>{
+   journey.push({route,state,previousURL:page.url(),...(error?{error:String(error)}:{})});
+   try{await saveEvidence(test.info(),'offline-route-journey',{withEngine,journey});}catch(e){console.warn('Could not preserve route evidence:',String(e));}
+  };
   // Newly added local-first tools must be available from the same installed cache.
   for(const [route,title] of [['cards','My cards'],['guided-learning','Guided games & notation'],['checkers-editor','Checkers editor'],['curriculum','Opening curriculum'],['backup','Backup & restore']]){
-   await page.goto('./'+route,{waitUntil:'domcontentloaded'});
+   await record(route,'attempt');
+   try{await page.goto('./'+route,{waitUntil:'domcontentloaded'});}
+   catch(error){
+    await record(route,'navigation-error',error);
+    await test.info().attach('offline-route-failure',{body:JSON.stringify({route,previousURL:page.url(),error:String(error)}),contentType:'application/json'});
+    throw error;
+   }
    await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+   await record(route,'heading-visible');
   }
  }finally{
+  if(process.env.CHESS_SW_DIAGNOSTICS==='1')await offlineWorkerEvidence(page,test.info());
   // Do not reuse the browser-bound request fixture during failure recovery.
   const cleanup=await apiRequest.newContext();
-  try{expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);}
-  finally{await cleanup.dispose();}
+  try{
+   try{
+    const data=await offlineHttpEvidence(cleanup,test.info(),'offline-http-evidence');
+    await test.info().attach('offline-http-evidence',{body:JSON.stringify(data),contentType:'application/json'});
+   }catch(error){await test.info().attach('offline-http-evidence',{body:JSON.stringify({diagnosticError:String(error)}),contentType:'application/json'});}
+   expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);
+  }finally{await cleanup.dispose();}
  }
 });
+}
 
 test('temporary database disconnect retries once and a lasting outage remains visible',async({page})=>{
  await page.goto('./play#confirm=checkers');
@@ -127,6 +192,11 @@ test('temporary database disconnect retries once and a lasting outage remains vi
  await click('Square 17');
  await expect(page.getByText(/Save failed. Keep this tab/)).toBeVisible();
  expect(await page.evaluate(()=>window.failures)).toBe(1);
+ let warning='';
+ page.once('dialog',async dialog=>{warning=dialog.message();await dialog.dismiss();});
+ await page.getByRole('link',{name:'OpenChessTrainer home'}).click();
+ await expect.poll(()=>warning).toContain('unsaved changes');
+ await expect(page.getByRole('button',{name:'Retry save'})).toBeVisible();
  const pendingDownload=page.waitForEvent('download');
  await page.getByRole('button',{name:'Download unsaved PDN'}).click();
  const file=await pendingDownload;
@@ -146,7 +216,7 @@ test('temporary database disconnect retries once and a lasting outage remains vi
 test('disconnected app imports a local PGN and preserves it on reload',async({page,request,baseURL})=>{
  await page.goto('./my-games');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
- const control=new URL('/__test_network',baseURL).href;
+ const control='http://127.0.0.1:4179/__test_network';
  expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
  await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
   await page.locator('input[type=file]').setInputFiles({
@@ -209,9 +279,15 @@ test('saved-game startup read failure offers retry without creating a replacemen
  await page.reload();
  await expect(page.getByRole('alert')).toContainText('Saved games could not be read. No new game was created.');
  await expect(page.getByRole('button',{name:'Start game',exact:true})).toHaveCount(0);
+ await page.evaluate(()=>document.documentElement.dataset.recoveryDocument='original');
+ await page.getByRole('button',{name:'Retry saved games'}).click();
+ await expect(page.getByRole('alert')).toContainText('Saved games could not be read. No new game was created.');
+ await expect(page.getByRole('button',{name:'Retry saved games'})).toBeEnabled();
+ await expect(page.getByRole('button',{name:'Start game',exact:true})).toHaveCount(0);
  await page.evaluate(()=>sessionStorage.removeItem('test.read-denied'));
  await page.getByRole('button',{name:'Retry saved games'}).click();
  await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.dataset.recoveryDocument)).toBe('original');
  await page.goto('./my-games');
  await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
 });
@@ -386,7 +462,7 @@ test('disconnected app recovers from an opaque worker script error with a real e
  await page.goto('./analysis');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- const control=new URL('/__test_network',baseURL).href;
+ const control='http://127.0.0.1:4179/__test_network';
  expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
  await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
  await page.getByRole('button',{name:'Engine',exact:true}).click();
@@ -394,4 +470,22 @@ test('disconnected app recovers from an opaque worker script error with a real e
  await expect(page.locator('.pv strong').first()).toBeVisible({timeout:45000});
  expect(await page.evaluate(()=>window.stockfishStarts)).toBe(2);
  expect(await page.evaluate(()=>window.usedInstalledEngine)).toBe(true);
+});
+
+test('rapid document revisits share the automatic update cooldown but allow manual checks',async({page})=>{
+ await page.addInitScript(()=>{
+  const update=ServiceWorkerRegistration.prototype.update;
+  ServiceWorkerRegistration.prototype.update=function(){
+   window.explicitUpdates=(window.explicitUpdates||0)+1;
+   return update.call(this);
+  };
+ });
+ await page.goto('./');
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
+ await expect.poll(()=>page.evaluate(()=>window.explicitUpdates)).toBe(1);
+ await page.reload();
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible();
+ await page.getByText('App updates',{exact:true}).click();
+ await page.getByRole('button',{name:'Check for updates',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>window.explicitUpdates)).toBe(1);
 });

@@ -30,6 +30,7 @@ export default defineConfig({
 				runes: ({ filename }) => filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter(),
+			serviceWorker: { register: false },
 			alias: { '$lib': 'src/lib' },
 			paths: {
 				base

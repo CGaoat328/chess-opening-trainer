@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - development/reliability
+      - release/v1-consolidated
       - feature/competitive-handoff-guard
       - feature/engine-feature-lifecycle
       - release/consolidated-daily-use
@@ -27,6 +28,8 @@ jobs:
             grep: disconnected app loads a book, starts Stockfish and persists checkers
           - scenario: saved-move-reload
             grep: cached app survives disconnected origin and retains offline moves
+          - scenario: navigation-without-engine
+            grep: disconnected app navigates cached routes without engine
     name: Offline ${{ matrix.scenario }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -41,6 +44,7 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /chess-opening-trainer
+          VITE_CHESS_SW_DIAGNOSTICS: '1'
           VITE_CHESS_SYNC_PILOT: '0'
           VITE_CHESS_CLOUD_URL: ''
           VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
@@ -51,6 +55,7 @@ jobs:
         working-directory: browser-tests
         env:
           TEST_GREP: ${{ matrix.grep }}
+          CHESS_SW_DIAGNOSTICS: '1'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

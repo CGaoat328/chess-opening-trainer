@@ -87,3 +87,15 @@ it('compares JSON content without treating field order or omitted values as edit
  other.paths?.reverse();
  expect((await planBackupMerge({...empty(),games:[other]},current)).summary.gameConflicts).toBe(1);
 });
+
+it('preserves the local timed computer clock on ID conflict and imports it intact on a new device',async()=>{
+ const timed:Game={...local,id:'local:timed-bot',mode:'computer',humanColor:'black',blackPlayerId:uuid(1),white:'Computer',black:'Player',result:'*',clock:{initialMs:300000,incrementMs:2000,whiteMs:299000,blackMs:300000}};
+ const incoming={...empty(),games:[timed]};
+ const fresh=await planBackupMerge(incoming,empty());
+ expect(fresh.rows.games).toEqual([timed]);
+ const current={...empty(),games:[{...timed,clock:{...timed.clock!,blackMs:290000}}]};
+ const conflict=await planBackupMerge(incoming,current);
+ expect(conflict.summary.gameConflicts).toBe(1);
+ expect(conflict.rows.games).toEqual([]);
+ expect(current.games[0].clock.blackMs).toBe(290000);
+});

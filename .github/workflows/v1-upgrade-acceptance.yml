@@ -1,0 +1,70 @@
+name: V1 installed-app upgrade acceptance
+on:
+  push:
+    branches: ['test/v1-upgrade-acceptance', 'release/v1-consolidated']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: upgrade-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    timeout-minutes: 35
+    env:
+      UPGRADE_OLD_SHA: '7d7f4e5a7135f2d2b2c78ffb898adc86ee3de454'
+      UPGRADE_NEXT_SHA: ${{ github.sha }}
+      VITE_CHESS_SYNC_PILOT: '0'
+      VITE_CHESS_CLOUD_URL: ''
+      VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: upgrade-harness
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.UPGRADE_OLD_SHA }}
+          path: upgrade-old
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.UPGRADE_NEXT_SHA }}
+          path: upgrade-next
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            upgrade-old/package-lock.json
+            upgrade-next/package-lock.json
+      - name: Build both pinned versions with preview-only configuration
+        run: |
+          for dir in upgrade-old upgrade-next; do
+            git config --global --add safe.directory "$GITHUB_WORKSPACE/$dir"
+            (cd "$dir" && npm ci && npm run build:phone-preview)
+          done
+          test "$(git -C upgrade-old rev-parse HEAD)" = "$UPGRADE_OLD_SHA"
+          test "$(git -C upgrade-next rev-parse HEAD)" = "$UPGRADE_NEXT_SHA"
+      - run: npm install --no-package-lock --ignore-scripts
+        working-directory: upgrade-harness/browser-tests
+      - name: Upgrade, rollback and re-upgrade disposable browser origins
+        working-directory: upgrade-harness/browser-tests
+        run: |
+          export UPGRADE_OLD_DIR="$GITHUB_WORKSPACE/upgrade-old"
+          export UPGRADE_NEXT_DIR="$GITHUB_WORKSPACE/upgrade-next"
+          npx playwright test --config=upgrade.config.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v1-upgrade-acceptance-${{ github.run_id }}
+          path: |
+            upgrade-harness/browser-tests/playwright-report/
+            upgrade-harness/browser-tests/test-results/
+          if-no-files-found: warn
+          retention-days: 7

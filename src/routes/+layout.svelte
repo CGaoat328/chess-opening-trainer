@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
  import {beforeNavigate,afterNavigate} from '$app/navigation';
+ import {updateInProgress} from '$lib/update-check';
  import {needsRecovery,recoverRestore,recoveryBlocked,watchRestore} from '$lib/backup/journal';
  let externalRestore=$state(false);
  let recovering=$state(needsRecovery());
@@ -11,6 +12,7 @@
 	import {preferences,loadPreferences} from '$lib/board/preferences';
 	import {loadFeaturePreferences,watchFeaturePreferences} from '$lib/features/preferences';
 	import {navigation,activityLabel} from '$lib/navigation';
+ import {toolVisibility,showTool,loadToolVisibility,watchToolVisibility} from '$lib/features/tool-visibility';
 	import { onMount } from 'svelte';
 	import favicon from '$lib/assets/favicon.svg';
 	import { base } from '$lib/base';
@@ -35,25 +37,37 @@
 	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('.app-header')){closeMenus();navOpen=false;}}
 	function escapeMenu(event:KeyboardEvent){if(event.key!=='Escape'||event.defaultPrevented)return;const opened=document.querySelector('nav details[open]');if(opened){closeMenus();opened.querySelector('summary')?.focus();event.preventDefault();}else if(navOpen){navOpen=false;document.getElementById('compact-navigation')?.focus();event.preventDefault();}}
  const activity=$derived(activityLabel(page.url.pathname.slice(base.length).replace(/\/$/,'')));
+ const menuGroups=$derived(navigation.map(group=>({...group,links:group.links.filter(link=>showTool(link.path,$toolVisibility))})).filter(group=>group.links.length));
  function currentPath(path:string){return page.url.pathname.replace(/\/$/,'')===base+path;}
  afterNavigate(()=>{closeMenus();navOpen=false;});
 	onMount(() => {
 		navReady=true;
   loadFeaturePreferences();
   const stopFeatureWatching=watchFeaturePreferences();
+  loadToolVisibility();const stopToolWatching=watchToolVisibility();
   const stopWatching=watchRestore(active=>externalRestore=active);
   if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryBlocked.set(true));
   else loadPreferences();
 		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
   let alive=true,registration:ServiceWorkerRegistration|undefined,installing:ServiceWorker|null=null;
   try{autoCheck=localStorage.getItem(updatePreferenceKey)!=='0';}catch{/* storage unavailable */}
+  // Navigation already checks the worker. Avoid redundant explicit checks
+  // on each document load, especially while a disconnected tab is recovering.
+  const attemptKey='oct.worker-check:'+base;
   let lastAttempt=0;
+  try{
+   const stamp=Number(sessionStorage.getItem(attemptKey));
+   if(stamp>0&&stamp<=Date.now())lastAttempt=stamp;
+  }catch{/* Private browsing may deny tab storage. */}
   const inspectUpdate=()=>{if(alive){updateWaiting=!!registration?.waiting;updateInstalling=!!registration?.installing;}};
   checkUpdates=async()=>{
    if(!alive||checking)return;
    if(!navigator.onLine){updateMessage='Offline — reconnect to check for updates.';return;}
    if(!registration){updateMessage='Offline installation is still being prepared. Try again shortly.';return;}
+   const pending=updateInProgress(registration);
+   if(pending){inspectUpdate();updateMessage=pending==='waiting'?'Update downloaded and ready.':'Downloading an update…';return;}
    checking=true;updateMessage='Checking for updates…';lastAttempt=Date.now();
+   try{sessionStorage.setItem(attemptKey,String(lastAttempt));}catch{/* Use the in-memory timer. */}
    try{
     await registration.update();
     if(!alive)return;
@@ -64,8 +78,20 @@
    finally{if(alive)checking=false;}
   };
   const automaticCheck=()=>{if(autoCheck&&document.visibilityState==='visible'&&Date.now()-lastAttempt>=60000)void checkUpdates();};
+  // An initial installation may complete after the first automatic check was
+  // deferred. Recheck only once the active worker controls this document.
+  const afterActivation=()=>{if(!registration||updateInProgress(registration))return;automaticCheck();};
   const trackInstall=()=>{installing?.removeEventListener('statechange',inspectUpdate);installing=registration?.installing??null;installing?.addEventListener('statechange',inspectUpdate);inspectUpdate();};
-  if(navigator.serviceWorker)void navigator.serviceWorker.getRegistration().then(r=>{if(!alive||!r)return;registration=r;registration.addEventListener('updatefound',trackInstall);trackInstall();automaticCheck();}).catch(()=>{});
+  // A controlled navigation already triggers the browser's update algorithm.
+  // Avoid scheduling another registration job as each document loads.
+  async function appRegistration(){
+   const scope=new URL(base+'/',location.origin).href;
+   const script=scope+'service-worker.js';
+   const current=await navigator.serviceWorker.getRegistration(scope);
+   if(!import.meta.env.PROD||current?.scope===scope&&current.active?.scriptURL===script)return current;
+   return navigator.serviceWorker.register(script,{scope,type:'module'});
+  }
+  if(navigator.serviceWorker)void appRegistration().then(r=>{if(!alive||!r)return;registration=r;registration.addEventListener('updatefound',trackInstall);trackInstall();automaticCheck();}).catch(()=>{});
   // Registration can finish after the layout mounts on a first visit.
   if(navigator.serviceWorker)void navigator.serviceWorker.ready.then(r=>{
    if(!alive||registration===r)return;
@@ -76,12 +102,12 @@
   window.addEventListener('online',automaticCheck);
   document.addEventListener('visibilitychange',automaticCheck);
   const updateTimer=window.setInterval(automaticCheck,15*60*1000);
-  const controllerChanged=()=>{refresh();inspectUpdate();};
+  const controllerChanged=()=>{refresh();inspectUpdate();afterActivation();};
 		refresh();
 		window.addEventListener('online', refresh);
 		window.addEventListener('offline', refresh);
 		navigator.serviceWorker?.addEventListener('controllerchange', controllerChanged);
-		return () => { alive=false;window.clearInterval(updateTimer);window.removeEventListener('focus',automaticCheck);window.removeEventListener('online',automaticCheck);document.removeEventListener('visibilitychange',automaticCheck);registration?.removeEventListener('updatefound',trackInstall);installing?.removeEventListener('statechange',inspectUpdate);stopWatching();stopFeatureWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', controllerChanged); };
+		return () => { alive=false;window.clearInterval(updateTimer);window.removeEventListener('focus',automaticCheck);window.removeEventListener('online',automaticCheck);document.removeEventListener('visibilitychange',automaticCheck);registration?.removeEventListener('updatefound',trackInstall);installing?.removeEventListener('statechange',inspectUpdate);stopWatching();stopFeatureWatching();stopToolWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', controllerChanged); };
 	});
 </script>
 
@@ -104,9 +130,9 @@
 		</a>
 		{#if activity}<span class="activity" title={activity}>{activity}</span>{/if}
   <nav id="primary-navigation" class:nav-open={navOpen} aria-label="Main navigation">
-			{#each navigation as group}
+			{#each menuGroups as group}
 {#if group.links.length===1}
-          <a class="direct-link" href={base+group.links[0].path} title={group.name} aria-label={group.name} aria-current={currentPath(group.links[0].path)?'page':undefined} onclick={()=>{closeMenus();navOpen=false;}}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Community:'♙',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></a>
+          <a class="direct-link" href={base+group.links[0].path+(group.links[0].path==='/play'?'#confirm=chess':'')} title={group.name} aria-label={group.name} aria-current={currentPath(group.links[0].path)?'page':undefined} onclick={()=>{closeMenus();navOpen=false;}}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Community:'♙',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></a>
         {:else}
 				<details ontoggle={(event)=>{if(event.currentTarget.open)closeMenus(event.currentTarget);}} class:active={group.links.some(link=>currentPath(link.path))}>
 					<summary title={group.name} aria-label={group.name}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Community:'♙',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></summary>

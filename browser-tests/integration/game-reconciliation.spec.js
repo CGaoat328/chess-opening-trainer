@@ -70,3 +70,43 @@ test('aborted insert-only batch commits no partial games and can be retried',asy
  });
  expect(result).toEqual({count:2,rejected:true,absent:true,added:2,existing:0});
 });
+
+test('two tabs cannot silently overwrite divergent local moves; exact retries are safe',async({page,context})=>{
+ await page.goto('/');
+ const original=await page.evaluate(async()=>{
+  const {saveLocal}=await import('/src/lib/personal-history/storage.ts');
+  const {localSaveSnapshot}=await import('/src/lib/personal-history/local-save-guard.ts');
+  const game={id:'local:concurrent-fixture',source:'local',variant:'chess',mode:'local',pgn:'1. e4 *',white:'White',black:'Black',result:'*',date:'2026-12-15',opening:'',eco:'',url:'',importedAt:1};
+  await saveLocal(game,null);
+  return {id:game.id,expected:localSaveSnapshot(game)};
+ });
+ const other=await context.newPage();
+ try{
+  await other.goto('/');
+  const loaded=await other.evaluate(async id=>{
+   const {readGame}=await import('/src/lib/personal-history/storage.ts');
+   const {localSaveSnapshot}=await import('/src/lib/personal-history/local-save-guard.ts');
+   const game=await readGame(id);
+   return {game,expected:localSaveSnapshot(game)};
+  },original.id);
+  expect(loaded.expected).toBe(original.expected);
+  const next={...loaded.game,pgn:'1. e4 e5 *',importedAt:2};
+  await page.evaluate(async({next,expected})=>{
+   const {saveLocal}=await import('/src/lib/personal-history/storage.ts');
+   await saveLocal(next,expected);
+   await saveLocal(next,expected);
+  },{next,expected:original.expected});
+  const rejected=await other.evaluate(async({game,expected})=>{
+   const {saveLocal}=await import('/src/lib/personal-history/storage.ts');
+   try{await saveLocal({...game,pgn:'1. e4 c5 *',importedAt:2},expected);return false;}
+   catch(error){return error.name==='LocalSaveConflict';}
+  },loaded);
+  expect(rejected).toBe(true);
+  await other.reload();
+  const preserved=await other.evaluate(async id=>{
+   const {readGame}=await import('/src/lib/personal-history/storage.ts');
+   return readGame(id);
+  },original.id);
+  expect(preserved).toEqual(next);
+ }finally{await other.close();}
+});

@@ -6,7 +6,9 @@
  import DistanceControls from '$lib/board/DistanceControls.svelte';
  let distance=$state(false);
  import Explore from '$lib/board/Explore.svelte';
- import {blocksNavigation} from '$lib/browse';
+ import {blocksNavigation,linearNavigationTarget,engineLineTarget} from '$lib/browse';
+ import MoveControls from '$lib/board/MoveControls.svelte';
+ import EngineLineControls from '$lib/board/EngineLineControls.svelte';
 	import Board from '$lib/board/Board.svelte';
  import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
  import PlayerStrip from '$lib/board/PlayerStrip.svelte';
@@ -27,9 +29,10 @@
 		type ViewerGame
 	} from '$lib/review/fetch';
 	import { parsePgn, pgnToMoves } from '$lib/pgn';
-	import { takeReviewRequest } from '$lib/review/handoff';
+	import { takeReviewRequest,stageReview,readReview,discardReview } from '$lib/review/handoff';
 	import { analyseGame, type GameReport } from '$lib/review/analyse';
 	import { engine } from '$lib/engine/engine';
+ import {scheduleEvaluation} from '$lib/engine/scheduled-evaluation';
 	import type { EvalScore } from '$lib/engine/uci';
 	import { terminalEval } from '$lib/terminal';
 	import type { FeedbackItem } from '$lib/trainer/trainer.svelte';
@@ -48,7 +51,7 @@
 	import { browser } from '$app/env';
 	import { VERDICT_GLYPH } from '$lib/verdict';
 	import { formatEval } from '$lib/trainer/classify';
-	import { setPractice } from '$lib/practice';
+	import { stagePractice } from '$lib/practice';
 	import { decodeShare, encodeShare } from '$lib/share';
 	import ShareDialog from '$lib/ShareDialog.svelte';
 	import { fileStamp } from '$lib/date';
@@ -91,20 +94,24 @@
 	});
 
 	// Arriving from the trainer with a "review this game" request: open it immediately.
-	const reviewRequest = takeReviewRequest();
+	// Capture the entry request once; closing the viewer may clear its live token.
+ const initialReviewToken=browser?new URLSearchParams(location.search).get('handoff')??'':'';
+ let reviewToken=$state(initialReviewToken);
+ const transferredReview=initialReviewToken?readReview(initialReviewToken):null;
+ const reviewRequest=initialReviewToken?transferredReview:takeReviewRequest();
 	if (reviewRequest) {
 		current = reviewRequest.game;
 		moves = reviewRequest.moves;
 		flipped = reviewRequest.orientation === 'black';
 		viewPly = Math.max(0, Math.min(reviewRequest.ply ?? 0, reviewRequest.moves.length));
-	} else if (browser && location.hash.length > 1) {
+	} else if (!initialReviewToken && browser && location.hash.length > 1) {
 		// Shared link: the whole game state lives in the URL fragment.
 		void openShared(location.hash);
 	}
 
  let localReview=false;
  let sourceGameId=$state('');
- let localReviewError=$state('');
+ let localReviewError=$state(initialReviewToken&&!transferredReview?'This review transfer is unavailable in this tab. Open the original game again.':'');
  let restoredPosition:{ply:number;flipped:boolean}|undefined;
  snapshot({
   id:'review-history-v1',
@@ -227,26 +234,20 @@
 	// has no precomputed score. Evaluate the browsed line position live (like the
 	// trainer does) so the eval bar keeps tracking as you step through the line.
 	let excursionEval = $state<EvalScore | null>(null);
-	let excEvalToken = 0;
-	$effect(() => {
-		const fen = shownFen;
-		if (!excursion) {
-			excursionEval = null;
-			return;
-		}
-		const token = ++excEvalToken;
-		const terminal = terminalEval(fen);
-		if (terminal) {
-			excursionEval = terminal;
-			return;
-		}
-		// Debounce so fast arrow-stepping through the line doesn't flood the queue.
-		const timer = setTimeout(async () => {
-			const result = await engine.evaluate(fen, { movetimeMs: 400 });
-			if (token === excEvalToken) excursionEval = result;
-		}, 150);
-		return () => clearTimeout(timer);
-	});
+ let excursionEvalError=$state(''),excursionEvalRetry=$state(0);
+ $effect(()=>{
+  const fen=shownFen;
+  void excursionEvalRetry;
+  excursionEval=null;excursionEvalError='';
+  if(!excursion||!showRail)return;
+  const terminal=terminalEval(fen);
+  if(terminal){excursionEval=terminal;return;}
+  return scheduleEvaluation(
+   signal=>engine.evaluate(fen,{movetimeMs:400,signal}),
+   result=>{excursionEval=result;},
+   error=>{excursionEvalError=String(error);}
+  );
+ });
 
 	const barEval = $derived(excursion ? excursionEval : shownEval);
 
@@ -392,15 +393,12 @@
 	function practiceFromHere() {
 		if (!current || shownPositionOver) return;
 		const num = Number(shownFen.split(' ')[5]) || 1;
-		setPractice({
-			fen: shownFen,
-			// ASCII hyphen only: this label ends up in PGN tag values, and byte-naive
-			// parsers (e.g. GNOME Chess) reject any non-ASCII byte in the file.
-			label: `${current.white.name} - ${current.black.name}, move ${num}`,
-			// Plain copies: the moves leading here, so the trainer can show them.
-			moves: moves.slice(0, viewPly).map((m) => ({ ...m }))
-		});
-		void goto(`${base}/train`);
+  try{
+   // Preserve the recorded game and its anchor independently of the variation.
+   const returnToken=stageReview({game:$state.snapshot(current),moves:$state.snapshot(moves),orientation:flipped?'black':'white',ply:viewPly,...(transferredReview?.returnTo==='train'?{returnTo:'train' as const,practiceToken:transferredReview.practiceToken}:{})});
+   const token=stagePractice({fen:shownFen,label:`${current.white.name} - ${current.black.name}, move ${num}`,moves:exploration.map(m=>({...m})),returnTo:'review',reviewToken:returnToken});
+   void goto(base+'/train?handoff='+encodeURIComponent(token));
+  }catch(e){localReviewError=String(e);}
 	}
 
 	// --- PGN / FEN import ---
@@ -436,8 +434,8 @@
 
 		// A bare FEN is a position, not a game — hand it to the trainer instead.
 		if (looksLikeFen(trimmed)) {
-			setPractice({ fen: trimmed, label: 'Imported position' });
-			void goto(`${base}/train`);
+			const token=stagePractice({ fen: trimmed, label: 'Imported position' });
+			void goto(`${base}/train?handoff=${encodeURIComponent(token)}`);
 			return;
 		}
 
@@ -551,7 +549,8 @@
 		current = null;
   localReview=false;
   sourceGameId='';
-  if(new URLSearchParams(location.search).has('game'))replaceState(location.pathname,{});
+  if(reviewToken){try{discardReview(reviewToken);}catch{/* storage unavailable */}reviewToken='';replaceState(location.pathname,{});}
+  else if(new URLSearchParams(location.search).has('game'))replaceState(location.pathname,{});
 		report = null;
 		excursion = null;
 		// A shared-link fragment describes the game we just closed — drop it.
@@ -582,30 +581,15 @@
 
 	function onKeydown(e: KeyboardEvent) {
 		if (cardSource || !current || blocksNavigation(e)) return;
-		if (excursion) {
-			if (e.key === 'ArrowLeft') {
-				if (excursion.step > 0) excursion.step--;
-				else exitExcursion();
-				e.preventDefault();
-			} else if (e.key === 'ArrowRight') {
-				excursion.step = Math.min(excursion.step + 1, excursion.steps.length);
-				e.preventDefault();
-			} else if (e.key === 'Escape') {
-				exitExcursion();
-				e.preventDefault();
-			}
-			return;
-		}
-		if (e.key === 'Home' || e.key === 'End') {
-    navTo(e.key === 'Home' ? 0 : moves.length);
-    e.preventDefault();
-   } else if (e.key === 'ArrowLeft') {
-			navTo(viewPly - 1);
-			e.preventDefault();
-		} else if (e.key === 'ArrowRight') {
-			navTo(viewPly + 1);
-			e.preventDefault();
-		}
+  if(excursion){
+   const target=engineLineTarget(excursion.step,excursion.steps.length,e.key);
+   if(target==='exit')exitExcursion();
+   else if(target!==null)excursion.step=target;
+   if(target!==null)e.preventDefault();
+   return;
+  }
+  const target=linearNavigationTarget(viewPly,moves.length,e.key);
+  if(target!==null){navTo(target);e.preventDefault();}
 	}
 
 	const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -744,20 +728,22 @@
 					{/if}
 				</div>
 			</div>
-<PlayerStrip color={flipped?'black':'white'} name={flipped?current.black.name:current.white.name} active={shownTurn===(flipped?'black':'white')}/>			<div class="nav" role="group" aria-label="Move navigation">
-				<button title="Start" onclick={() => navTo(0)} disabled={viewPly === 0}>⏮</button>
-				<button title="Previous (←)" onclick={() => navTo(viewPly - 1)} disabled={viewPly === 0}>←</button>
-				<button title="Next (→)" onclick={() => navTo(viewPly + 1)} disabled={viewPly >= moves.length}>→</button>
-				<button title="End" onclick={() => navTo(moves.length)} disabled={viewPly >= moves.length}>⏭</button>
-				<button title="Flip board" onclick={() => (flipped = !flipped)}>⇅</button>
-			</div>
+<PlayerStrip color={flipped?'black':'white'} name={flipped?current.black.name:current.white.name} active={shownTurn===(flipped?'black':'white')}/>			{#if !excursion}<div class="nav" role="group" aria-label="Move navigation">
+   <MoveControls actions={[{label:'Start',symbol:'⏮',disabled:viewPly===0,run:()=>navTo(0)},
+    {label:'Previous move',title:'Previous (←)',symbol:'‹',disabled:viewPly===0,run:()=>navTo(viewPly-1)},
+    {label:'Next move',title:'Next (→)',symbol:'›',disabled:viewPly>=moves.length,run:()=>navTo(viewPly+1)},
+    {label:'End',symbol:'⏭',disabled:viewPly>=moves.length,run:()=>navTo(moves.length)},
+    {label:'Flip board',symbol:'⇅',run:()=>flipped=!flipped}]}/>
+  </div>{/if}
 </div>
 			<Explore root={exploration[0]?.fenBefore} moves={exploration.map(m=>m.uci)} fen={shownFen} side={flipped?'black':'white'}/>
  {#if distance}<DistanceControls fen={shownFen} orientation={flipped?'black':'white'} contextKey={shownFen+':'+viewPly+':'+(excursion?.step??'game')} enabled={false} message={'Review position '+viewPly+' of '+moves.length} onMove={()=>{}} actions={[{id:'previous',label:'Previous recorded position',enabled:viewPly>0||!!excursion,run:()=>navTo(Math.max(0,viewPly-1))},{id:'next',label:'Next recorded position',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(Math.min(moves.length,viewPly+1))},{id:'start',label:'Start of game',enabled:viewPly>0||!!excursion,run:()=>navTo(0)},{id:'end',label:'End of game',enabled:viewPly<moves.length||!!excursion,run:()=>navTo(moves.length)},{id:'flip',label:'Flip board',enabled:true,run:()=>{flipped=!flipped;}},{id:'engine-on',label:'Analyze game',enabled:!!current&&!analysing,run:analyse}]}/>{/if}
    {#if excursion}
 				<div class="browse-note excursion-note">
 					Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
+    <EngineLineControls step={excursion.step} total={excursion.steps.length} onStep={n=>{if(excursion)excursion.step=n;}} onExit={()=>exitExcursion()} onFlip={()=>flipped=!flipped}/>
 					<button class="link" onclick={exitExcursion}>Back to game</button>
+     {#if showRail&&excursionEvalError}<p role="alert">Engine evaluation unavailable. {excursionEvalError} <button class="link" onclick={()=>excursionEvalRetry++}>Retry evaluation</button></p>{/if}
 				</div>
 			{/if}
 			{#if report}
@@ -771,6 +757,7 @@
    {/if}
 
 			<button class="btn btn-secondary back" onclick={closeGame}>← Games</button>
+   {#if reviewToken&&transferredReview?.returnTo}<button class="btn btn-secondary" onclick={()=>{if(transferredReview.returnTo==='train')void goto(base+'/train'+(transferredReview.practiceToken?'?handoff='+encodeURIComponent(transferredReview.practiceToken):''));else history.back();}}>Return to {transferredReview.returnTo==='train'?'training':'analysis'}</button>{/if}
 
 			{#snippet nameChip(p: { name: string }, chip: string)}
 				<span
@@ -1377,7 +1364,7 @@
 		gap: 0.4rem;
 	}
 
-	.nav button {
+	.nav :global(button) {
 		flex: 1;
 		background: var(--panel-raised);
 		color: var(--text);
@@ -1387,7 +1374,7 @@
 		font-size: 0.9rem;
 	}
 
-	.nav button:disabled {
+	.nav :global(button:disabled) {
 		opacity: 0.35;
 		cursor: default;
 	}
@@ -1419,7 +1406,7 @@
  .review-heading summary{cursor:pointer;padding:4px}
  .review-heading details[open]{flex-basis:100%}
  .review .nav{margin-top:6px}
- .review .nav button{min-height:40px}
+ .review .nav :global(button){min-height:40px}
  .review.distance{grid-template-columns:minmax(0,1fr)}
- @media(max-width:780px){.review.adaptive-board-workspace{--workspace-reserve:220px;grid-template-columns:minmax(0,1fr);width:100%}.review .nav button{min-height:44px;min-width:44px}.review .nav{flex-wrap:wrap}}
+ @media(max-width:780px){.review.adaptive-board-workspace{--workspace-reserve:220px;grid-template-columns:minmax(0,1fr);width:100%}.review .nav :global(button){min-height:44px;min-width:44px}.review .nav{flex-wrap:wrap}}
  </style>

@@ -186,8 +186,8 @@ test('cached app survives disconnected origin and retains offline moves',async({
  await go(page,'play');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- const control='http://127.0.0.1:4174/__test_network';
- await request.post(control,{headers:{'x-test-offline':'true'}});
+ const control='http://127.0.0.1:4179/__test_network';
+ expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
  try{
   // A separate uncached HTTP request must actually fail. The controlled page
   // should still reload using the service worker, with HTTP cache disabled by proxy.
@@ -1360,7 +1360,7 @@ test('round-robin tournament saves a pairing and derives standings from the reco
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await page.getByRole('link',{name:'Return to tournament',exact:true}).click();
  await expect(page.getByText(/1\/3 games complete/)).toBeVisible();
- await expect(page.locator('tbody tr').first().locator('td').last()).toHaveText('1');
+ await expect(page.getByRole('table',{name:'Tournament standings'}).locator('tbody tr').first().locator('[data-stat="points"]')).toHaveText('1');
  await expect(page.getByRole('link',{name:'Review',exact:true})).toHaveCount(1);
  await expect(page.getByRole('link',{name:'Set up game',exact:true})).toHaveCount(2);
  await page.reload();
@@ -2085,7 +2085,7 @@ test('tournament clock continues across reload and rejected claim plays intended
  const sides=page.getByRole('group',{name:'Play as',exact:true});await sides.getByText('Black',{exact:true}).click();await expect(sides.getByRole('radio',{name:'Black',exact:true})).toBeChecked();await sides.getByRole('radio',{name:'White',exact:true}).check();await expect(sides.getByRole('radio',{name:'White',exact:true})).toBeChecked();
  const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Tactical',{exact:true}).click();
  await expect(styles.getByRole('radio',{name:'Tactical',exact:true})).toBeChecked();
- await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
+ await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeDisabled();
  await opponents.getByText('Two players',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Two players/})).toBeChecked();
  });
 
@@ -2146,6 +2146,12 @@ test('game workspace history is read-only and returns to the saved live position
  await expect(navigation.getByText('Ply 1 / 2')).toBeVisible();
  await navigation.getByRole('button',{name:'Return to live position',exact:true}).click();
  await expect(navigation.getByText('Live position')).toBeVisible();
+ await page.keyboard.press('Home');
+ await expect(navigation.getByText('Ply 0 / 2')).toBeVisible();
+ await page.keyboard.press('ArrowRight');
+ await expect(navigation.getByText('Ply 1 / 2')).toBeVisible();
+ await page.keyboard.press('End');
+ await expect(navigation.getByText('Live position')).toBeVisible();
  await expect(page.locator('.chessboard .board.interactive')).toHaveCount(1);
  const panel=page.getByRole('group',{name:'Game panel',exact:true});
  await panel.getByRole('button',{name:'Info',exact:true}).click();
@@ -2166,6 +2172,10 @@ test('game workspace tournament history remains unavailable during live play',as
  await move(page,'e2','e4');
  await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  await expect(page.getByRole('group',{name:'Game move navigation'})).toHaveCount(0);
+ await page.keyboard.press('Home');
+ await page.keyboard.press('ArrowLeft');
+ await expect(page.getByRole('group',{name:'Game move navigation'})).toHaveCount(0);
+ await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
 });
 
 test('legacy start link requires confirmation rather than auto-creating a game',async({page})=>{
@@ -2230,6 +2240,9 @@ test('personal Home shortcuts remain optional, persist and reset safely',async({
 
 test('standard chess hides library study handoffs until the local game ends',async({page})=>{
  await go(page,'play');await move(page,'e2','e4');
+ // The initial empty game also reports a successful save. Wait for the
+ // move callback before accepting its save acknowledgement and navigating.
+ await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await go(page,'my-games');
  await page.locator('.game').first().click();
@@ -2371,4 +2384,149 @@ test('analytics outcome evidence follows verified reports and current filters',a
  await page.getByRole('button',{name:/Wins from disadvantage/}).click();
  await page.getByRole('region',{name:'Outcome game evidence'}).getByRole('link',{name:/Review position/}).click();
  await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
+});
+
+test('timed computer chess waits for start, charges its turn, and restores paused',async({page})=>{
+ await go(page);
+ await page.getByRole('link',{name:'Play computer',exact:true}).click();
+ await page.getByRole('group',{name:'Your side',exact:true}).getByRole('button',{name:'Black',exact:true}).click();
+ await page.getByRole('group',{name:'Time per player',exact:true}).getByRole('button',{name:'5 min',exact:true}).click();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeEnabled();
+ await expect(page.locator('.workspace-player .clock-readout')).toHaveText(['5:00','5:00']);
+ await expect(page.getByText('No moves yet.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Computer thinking…',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Start / resume clock',exact:true}).click();
+ await expect(page.getByText('black to move',{exact:true})).toBeVisible({timeout:30000});
+ await page.getByRole('button',{name:'Pause clock',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const saved=await page.evaluate(async()=>{
+  const db=await new Promise((resolve,reject)=>{const req=indexedDB.open('personal-chess-history');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  try{return await new Promise((resolve,reject)=>{const req=db.transaction('games').objectStore('games').getAll();req.onsuccess=()=>resolve(req.result.find(g=>g.mode==='computer'));req.onerror=()=>reject(req.error);});}
+  finally{db.close();}
+ });
+ expect(saved.clock.initialMs).toBe(300000);
+ expect(saved.clock.whiteMs).toBeLessThan(300000);
+ expect(saved.clock.blackMs).toBeLessThanOrEqual(300000);
+ expect(saved.pgn).toContain('[TimeControl "300+0"]');
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeVisible();
+ await expect(page.getByText('black to move',{exact:true})).toBeVisible();
+ await expect(page.getByText('Computer thinking…',{exact:true})).toHaveCount(0);
+ await expect(page.locator('.workspace-player .clock-readout')).toHaveCount(2);
+});
+
+test('same-tab analysis review transfer retains selected position on reload and returns to analysis',async({page})=>{
+ await go(page,'analysis');
+ await move(page,'e2','e4');await move(page,'c7','c5');
+ await page.getByRole('button',{name:'Review line',exact:true}).click();
+ await expect(page).toHaveURL(/\/review\?handoff=/);
+ await expect(page.getByRole('button',{name:'Return to analysis',exact:true})).toBeVisible();
+ await expect(page.locator('cg-board')).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Return to analysis',exact:true})).toBeVisible();
+ await expect(page.locator('cg-board')).toBeVisible();
+ await page.getByRole('button',{name:'Return to analysis',exact:true}).click();
+ await expect(page).toHaveURL(/\/analysis$/);
+ await expect(page.getByText('2 plies',{exact:true})).toBeVisible();
+});
+
+test('player-specific computer setup keeps selected identity through a saved game',async({page})=>{
+ await go(page,'players');
+ await page.getByLabel('Player name',{exact:true}).fill('Alex');
+ await page.getByRole('button',{name:'Add player',exact:true}).click();
+ await expect(page.locator('.players')).toContainText('Alex');
+ await go(page);
+ await page.getByRole('link',{name:'Play computer',exact:true}).click();
+ const profile=page.getByLabel('Playing profile',{exact:true});
+ await expect(profile).toHaveValue('');
+ const selected=await profile.locator('option').filter({hasText:'Alex'}).getAttribute('value');
+ expect(selected).toBeTruthy();
+ await profile.selectOption(selected);
+ await page.getByRole('button',{name:'Customize settings',exact:true}).click();
+ await expect(page.getByLabel('Playing profile',{exact:true})).toHaveValue(selected);
+ const adaptive=page.getByRole('checkbox',{name:'Match my level and adapt between games'});
+ await expect(adaptive).toBeEnabled();await adaptive.check();
+ await expect(page.getByText(/0 relevant completed games/)).toBeVisible();
+ await expect(page.getByRole('radio',{name:'Adaptive variety',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'New chess game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await expect(page.locator('.workspace-player').filter({hasText:'Alex'})).toBeVisible();
+ await page.reload();
+ await expect(page.locator('.workspace-player').filter({hasText:'Alex'})).toBeVisible();
+ await expect(page.locator('.workspace-player').filter({hasText:'Computer'})).toBeVisible();
+});
+
+test('simplified navigation hides secondary shortcuts without removing tools or data',async({page})=>{
+ await go(page,'settings');
+ const preferences=page.getByRole('region',{name:'Navigation preferences'});
+ await preferences.getByRole('button',{name:'Simplified',exact:true}).click();
+ await expect(preferences.getByRole('checkbox',{name:/Community and TV rooms/})).not.toBeChecked();
+ const menu=page.getByRole('button',{name:'Main menu',exact:true});
+ const nav=page.getByRole('navigation',{name:'Main navigation'});
+ if(await menu.isVisible())await menu.click();
+ await expect(nav).toBeVisible();
+ await expect(nav.getByRole('link',{name:'Connect',exact:true})).toHaveCount(0);
+ if(await menu.isVisible())await menu.click();
+ await go(page);
+ await expect(page.getByRole('link',{name:'Play computer',exact:true})).toBeVisible();
+ await expect(page.locator('.tasks').getByRole('link',{name:/Tournaments/})).toHaveCount(0);
+ await page.locator('details.directory > summary').click();
+ await expect(page.locator('details.directory').getByRole('link',{name:/Shared TV rooms/})).toBeVisible();
+ await page.getByLabel('Find a tool',{exact:true}).fill('checkers editor');
+ await expect(page.getByRole('region',{name:'Find tools'}).getByRole('link',{name:/Checkers editor/})).toBeVisible();
+ await go(page,'settings');
+ await expect(preferences.getByRole('checkbox',{name:/Community and TV rooms/})).not.toBeChecked();
+ await preferences.getByRole('button',{name:'Show all categories',exact:true}).click();
+ await expect(preferences.getByRole('checkbox',{name:/Community and TV rooms/})).toBeChecked();
+ if(await menu.isVisible())await menu.click();
+ await expect(nav).toBeVisible();
+ await expect(nav.getByRole('link',{name:'Connect',exact:true})).toBeVisible();
+});
+
+test('Train past positions do not permit live hints or takebacks',async({page})=>{
+ const key='oct:train:checkpoint:v1';
+ await go(page);
+ await page.evaluate(key=>{
+  sessionStorage.setItem(key,JSON.stringify({
+   version:1,root:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+   fen:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+   moves:['e2e4','e7e5'],basePly:0,opening:'',variation:'',mode:'play',manualSide:'white',userSide:'white',
+   practiceLabel:null,elo:1200,variability:0,pin:null,pinName:null,feedback:[{ply:0,label:'1.',san:'e4',badge:'good'}],
+   hint:null,takebacks:0,reversed:false,viewPly:0
+  }));
+ },key);
+ await go(page,'train');
+ await expect(page.getByText('Training session resumed.',{exact:true})).toBeVisible();
+ const hint=page.getByRole('button',{name:'Hint',exact:true}).filter({visible:true});
+ const undo=page.getByRole('button',{name:'Take back',exact:true}).filter({visible:true});
+ await expect(hint).toBeDisabled();await expect(undo).toBeDisabled();
+ await page.getByRole('group',{name:'Move navigation',exact:true}).getByRole('button',{name:'Back to live',exact:true}).click();
+ await expect(hint).toBeEnabled();await expect(undo).toBeEnabled();
+ await undo.click();
+ await expect.poll(()=>page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)).moves.length,key)).toBe(0);
+ await expect(page.getByText('Takebacks: 1',{exact:true})).toBeVisible();
+});
+
+test('a stale local game cannot overwrite another tab and retains conflict recovery',async({page,context})=>{
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const other=await context.newPage();
+ try{
+  await go(other,'play');
+  await move(page,'e2','e4');
+  await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+  await move(other,'d2','d4');
+  await expect(other.getByText(/Save conflict. Reopen the saved game/)).toBeVisible();
+  await expect(other.getByText(/This tab's clock and computer replies are stopped/)).toBeVisible();
+  await expect(other.getByRole('button',{name:'Retry save',exact:true})).toHaveCount(0);
+  const rows=await page.evaluate(async()=>{
+   const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('personal-chess-history');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+   try{return await new Promise((resolve,reject)=>{const r=db.transaction('games').objectStore('games').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}finally{db.close();}
+  });
+  expect(rows).toHaveLength(1);
+  expect(rows[0].pgn).toContain('1. e4');
+  expect(rows[0].pgn).not.toContain('1. d4');
+ }finally{await other.close();}
 });

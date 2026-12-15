@@ -71,4 +71,50 @@ describe('Stockfish cancellation lifecycle',()=>{
   worker.emit('bestmove d2d4');
   await expect(next).resolves.toEqual({uci:'d2d4'});
  });
+
+ it('drains an aborted bot search before a queued analysis starts',async()=>{
+  const worker=new TestWorker(),engine=new Engine(()=>worker as unknown as Worker);
+  const controller=new AbortController();
+  const pending=engine.bestMove(fen,{movetimeMs:5000,signal:controller.signal});
+  const rejected=expect(pending).rejects.toMatchObject({name:'AbortError'});
+  await started(worker);
+  const next=engine.evaluate(fen);
+  controller.abort();
+  await rejected;
+  await started(worker,2);
+  expect(worker.commands.indexOf('stop')).toBeLessThan(worker.commands.lastIndexOf('go movetime 400'));
+  worker.emit('info depth 1 score cp 15 pv d2d4');
+  worker.emit('bestmove d2d4');
+  await expect(next).resolves.toMatchObject({bestUci:'d2d4',cp:15});
+ });
+ it('skips a queued bot move whose game has already been cancelled',async()=>{
+  const worker=new TestWorker(),engine=new Engine(()=>worker as unknown as Worker);
+  const first=engine.bestMove(fen);
+  await started(worker);
+  const controller=new AbortController();
+  const pending=engine.bestMove(fen,{signal:controller.signal});
+  const rejected=expect(pending).rejects.toMatchObject({name:'AbortError'});
+  controller.abort();
+  worker.emit('bestmove e2e4');
+  await first;
+  await rejected;
+  expect(worker.commands.filter(c=>c.startsWith('go '))).toHaveLength(1);
+  expect(worker.commands).not.toContain('stop');
+ });
+ it('replaces a bot worker that does not acknowledge stop',async()=>{
+  const first=new TestWorker(false),second=new TestWorker();
+  const engine=new Engine(vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(second));
+  const controller=new AbortController();
+  const pending=engine.bestMove(fen,{signal:controller.signal});
+  const rejected=expect(pending).rejects.toThrow('did not stop');
+  await started(first);
+  const next=engine.bestMove(fen);
+  controller.abort();
+  await rejected;
+  expect(first.terminated).toBe(true);
+  await started(second);
+  first.emit('bestmove e2e4');
+  second.emit('bestmove d2d4');
+  await expect(next).resolves.toEqual({uci:'d2d4'});
+ });
 });

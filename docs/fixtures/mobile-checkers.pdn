@@ -1,0 +1,15 @@
+[GameType "21"]
+[Black "FixtureA"]
+[White "FixtureB"]
+[Result "*"]
+
+1. 12-16 24-19 2. 8-12 28-24 3. 3-8 22-18 4. 16-20 32-28 5. 12-16 19x12x3 *
+
+[GameType "21"]
+[SetUp "1"]
+[FEN "W:BK1:WK32"]
+[Black "FixtureC"]
+[White "FixtureD"]
+[Result "*"]
+
+1... 32-28 2. 1-5 *

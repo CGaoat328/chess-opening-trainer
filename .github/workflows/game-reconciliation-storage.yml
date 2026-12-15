@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - development/reliability
+      - release/v1-consolidated
       - feature/verified-report-reconciliation
       - feature/private-library-read-and-analysis-workspace
       - feature/tactical-performance-and-coaching

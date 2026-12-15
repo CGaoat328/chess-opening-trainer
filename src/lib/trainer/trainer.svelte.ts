@@ -103,6 +103,10 @@ export class Trainer {
 	feedback = $state<FeedbackItem[]>([]);
 	hint = $state<Hint | null>(null);
 	hintLoading = $state(false);
+ hintError=$state('');
+ failedGrades=$state<number[]>([]);
+ private work=new AbortController();
+ private hintWork:AbortController|undefined;
 
 	userSide = $derived.by<Color>(() => {
 		// Practicing a position: the user retries the move that was to play.
@@ -119,7 +123,7 @@ export class Trainer {
 	pinnedComplete = $derived(isPinnedLineComplete(this.pinnedLine, this.game.uciMoves));
 	lastFeedback = $derived(this.feedback.at(-1) ?? null);
 	canTakeBack = $derived.by(() => {
-		if (this.phase !== 'userTurn' && this.phase !== 'gameOver') return false;
+		if (this.phase !== 'userTurn' && this.phase !== 'gameOver' && this.phase !== 'botThinking') return false;
 		return this.lastUserPly() >= 0;
 	});
 	/** Emphasize the takeback as "Undo & retry" when the last move was flagged. */
@@ -210,8 +214,21 @@ export class Trainer {
 
  invalidate(){
   this.session++;
-  this.hintLoading=false;
+  this.work.abort();this.work=new AbortController();
+  this.cancelHint();
+  this.failedGrades=[];
   this.computerError='';
+ }
+
+ private cancelHint(){this.hintWork?.abort();this.hintWork=undefined;this.hintLoading=false;this.hintError='';}
+
+ retryGrade(ply:number){
+  if(!this.failedGrades.includes(ply))return;
+  const move=this.game.history[ply];if(!move)return;
+  this.failedGrades=this.failedGrades.filter(n=>n!==ply);
+  const node=this.opening&&!this.practice?follow(this.opening.root,this.game.uciMoves.slice(0,ply)):null;
+  this.feedback=this.feedback.filter(row=>row.ply!==ply);
+  void this.evaluateUserMove(move,ply,node);
  }
 
  retryComputer(){
@@ -222,7 +239,7 @@ export class Trainer {
 
 	/** Leave practice mode and return to the normal trainer. */
 	exitPractice(): void {
-		this.session++;
+		this.invalidate();
 		this.practice = null;
 		this.game.reset();
 		this.feedback = [];
@@ -237,6 +254,7 @@ export class Trainer {
 		const nodeBefore = this.currentBookNode();
 		const played = this.game.move(fromOrUci, to);
 		if (!played) return null;
+		this.cancelHint();
 		this.hint = null;
 		const ply = this.game.history.length - 1;
 		void this.evaluateUserMove(played, ply, nodeBefore);
@@ -248,7 +266,7 @@ export class Trainer {
 	 * Fresh board, back to setup. The reviewable "game over" state is reserved
 	 * for natural ends; abandoning offers nothing the live game didn't. */
 	endSession(): void {
-		this.session++; // cancels in-flight bot replies and evals
+		this.invalidate(); // cancels in-flight bot replies and evals
 		this.hint = null;
 		this.feedback = [];
 		this.game.reset(this.practice?.fen, this.practice?.moves);
@@ -262,16 +280,18 @@ export class Trainer {
 		if (!this.canTakeBack) return;
 		const ply = this.lastUserPly();
 		if (ply < 0) return;
-		// In-flight bot replies for the abandoned line die on their own fen guards.
+		// Cancel work for the abandoned line, including a pending computer reply.
+		this.invalidate();
 		this.game.undo(this.game.history.length - ply);
   this.takebacks++;
 		this.feedback = this.feedback.filter((f) => f.ply < ply);
 		// Honest book state after rewinding (the deviation may have been the undone move).
-		const node = this.opening ? follow(this.opening.root, this.game.uciMoves) : null;
+		const node = this.opening && !this.practice ? follow(this.opening.root, this.game.uciMoves) : null;
 		this.inBook = node !== null;
 		this.bookExhausted = node !== null && node.children.length === 0;
 		this.hint = null;
 		this.phase = 'userTurn';
+  this.resumeRecoveredTurn(); // restart only retained, unfinished feedback
 	}
 
 	/** Ply index of the user's most recent move (never inside a practice prelude), or -1. */
@@ -285,6 +305,7 @@ export class Trainer {
 	/** Green arrow for a trustworthy book move, blue arrow for the engine's best. */
 	async showHint(): Promise<void> {
 		if (this.phase !== 'userTurn' || this.hintLoading) return;
+  this.hintError='';
 		const node = this.currentBookNode();
 		// A pinned drill line is a deliberate choice — hint its next move as-is.
 		const pinned = node ? resolvePinnedMove(this.pinnedLine, this.game.uciMoves, node) : null;
@@ -300,6 +321,7 @@ export class Trainer {
 		const session = this.session;
 		const fen = this.game.fen;
 		const top = node && node.children.length > 0 ? pickMove(node.children, 0) : null;
+		const controller=new AbortController();this.hintWork=controller;
 		this.hintLoading = true;
 		try {
 			// Annotated books carry this position's eval on the node itself; use it
@@ -308,7 +330,7 @@ export class Trainer {
 			if (node?.eval) {
 				best = toEvalScore(node.eval);
 			} else {
-				best = await engine.evaluate(fen, { movetimeMs: HINT_MOVETIME_MS });
+				best = await engine.evaluate(fen, { movetimeMs: HINT_MOVETIME_MS,signal:controller.signal });
 				if (session !== this.session || this.game.fen !== fen) return;
 			}
 
@@ -320,15 +342,17 @@ export class Trainer {
 				if (afterFen) {
 					bookAfter = terminalEval(afterFen) ?? (top.eval ? toEvalScore(top.eval) : null);
 					if (!bookAfter) {
-						bookAfter = await engine.evaluate(afterFen, { movetimeMs: HINT_MOVETIME_MS });
+						bookAfter = await engine.evaluate(afterFen, { movetimeMs: HINT_MOVETIME_MS,signal:controller.signal });
 						if (session !== this.session || this.game.fen !== fen) return;
 					}
 				}
 			}
 			const bookUcis = node ? node.children.map((c) => c.uci) : [];
-			this.hint = chooseHint(top?.uci ?? null, best, bookAfter, this.userSide, bookUcis);
-		} finally {
-			this.hintLoading = false;
+			if(!controller.signal.aborted)this.hint = chooseHint(top?.uci ?? null, best, bookAfter, this.userSide, bookUcis);
+		} catch(error){
+   if(!controller.signal.aborted&&session===this.session&&this.game.fen===fen)this.hintError='Hint unavailable. Try Hint again. '+String(error);
+  } finally {
+   if(this.hintWork===controller){this.hintWork=undefined;this.hintLoading=false;}
 		}
 	}
 
@@ -369,6 +393,7 @@ export class Trainer {
 
 	private async botMove(): Promise<void> {
 		const session = this.session;
+  const signal=this.work.signal;
 		const fen = this.game.fen;
 		let uci: string | null = null;
 
@@ -391,7 +416,7 @@ export class Trainer {
 
 		if (!uci) {
    try{
-    const [reply]=await Promise.all([engine.bestMove(fen,{movetimeMs:400}),sleep(300)]);
+    const [reply]=await Promise.all([engine.bestMove(fen,{movetimeMs:400,signal}),sleep(300)]);
     uci=reply.uci;
    }catch{
     if(session===this.session&&this.game.fen===fen)this.computerError='The computer could not finish its turn.';
@@ -491,6 +516,7 @@ export class Trainer {
 		}
 
 		const session = this.session;
+  const signal=this.work.signal;
 		let before: EvalScore & { bestUci: string | null };
 		let after: EvalScore;
 		if (precomputed) {
@@ -499,8 +525,17 @@ export class Trainer {
 			before = precomputed.before;
 			after = terminal ?? precomputed.after;
 		} else {
-			before = await engine.evaluate(played.fenBefore, { movetimeMs: 400 });
-			after = terminal ?? (await engine.evaluate(played.fenAfter, { movetimeMs: 400 }));
+   try{
+			before = await engine.evaluate(played.fenBefore, { movetimeMs: 400,signal });
+			after = terminal ?? (await engine.evaluate(played.fenAfter, { movetimeMs: 400,signal }));
+   }catch{
+    const current=this.game.history[ply];
+    if(!signal.aborted&&session===this.session&&current?.uci===played.uci&&current.fenAfter===played.fenAfter){
+     this.updateFeedback(ply,{badge:'pending',detail:'Move evaluation interrupted. Retry when ready.'});
+     if(!this.failedGrades.includes(ply))this.failedGrades=[...this.failedGrades,ply];
+    }
+    return;
+   }
 		}
 		// Value comparison: $state deep-proxies stored objects, so identity checks always fail.
 		const current = this.game.history[ply];

@@ -4,13 +4,13 @@
  let {color,name,active=false,detail='',profile,privateName=false,timed=false}:{color:'white'|'black';name:string;active?:boolean;detail?:string;profile?:PlayerProfile;privateName?:boolean;timed?:boolean}=$props();
  let username=$derived(profile?.accounts?.[0]?.username);
 </script>
-<div class="workspace-player" class:active>
+<div class="workspace-player" class:active role="group" aria-label={(color==='white'?'White':'Black')+' player'+(active?' · To move':'')}>
  <PlayerAvatarIcon avatar={privateName?undefined:profile?.avatar} size={24} side={color}/>
  <span class="side-dot" class:white={color==='white'} aria-hidden="true"></span>
  <strong title={privateName?undefined:name}>{privateName?(color==='white'?'White':'Black'):name||(color==='white'?'White':'Black')}</strong>
  {#if !privateName&&username&&username.toLowerCase()!==name.toLowerCase()}<span class="username" title={username}>@{username}</span>{/if}
  {#if !privateName&&name.trim().toLowerCase()!==color}<span class="player-color">{color==='white'?'White':'Black'}</span>{/if}
- {#if detail}<span class="detail" class:clock-readout={timed} title={detail}>{detail}</span>{/if}
+ {#if detail}<span class="detail" class:clock-readout={timed} title={timed?'Time remaining: '+detail:detail}>{detail}</span>{/if}
  {#if active&&!timed}<span class="turn-label">To move</span>{/if}
 </div>
 <style>

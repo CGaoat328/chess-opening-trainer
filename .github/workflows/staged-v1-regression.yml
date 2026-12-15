@@ -1,0 +1,54 @@
+name: Staged V1 focused regression
+on:
+  push:
+    branches: ['fix/v1-final-stabilization']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: staged-v1-regression-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chromium, mobile-webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '26'
+          cache: npm
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: npm ci
+      - run: npm run build
+        env:
+          BASE_PATH: /chess-opening-trainer
+          VITE_CHESS_SYNC_PILOT: '0'
+          VITE_CHESS_CLOUD_URL: ''
+          VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
+      - run: npm install --no-package-lock --ignore-scripts
+        working-directory: browser-tests
+      - name: Verify four previously failing journeys without retries
+        run: npm test -- --project="${{ matrix.project }}" --grep "$TEST_GREP" --retries=0
+        working-directory: browser-tests
+        env:
+          TEST_GREP: 'Train past positions do not permit live hints or takebacks|repeated restores preserve IDs, reports, training and repertoire|simplified navigation hides secondary shortcuts without removing tools or data|responsive workspace keeps a square board and reachable controls at tablet and landscape widths'
+      - name: Retain synthetic test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staged-v1-regression-${{ github.run_id }}-${{ matrix.project }}
+          path: |
+            browser-tests/playwright-report/
+            browser-tests/test-results/
+          if-no-files-found: warn
+          retention-days: 7

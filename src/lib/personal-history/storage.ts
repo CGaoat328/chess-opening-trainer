@@ -1,6 +1,7 @@
 import {coordinated} from '$lib/backup/journal';
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type {Game} from './history';
+import {checkLocalSave} from './local-save-guard';
 import {enrichProviderFacts} from './provider-facts';
 import {assertTournamentSave} from '$lib/players/tournament';
 import {assertSeriesSave} from '$lib/players/series';
@@ -32,8 +33,8 @@ async function reconnect<T>(operation:()=>Promise<T>,mode:'read'|'save'){
   }
  }
 }
-export const saveLocal=coordinated((game:Game)=>reconnect(()=>saveLocalLocked(game),'save'));
-async function saveLocalLocked(game:Game):Promise<void>{
+export const saveLocal=coordinated((game:Game,expected?:string|null)=>reconnect(()=>saveLocalLocked(game,expected),'save'));
+async function saveLocalLocked(game:Game,expected?:string|null):Promise<void>{
  if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');
  const db=await openDb();
  try{
@@ -51,6 +52,7 @@ async function saveLocalLocked(game:Game):Promise<void>{
    request.onsuccess=()=>{
     try{
      const existing:Game[]=grouped?request.result:request.result?[request.result]:[];
+     if(expected!==undefined&&checkLocalSave(game,existing.find(row=>row.id===game.id),expected))return;
      assertSeriesSave(game,existing);
      assertTournamentSave(game,existing);
      store.put(game);

@@ -33,3 +33,19 @@ export function blocksNavigation(e: KeyboardEvent): boolean {
  return e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
   (isTypingTarget(e) && (e.target as HTMLElement).tagName !== 'BUTTON');
 }
+
+/** Shared linear browsing; deliberately never changes the live game. */
+export function linearNavigationTarget(ply:number,total:number,key:string):number|null {
+ const clamp=(n:number)=>Math.max(0,Math.min(total,n));
+ switch(key){
+  case 'Home':return 0;
+  case 'End':return total;
+  case 'ArrowLeft':return clamp(ply-1);
+  case 'ArrowRight':return clamp(ply+1);
+  default:return null;
+ }
+}
+export function engineLineTarget(step:number,total:number,key:string):number|'exit'|null {
+ if(key==='Escape'||key==='ArrowLeft'&&step===0)return 'exit';
+ return linearNavigationTarget(step,total,key);
+}

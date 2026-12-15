@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { immutable, assets as files, prerendered } from "$app/manifest";
+import { navigationShell, cachedAsset } from './lib/navigation-cache';
 import { version } from "$app/env";
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
@@ -7,6 +8,22 @@ const prefix = 'personal-chess-trainer:';
 const name = prefix + version;
 const assets = [...new Set([...immutable, ...files, ...prerendered].map(({path}) => new URL(path, sw.registration.scope).pathname))];
 const known = new Set(assets.map(path => new URL(path, sw.location.origin).pathname));
+
+// Opt-in disposable CI builds only. Keep a bounded in-memory route timeline;
+// no persistent writes, user records, queries or request headers.
+const diagnosticEnabled=import.meta.env.VITE_CHESS_SW_DIAGNOSTICS==='1';
+const diagnosticStartedAt=Date.now();
+const navigationEvidence:{id:number;path:string;stage:string;at:number}[]=[];
+let navigationId=0;
+function markNavigation(id:number,path:string,stage:string){
+ if(!diagnosticEnabled)return;
+ navigationEvidence.push({id,path,stage,at:Date.now()});
+ if(navigationEvidence.length>120)navigationEvidence.shift();
+}
+if(diagnosticEnabled)sw.addEventListener('message',event=>{
+ if(event.data?.type!=='oct-test-navigation-evidence'||!event.ports[0])return;
+ event.ports[0].postMessage({version,startedAt:diagnosticStartedAt,events:navigationEvidence.slice()});
+});
 
 sw.addEventListener('install', event => {
  event.waitUntil((async () => {
@@ -40,28 +57,34 @@ sw.addEventListener('fetch', event => {
  const path = url.pathname;
  if (!known.has(path) && request.mode !== 'navigate') return;
  event.respondWith((async () => {
-  const cache = await caches.open(name);
   if (request.mode === 'navigate') {
-   // Accept both slash forms of prerendered routes; query parameters aren't game data.
-   const alternatives = [path, path.endsWith('/') ? path.slice(0,-1) : path+'/', path.replace(/\/$/,'')+'/index.html'];
-   for (const candidate of alternatives) {
-    if (!known.has(candidate)) continue;
-    const hit = await cache.match(candidate);
-    if (hit) {
-     // A cached slash alias may carry a different response URL or redirect metadata.
-     // Reconstruct the HTML navigation response without transport-only headers.
-     const headers = new Headers(hit.headers);
-     headers.delete('content-encoding');
-     headers.delete('content-length');
-     headers.delete('location');
-     return new Response(await hit.arrayBuffer(), {status:200,headers});
-    }
+   const id=diagnosticEnabled?++navigationId:0;
+   markNavigation(id,path,'received');
+   try {
+    const shell=await navigationShell(path,known,async key=>{
+     markNavigation(id,path,'cache-lookup');
+     const response=await caches.match(new URL(key,sw.location.origin).href,{cacheName:name});
+     markNavigation(id,path,response?.ok?'cache-hit':'cache-miss');
+     return response;
+    });
+    if(shell){markNavigation(id,path,'shell-ready');return shell;}
+   } catch(error) {
+    markNavigation(id,path,'cache-read-failed');
+    console.warn('Offline route read failed after retry',error);
    }
-   try { return await fetch(request); }
-   catch { return new Response('This page is not available offline. Reconnect and open the app.', {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}); }
+   markNavigation(id,path,'network-fallback');
+   try { const response=await fetch(request);markNavigation(id,path,'network-response');return response; }
+   catch { markNavigation(id,path,'network-failed');return new Response('This page is not available offline. Reconnect and open the app.', {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}); }
   }
-  const hit = await cache.match(path);
-  if (hit) return hit;
+  // A transient cache disconnect should not prevent a known script or book
+  // from loading. Keep version isolation and the unmodified response stream.
+  try {
+   const hit=await cachedAsset(new URL(path,sw.location.origin).href,key=>caches.match(key,{cacheName:name}));
+   if(hit?.ok)return hit;
+  } catch(error) {
+   console.warn('Offline asset lookup failed after retry',error);
+  }
+  // Online recovery is possible even when CacheStorage is unavailable.
   return fetch(request);
  })());
 });
