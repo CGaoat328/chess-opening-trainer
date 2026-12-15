@@ -121,6 +121,7 @@
     ><select id="jump" aria-label="Step"></select
     ><button id="next">Next →</button>
     <label><input type="checkbox" id="regular" /> Regular iPhone</label>
+    <label><input type="checkbox" id="split" /> Split-screen desktop</label>
   </nav>
   <h2 id="action"></h2>
   <div id="dialogText"></div>
@@ -205,13 +206,14 @@
       $('#action').textContent = row.key + ' / ' + row.title + ' — ' + row.action;
       $('#dialogText').textContent = Object.values(row.devices).find((d) => d.dialog)?.dialog || '';
       $('main').replaceChildren();
-      for (const device of ['desktop', $('#regular').checked ? 'iphone' : 'max']) {
+      $('#split').disabled = !row.devices.split;
+      for (const device of [row.devices.split && $('#split').checked ? 'split' : 'desktop', $('#regular').checked ? 'iphone' : 'max']) {
         const fig = node($('main'), 'figure');
         const s = row.devices[device];
         node(
           fig,
           'strong',
-          { desktop: 'Desktop · Chromium', iphone: 'iPhone · WebKit', max: 'iPhone Pro Max · WebKit' }[
+          { desktop: 'Desktop · Chromium', split: 'Split-screen desktop · Chromium', iphone: 'iPhone · WebKit', max: 'iPhone Pro Max · WebKit' }[
             device
           ],
         );
@@ -290,6 +292,7 @@
     $('#prev').onclick = () => render(index - 1);
     $('#next').onclick = () => render(index + 1);
     $('#regular').onchange = () => render(index);
+    $('#split').onchange = () => render(index);
     jump.onchange = () => render(jump.selectedIndex);
     render(0);
   </script>

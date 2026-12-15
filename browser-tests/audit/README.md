@@ -29,3 +29,17 @@ Flags are review prompts. Check both phone sizes. Page height above two viewport
 ## Add an objective
 
 Create a sibling module exporting an async function and register a stable two-digit id, key, title and run function in registry.js. Each run receives a fresh page at home. Use `capture(description)` for the initial view and automatic transitions. Use `press(description, locator, optionalWait, optionalPosition)` for a click or tap followed by capture. Call `ready()` at the task milestone. Keep step order consistent across devices. Use real interaction states and wait for meaningful UI signals. Run all objectives and verify the gallery before reviewing.
+
+
+## Objective 02 — local two-player chess
+
+Run from repository root after dependencies and Playwright browsers are installed:
+
+```sh
+npm run audit:local
+node browser-tests/audit/verify.js visual-audit-02
+```
+
+Open `visual-audit-02/index.html`. Objective 02 writes to its own ignored folder, preserving Objective 01 and exported feedback. The gallery has independent split-screen (960 × 1080 Chromium) and regular iPhone toggles. The iPhone Max and full desktop dimensions remain unchanged. Use `node browser-tests/audit/gallery.js visual-audit-02` to regenerate the viewer.
+
+The walkthrough uses synthetic contacts in fresh disposable browser contexts only. It captures guest selection, a saved alias, manual colour assignment (not an invented swap button), timed play, two actual legal moves, automatic saving, reopening a draft, a second game with the same contacts, the original saved position, draw, swapped-colour rematch, resignation and history. Contact management normally opens a new tab; the audit follows the actual link in the same audit tab so the existing capture runner can record it. Actions-to-play here include contact setup and deliberate exploratory actions, not a minimal route. Native picker and confirmation chrome are not screenshots. Missing features are review findings, not simulated functionality. A failed step produces a partial report and nonzero exit. Do not distribute a partial report as a completed review.

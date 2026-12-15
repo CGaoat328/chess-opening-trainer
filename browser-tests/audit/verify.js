@@ -4,14 +4,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const report = JSON.parse(readFileSync('visual-audit/report.json'));
+const dir = process.argv[2] || 'visual-audit';
+const report = JSON.parse(readFileSync(dir + '/report.json'));
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(pathToFileURL('visual-audit/index.html').href);
+  await page.goto(pathToFileURL(dir + '/index.html').href);
   let count = 0;
   for (const run of report.runs) {
     assert(!run.failure, run.failure);
@@ -36,6 +37,12 @@ try {
     await page.locator('#jump option').count(),
     new Set(report.runs.flatMap((r) => r.steps.map((s) => r.id + '.' + s.number))).size,
   );
+  if (report.runs.some(r => r.device === 'split' && r.id === report.runs[0].id)) {
+    await page.check('#split');
+    assert.match(await page.locator('main img').first().getAttribute('src'), /\/split\//);
+    await page.uncheck('#split');
+    assert.match(await page.locator('main img').first().getAttribute('src'), /\/desktop\//);
+  }
   const phone = page.locator('main img').last();
   assert.match(await phone.getAttribute('src'), /\/max\//);
   await page.check('#regular');

@@ -36,3 +36,5 @@ scripts/.cache/
 /visual-audit/
 visual-feedback*.json
 visual-feedback*.md
+
+/visual-audit-02/

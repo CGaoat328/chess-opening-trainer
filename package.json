@@ -20,6 +20,7 @@
 		"build:variations": "tsx scripts/build-variations.ts",
 		"audit:hints": "tsx scripts/audit-hints.ts",
 		"annotate:quality": "tsx scripts/annotate-quality.ts",
+		"audit:local": "npm run build && node browser-tests/audit/run.js local",
 		"audit:play": "npm run build && node browser-tests/audit/run.js play",
 		"audit:all": "npm run build && node browser-tests/audit/run.js all",
 		"audit:gallery": "node browser-tests/audit/gallery.js"

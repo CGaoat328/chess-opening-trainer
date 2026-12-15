@@ -1,2 +1,7 @@
 import play from './play.js';
-export default [{ id: '01', key: 'play', title: 'Play a game against a bot', run: play }];
+import local from './local.js';
+
+export default [
+  { id: '01', key: 'play', title: 'Play a game against a bot', run: play },
+  { id: '02', key: 'local', title: 'Local two-player chess', run: local },
+];

@@ -6,7 +6,7 @@ import objectives from './registry.js';
 import inspect from './inspect.js';
 import { generate } from './gallery.js';
 
-const dir = 'visual-audit';
+const dir = process.argv[2] === 'local' ? 'visual-audit-02' : 'visual-audit';
 const report = {
   sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
   date: new Date().toISOString(),
@@ -20,8 +20,9 @@ try {
       ['iphone', 390, 844],
       ['max', 440, 956],
       ['desktop', 1920, 1080],
+      ...(objective.key === 'local' ? [['split', 960, 1080]] : []),
     ]) {
-      const mobile = device !== 'desktop';
+      const mobile = device === 'iphone' || device === 'max';
       const run = { ...objective, device, width, height, steps: [], errors: [] };
       report.runs.push(run);
       const folder = objective.id + '-' + objective.key + '/' + device;
@@ -80,11 +81,18 @@ try {
           clicks++;
           await capture(action, await wait?.());
         }
+        async function interact(action, fn, wait) {
+          pending = action;
+          await fn();
+          clicks++;
+          await capture(action, await wait?.());
+        }
         await page.goto(url);
         await objective.run({
           page,
           capture,
           press,
+          interact,
           ready() {
             run.toPlay = clicks;
           },
@@ -99,7 +107,7 @@ try {
       }
     }
   }
-  generate();
+  generate(dir);
 } finally {
   await server.close();
 }
