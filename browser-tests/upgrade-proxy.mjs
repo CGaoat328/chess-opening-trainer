@@ -1,6 +1,8 @@
 // Disposable same-origin upgrade harness. Switches between two already built
 // checkouts; never accesses a deployed site or real account.
 import http from 'node:http';
+import {createProxyDiagnostics} from './proxy-diagnostics.mjs';
+const diagnostics=createProxyDiagnostics();
 import {spawn} from 'node:child_process';
 import {resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -31,14 +33,17 @@ for(const port of Object.values(ports)){
  if(!ready){console.error('Preview unavailable on '+port);stop(1);throw Error('Preview unavailable');}
 }
 server=http.createServer((req,res)=>{
+ if(req.method==='GET'&&req.url==='/__test_diagnostics'){diagnostics.respond(res);return;}
  if(req.method==='POST'&&req.url==='/__test_upgrade'){
   const version=req.headers['x-test-version'];
   if(version!=='old'&&version!=='next'){res.writeHead(400);res.end();return;}
-  active=version;res.writeHead(204);res.end();return;
+  active=version;diagnostics.reset();res.writeHead(204);res.end();return;
  }
- const serving=active,port=ports[serving],next=http.request({hostname:'127.0.0.1',port,path:req.url,method:req.method,headers:{...req.headers,host:'127.0.0.1:'+port}},reply=>{
+ const serving=active,port=ports[serving],finish=diagnostics.begin(req,serving);
+ res.once('finish',()=>finish('finished',res.statusCode));res.once('close',()=>finish('closed',res.headersSent?res.statusCode:undefined));
+ const next=http.request({hostname:'127.0.0.1',port,path:req.url,method:req.method,headers:{...req.headers,host:'127.0.0.1:'+port}},reply=>{
   res.writeHead(reply.statusCode??502,{...reply.headers,'cache-control':'no-store','x-test-build':serving});reply.pipe(res);
  });
- next.on('error',()=>{if(!res.headersSent)res.writeHead(503);res.end();});req.pipe(next);
+ next.on('error',()=>{finish('upstream-error');if(!res.headersSent)res.writeHead(503);res.end();});req.pipe(next);
 });
 server.listen(4193,'127.0.0.1');

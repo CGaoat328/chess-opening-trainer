@@ -68,6 +68,10 @@ Added [V1 feature inventory](v1-feature-inventory.md) with current-scope product
 
 Exact head 9f6b9c0: preflight job passed (849 unit passes, two benchmark skips, zero errors/10 Svelte warnings); storage integration 20/20; offline saved moves 5/5. Installed upgrade Chromium passed and mobile WebKit again failed to show expected old version 7d7f4e5. Other browser jobs still running at inspection. All ten Svelte warnings concern intentional initial capture of mutable Review/Train handoff tokens. Split immutable entry tokens from mutable session tokens instead of suppressing warnings or adding reactive rereads that could consume another request. No runtime handoff behavior change intended; exact-head rerun required. Do not claim same-route token changes are supported. Stage independently while current acceptance runs finish. Release HOLD; no deployment, sync or production changes.
 
+## Phase 5H — isolate WebKit navigation and rollback evidence
+
+Inspected latest upgrade artifact and offline logs at 9f6b9c0. Offline engine/navigation regressed to 2/5; failed routes cards, curriculum and backup. Saved moves 5/5, storage 20/20, preflight passed. Upgrade trace confirms first rollback navigation served next from worker, both version caches remained, installing worker never became the expected old footer during observation. Nested offline traces unreadable; root causes not established. Added bounded localhost proxy request diagnostics and matched no-engine offline control with five independent repetitions. Original tests/assertions and pinned legacy build retained. See [WebKit investigation](webkit-investigation.md). No production worker changes, no release gate waived. Validation pending; keep HOLD and Vercel/sync deferred.
+
 ## Earlier checkpoints · 14 December 2026
 
 

@@ -42,7 +42,9 @@ test('mobile manifest resolves under Pages and supplies install icons',async({br
  }finally{await context.close();}
 });
 
-test('disconnected app loads a book, starts Stockfish and persists checkers',async({page,request,baseURL})=>{
+for(const withEngine of [true,false]){
+const title=withEngine?'disconnected app loads a book, starts Stockfish and persists checkers':'disconnected app navigates cached routes without engine';
+test(title,async({page,request,baseURL})=>{
  test.setTimeout(180000);
  await page.goto('./');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
@@ -55,9 +57,11 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
    const response=await fetch('./openings/italian.json');
    return response.ok&&Object.keys(await response.json()).length>0;
   })).toBe(true);
-  await page.getByRole('button',{name:'Engine',exact:true}).click();
-  await page.getByLabel('Live evaluation').check();
-  await expect(page.locator('.pv strong').first()).toBeVisible({timeout:30000});
+  if(withEngine){
+   await page.getByRole('button',{name:'Engine',exact:true}).click();
+   await page.getByLabel('Live evaluation').check();
+   await expect(page.locator('.pv strong').first()).toBeVisible({timeout:30000});
+  }
   // Cache enumeration is diagnostic, not the offline acceptance criterion.
   // WebKit has thrown an internal error here before reaching Play. Keep that
   // evidence, but still exercise actual disconnected navigation and persistence.
@@ -100,10 +104,16 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
  }finally{
   // Do not reuse the browser-bound request fixture during failure recovery.
   const cleanup=await apiRequest.newContext();
-  try{expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);}
-  finally{await cleanup.dispose();}
+  try{
+   try{
+    const response=await cleanup.get(new URL('/__test_diagnostics',baseURL).href,{timeout:5000});
+    await test.info().attach('offline-http-evidence',{body:JSON.stringify(await response.json()),contentType:'application/json'});
+   }catch(error){await test.info().attach('offline-http-evidence',{body:JSON.stringify({diagnosticError:String(error)}),contentType:'application/json'});}
+   expect((await cleanup.post(control,{headers:{'x-test-offline':'false'},timeout:10000})).status()).toBe(204);
+  }finally{await cleanup.dispose();}
  }
 });
+}
 
 test('temporary database disconnect retries once and a lasting outage remains visible',async({page})=>{
  await page.goto('./play#confirm=checkers');

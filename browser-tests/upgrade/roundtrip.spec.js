@@ -58,6 +58,11 @@ async function workerEvidence(page,label){
  } catch(error){evidence={diagnosticError:String(error)};}
  await test.info().attach(label,{body:JSON.stringify(evidence),contentType:'application/json'});
 }
+async function proxyEvidence(api,label){
+ try{const response=await api.get(origin+'__test_diagnostics',{timeout:5000});
+  await test.info().attach(label,{body:JSON.stringify(await response.json()),contentType:'application/json'});
+ }catch(error){await test.info().attach(label,{body:JSON.stringify({diagnosticError:String(error)}),contentType:'application/json'});}
+}
 async function changeBuild(page,context,api,from,to,version){
  await page.goto('./');
  await served(page,from);
@@ -67,10 +72,11 @@ async function changeBuild(page,context,api,from,to,version){
   if(!registration)throw Error('Missing installed worker');
   await registration.update();
  });
- await page.waitForFunction(async()=>{
+ try{await page.waitForFunction(async()=>{
   const r=await navigator.serviceWorker.getRegistration();
   return r?.waiting?.state==='installed'&&!r.installing;
- },{},{timeout:90000});
+ },{},{timeout:90000});}catch(error){await proxyEvidence(api,'install-failed-'+from+'-to-'+to);await workerEvidence(page,'install-failed-worker-'+from+'-to-'+to);throw error;}
+ await proxyEvidence(api,'install-http-'+from+'-to-'+to);
  // Existing page remains on its original version until it is closed.
  await served(page,from);
  await workerEvidence(page,'before-close-'+from+'-to-'+to);
@@ -91,8 +97,10 @@ async function changeBuild(page,context,api,from,to,version){
   await test.info().attach('first-navigation-'+from+'-to-'+to,{body:JSON.stringify({status:response?.status(),url:response?.url(),fromServiceWorker:response?.fromServiceWorker(),build:response?.headers()['x-test-build']}),contentType:'application/json'});
   await workerEvidence(next,'first-open-'+from+'-to-'+to);
   await served(next,to);
+  await proxyEvidence(api,'first-open-http-'+from+'-to-'+to);
  }catch(error){
   await workerEvidence(next,'failed-open-'+from+'-to-'+to);
+  await proxyEvidence(api,'failed-open-http-'+from+'-to-'+to);
   throw error;
  }
  return next;

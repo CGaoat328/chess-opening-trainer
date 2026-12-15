@@ -28,6 +28,8 @@ jobs:
             grep: disconnected app loads a book, starts Stockfish and persists checkers
           - scenario: saved-move-reload
             grep: cached app survives disconnected origin and retains offline moves
+          - scenario: navigation-without-engine
+            grep: disconnected app navigates cached routes without engine
     name: Offline ${{ matrix.scenario }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
