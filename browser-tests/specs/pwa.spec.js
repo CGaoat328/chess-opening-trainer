@@ -354,3 +354,23 @@ test('a WebKit database server restart spanning three write attempts preserves t
  await page.reload();
  await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
 });
+
+test('an opaque worker script error recovers automatically with a real evaluation',async({page})=>{
+ await page.addInitScript(()=>{
+  const NativeWorker=window.Worker;
+  window.stockfishStarts=0;
+  window.Worker=class extends NativeWorker{
+   constructor(url,options){
+    super(url,options);
+    if(String(url).includes('stockfish')&&++window.stockfishStarts===1){
+     queueMicrotask(()=>this.dispatchEvent(new Event('error')));
+    }
+   }
+  };
+ });
+ await page.goto('./analysis');
+ await page.getByRole('button',{name:'Engine',exact:true}).click();
+ await page.getByLabel('Live evaluation').check();
+ await expect(page.locator('.pv strong').first()).toBeVisible({timeout:45000});
+ expect(await page.evaluate(()=>window.stockfishStarts)).toBe(2);
+});
