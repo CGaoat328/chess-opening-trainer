@@ -50,3 +50,8 @@ References are candidates for deeper inspection; no timed competitor usability s
 4. Private synchronization, incremental account refresh and desktop analysis queue (do not enable cloud writes until migration/recovery/privacy tests pass).
 5. Consolidated analytics and training; optional hardware and advanced features later.
 
+
+
+### Recovery and evidence · 15 December 2026
+
+Show a pending save until the newest move commits. For failed writes, preserve the board and offer Retry save. For failed live evaluation, retry the same position from the Engine panel. Development adds Tactical to the existing setup cards and CSV inside the selected outcome evidence group. Check these actions with touch and keyboard on the actual target devices.

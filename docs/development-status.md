@@ -1,4 +1,8 @@
-# OpenChessTrainer · resume here · 14 December 2026
+# OpenChessTrainer · 15 December 2026 UTC
+
+Current local branch `release/daily-recovery`. Start with the [release and development handoff](reliability-handoff.md) for PR ancestry, fixes, test evidence and remaining device gates. No production change.
+
+## Earlier checkpoints · 14 December 2026
 
 ## Offline save recovery follow-up
 
