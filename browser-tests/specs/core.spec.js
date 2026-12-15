@@ -1,3 +1,4 @@
+import {openGameManagement} from '../helpers/game-management.js';
 import {readFile} from 'node:fs/promises';
 import {test,expect,request as apiRequest} from '@playwright/test';
 const fixture='[Event "Browser smoke test"]\n[White "TestWhite"]\n[Black "TestBlack"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 *';
@@ -2223,4 +2224,4 @@ test('personal Home shortcuts remain optional, persist and reset safely',async({
  await expect(page.getByRole('link',{name:'Learn chess',exact:true})).toBeVisible();
 });
 
-async function openGameManagement(page){const menu=page.locator('details.game-management');if(await menu.count()&&!(await menu.getAttribute('open')!==null))await menu.locator('summary').click();}
+
