@@ -37,15 +37,34 @@
  let profiles=$state.raw<PlayerProfile[]>([]),linkWhite=$state(''),linkBlack=$state(''),linkBusy=$state(false),linkMessage=$state('');
  import {saveGames,readGame,readLibraryIndex,exportRecords,assignHistoricalPlayers} from '$lib/personal-history/storage';
  import {importChessCom,importLichess,importPgn} from '$lib/personal-history/importers';
- import {publicAccounts,updateAccounts,type ImportOutcome} from '$lib/personal-history/batch-import';
+ import {publicAccounts,updateAccounts,type ImportOutcome,type PublicAccount} from '$lib/personal-history/batch-import';
  import {readCheckpoint} from '$lib/personal-history/checkpoints';
+ import {AUTO_HISTORY_KEY,autoHistoryEnabled,setAutoHistory,automaticHistory} from '$lib/personal-history/automatic-history';
+ import {needsRecovery} from '$lib/backup/journal';
+ let autoEnabled=$state(false),autoSupported=$state(false),autoRunning=$state(false),autoMessage=$state('');
+ let autoChecking=false,autoMounted=false;
+ function autoEligible(){return autoMounted&&autoEnabled&&importOpen&&!busy&&!offline&&document.visibilityState==='visible'&&document.hasFocus()&&!needsRecovery();}
+ async function checkAutomaticHistory(){
+  if(autoChecking||!autoEligible())return;
+  autoChecking=true;
+  try{await automaticHistory(autoEligible,()=>safeAccounts(readAccounts()),async plan=>{autoRunning=true;try{await updateAll(plan,true);}finally{autoRunning=false;}});}
+  catch(e){if(autoMounted)autoMessage='Automatic update unavailable: '+String(e);}
+  finally{autoChecking=false;}
+ }
+ function stopAutomatic(){if(autoRunning)controller?.abort();}
+ function toggleAutomatic(event:Event){
+  const enabled=(event.currentTarget as HTMLInputElement).checked;
+  try{setAutoHistory(enabled);autoEnabled=enabled;autoMessage='';if(!enabled)stopAutomatic();else void checkAutomaticHistory();}
+  catch(e){autoMessage='Could not save preference: '+String(e);(event.currentTarget as HTMLInputElement).checked=autoEnabled;}
+ }
+ $effect(()=>{if(!importOpen||!autoEnabled||offline)stopAutomatic();});
  let batchOutcomes=$state<ImportOutcome[]>([]),checkpointRevision=$state(0);
- async function updateAll(){
-  if(busy||offline||!publicIdentities.length)return;
-  busy=true;importOpen=true;batchOutcomes=[];message='Starting saved-account updates…';
+ async function updateAll(plan:PublicAccount[]=publicIdentities,automatic=false){
+  if(busy||offline||!plan.length)return;
+  busy=true;importOpen=true;batchOutcomes=[];message=automatic?'Starting scheduled history update…':'Starting saved-account updates…';
   const c=new AbortController();controller=c;
   try{
-   await updateAccounts(publicIdentities,c.signal,saveGames,p=>message=p,r=>{batchOutcomes=[...batchOutcomes,r];checkpointRevision++;});
+   await updateAccounts(plan,c.signal,saveGames,p=>message=p,r=>{batchOutcomes=[...batchOutcomes,r];checkpointRevision++;});
    const successes=batchOutcomes.filter(r=>r.status==='complete').length,failures=batchOutcomes.filter(r=>r.status==='failed').length;
    message=(c.signal.aborted?'Cancelled. ':'Finished. ')+successes+' accounts completed · '+failures+' failed · '+batchOutcomes.reduce((n,r)=>n+r.added,0)+' new games saved.';
   }catch(e){message='Account update stopped: '+String(e);}
@@ -190,6 +209,11 @@
   function refreshAccounts(){knownAccounts=readAccounts();checkpointRevision++;if(identity&&!safeAccounts(knownAccounts).some(a=>a.source+':'+a.username===identity)){identity='';page=0;}}
   refreshAccounts();
   const stopAccounts=watchAccountHistory(refreshAccounts);
+  autoMounted=true;autoSupported=!!navigator.locks;autoEnabled=autoHistoryEnabled();
+  function autoStorage(event:StorageEvent){if(event.key===AUTO_HISTORY_KEY||event.key===null){autoEnabled=autoHistoryEnabled();if(!autoEnabled)stopAutomatic();}if(event.key==='personal-explorer-accounts'||event.key===null)stopAutomatic();}
+  function autoVisibility(){if(document.visibilityState!=='visible'||!document.hasFocus())stopAutomatic();else void checkAutomaticHistory();}
+  window.addEventListener('storage',autoStorage);window.addEventListener('focus',autoVisibility);window.addEventListener('blur',stopAutomatic);document.addEventListener('visibilitychange',autoVisibility);
+  const autoTimer=setInterval(()=>void checkAutomaticHistory(),60000);
   const params=new URLSearchParams(location.search),requestedImport=importSelection(params,safeAccounts(knownAccounts));
   const showImport=params.get('import')==='all'||!!requestedImport;
   if(requestedImport){source=requestedImport.source;username=requestedImport.username;}
@@ -213,7 +237,7 @@
    if(g.length&&!busy&&!showImport)importOpen=false;
    const resumePage=restoredPage??saved?.page;
    if(resumePage!==undefined)page=Math.min(resumePage,Math.max(0,Math.ceil(filtered.length/50)-1));
-  }).catch(e=>message=String(e));return ()=>{window.removeEventListener('hashchange',followBookmark);stopOrganization();stopAccounts();controller?.abort();};});
+  }).catch(e=>message=String(e));return ()=>{window.removeEventListener('hashchange',followBookmark);autoMounted=false;clearInterval(autoTimer);window.removeEventListener('storage',autoStorage);window.removeEventListener('focus',autoVisibility);window.removeEventListener('blur',stopAutomatic);document.removeEventListener('visibilitychange',autoVisibility);stopOrganization();stopAccounts();controller?.abort();};});
  async function run(task:(signal:AbortSignal,sink:(g:Game[],p:string)=>Promise<void>)=>Promise<void>){if(busy)return;importOpen=true;busy=true;message='Starting import…';const c=new AbortController();controller=c;let added=0,received=0;
  try{await task(c.signal,async(batch,progress)=>{added+=await saveGames(batch);received+=batch.length;message=progress+' · '+added+' new · '+(received-added)+' already stored';});message='Finished: '+added+' new games, '+(received-added)+' duplicates skipped.';}catch(e){message=(c.signal.aborted?'Cancelled':String(e))+' · '+added+' new games saved. Retry with Update history or select the same file again.';}finally{try{games=await readLibraryIndex();page=0;}catch(e){message+=' Storage read failed: '+String(e);}busy=false;controller=undefined;checkpointRevision++;}}
  function start(full:boolean){if(!validUsername())return;const user=username.trim();void run((signal,sink)=>source==='lichess'?importLichess(user,sink,signal,full):importChessCom(user,sink,signal,full));}
@@ -267,6 +291,12 @@
  <p>Update explicit Chess.com and Lichess usernames sequentially. Local identities and “all sources” names are not guessed. Existing games are not replaced.</p>
  {#if publicIdentities.length}
  <button onclick={()=>void updateAll()} disabled={busy||offline}>Update {publicIdentities.length} saved accounts</button>
+ <details><summary>Automatic history updates</summary>
+ <label class="check-label"><input type="checkbox" checked={autoEnabled} onchange={toggleAutomatic} disabled={!autoSupported}/> Automatically refresh previously imported accounts</label>
+ <p>Off by default. Checks once a minute while this import panel is open and focused; only updates accounts last completed at least 24 hours ago. First imports and full rescans remain manual. Pauses when you leave, close the panel or go offline. Failed or cancelled attempts wait at least an hour. No background app or cloud sync.</p>
+ {#if !autoSupported}<p>This browser does not support coordinated automatic updates. Manual imports remain available.</p>{/if}
+ {#if autoMessage}<p role="status">{autoMessage}</p>{/if}
+ </details>
  <div class="account-import-list">{#each importStatuses as a (a.source+':'+a.username.toLowerCase())}
  <div><strong>{a.source} · {a.username}</strong><small>{a.checkpoint.lastCompleted?'Last completed: '+new Date(a.checkpoint.lastCompleted).toLocaleString():'No completed scan recorded'}{a.checkpoint.resumeSince?' · Resume available':''}{a.source==='chess.com'?' · '+a.checkpoint.archives.length+' completed archives':''}</small></div>
  {/each}</div>
