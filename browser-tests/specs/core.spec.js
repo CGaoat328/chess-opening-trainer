@@ -2254,3 +2254,28 @@ test('standard chess hides library study handoffs until the local game ends',asy
  await replay.getByRole('button',{name:'Analyze game with Stockfish',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Game review',exact:true})).toBeVisible();
 });
+
+
+test('saved account history handoff preselects imports and refreshes identities across tabs',async({page,context})=>{
+ const other=await context.newPage();
+ try{
+  await go(page,'accounts');
+  await page.getByLabel('Username or player name').fill('FirstPublic');
+  await page.getByRole('button',{name:'Add account',exact:true}).click();
+  await go(other,'accounts');
+  await other.getByLabel('Platform').selectOption('lichess');
+  await other.getByLabel('Username or player name').fill('SecondPublic');
+  await other.getByRole('button',{name:'Add account',exact:true}).click();
+  await expect(page.getByRole('link',{name:'Update history for lichess SecondPublic'})).toBeVisible();
+  await page.getByRole('link',{name:'Update history for lichess SecondPublic'}).click();
+  await expect(page.getByLabel('Platform',{exact:true})).toHaveValue('lichess');
+  await expect(page.getByRole('textbox',{name:'Username',exact:true})).toHaveValue('SecondPublic');
+  await expect(page.getByRole('button',{name:'Update 2 saved accounts'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Update history',exact:true})).toBeEnabled();
+  await expect(page.getByRole('button',{name:'Cancel',exact:true})).toHaveCount(0);
+  await other.getByRole('button',{name:'Remove lichess SecondPublic'}).click();
+  await expect(page.getByRole('button',{name:'Update 1 saved accounts'})).toBeVisible();
+  await go(page,'my-games?import=lichess&username=Unlisted');
+  await expect(page.getByRole('textbox',{name:'Username',exact:true})).not.toHaveValue('Unlisted');
+ }finally{await other.close();}
+});
