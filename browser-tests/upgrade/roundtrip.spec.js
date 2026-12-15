@@ -1,7 +1,7 @@
 import {test,expect,request as apiRequest} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 const oldSha=process.env.UPGRADE_OLD_SHA?.slice(0,7),nextSha=process.env.UPGRADE_NEXT_SHA?.slice(0,7);
-const origin='http://127.0.0.1:4190/';
+const origin='http://127.0.0.1:4193/';
 async function switchTo(api,version){
  expect((await api.post(origin+'__test_upgrade',{headers:{'x-test-version':version}})).status()).toBe(204);
 }
@@ -52,7 +52,13 @@ async function changeBuild(page,context,api,from,to,version){
  await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,{},{timeout:90000});
  // Existing page remains on its original version until it is closed.
  await served(page,from);
+ // Leave the root scope before closing to release the controlled document.
+ await page.goto("about:blank");
+ expect(await page.evaluate(()=>document.URL)).toBe("about:blank");
  await page.close();
+ expect(context.pages()).toHaveLength(0);
+ // Allow the browser to retire the old client before the next cold launch.
+ await new Promise(resolve=>setTimeout(resolve,5000));
  const next=await context.newPage();
  await next.goto(origin);
  await served(next,to);
