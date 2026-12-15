@@ -8,5 +8,5 @@
 {/each}
 
 <style>
- @media(pointer:coarse){button.shared-move-control{min-inline-size:44px;min-block-size:44px}}
+ @media(pointer:coarse),(any-pointer:coarse),(max-width:780px){button.shared-move-control{min-inline-size:44px;min-block-size:44px;flex-shrink:0}}
 </style>

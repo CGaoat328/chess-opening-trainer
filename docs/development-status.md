@@ -76,6 +76,10 @@ Inspected latest upgrade artifact and offline logs at 9f6b9c0. Offline engine/na
 
 Prepared [mobile acceptance walkthrough](mobile-beta-acceptance.md), five synthetic chess games, two English checkers records, a results CSV with NOT RUN defaults and two parser/identity/backup regression cases. No live accounts, deployment, actual device testing or production changes. Fixture validation awaits CI. Prior 9f6b9c0 full regression finished failing: ambiguous Back to live locator, repeated report restore mismatch, mobile simplified navigation count and mobile responsive geometry; prior preflight/storage green and WebKit gates failed. Track these separately for 5G/5J corrections; no assertion waived. Integrate 5G–5I on the unchanged candidate after completed runs. Release HOLD.
 
+## Phase 5J — focused regression repairs and inventory refresh
+
+Inspected 9f6b9c0 full regression logs: 408 passed, 6 failed, 14 skipped. Both Trainer failures are strict locator ambiguity (two legitimate Back to live controls); target the move-navigation group. Both restore failures correctly excluded a zero-move report for an e4 original; provide the real ply, matching before/after FEN and grading row in the synthetic report; retain exact equality for games/reports/progress/repertoire. Mobile navigation test now opens the responsive menu before asserting hidden or restored links and checks the persisted category. Mobile geometry failed a 44px requirement with actual width 38px; enforce 44px width/height on shared controls, including Analysis's more specific workspace rule, with wrapping and narrow/touch media conditions. Maintain original size checks and no-retry gates. Updated current feature inventory; 50386f8 exact-head CI still running at inspection. New repairs staged pending validation. No deployment or synchronization. Release HOLD.
+
 ## Earlier checkpoints · 14 December 2026
 
 

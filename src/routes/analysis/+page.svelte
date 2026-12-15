@@ -420,4 +420,8 @@
  .wrap .move-controls :global(button){min-height:44px}
 }
 @media(max-height:480px){.wrap.adaptive-board-workspace{--workspace-reserve:180px}}
+@media(pointer:coarse),(any-pointer:coarse),(max-width:780px){
+ .wrap .move-controls{flex-wrap:wrap}
+ .wrap .move-controls :global(button.shared-move-control){min-width:44px;min-height:44px;flex-shrink:0}
+}
 </style>

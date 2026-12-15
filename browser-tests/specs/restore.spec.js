@@ -106,8 +106,9 @@ test('repeated restores preserve IDs, reports, training and repertoire',async({p
  data.progress.push({id:'puzzle',due:100,interval:1,streak:1,reviews:1,solved:1,wrong:0,hints:0,lastReviewed:50});
  data.repertoire.push({id:'line',name:'First',color:'white',pgn:'1. e4 *',notes:'Plans',createdAt:1,updatedAt:2});
  data.reports.push({id:JSON.stringify([game.id,100,1]),gameId:game.id,version:1,completedAt:2,quality:100,
-  signature:createHash('sha256').update(game.pgn).digest('hex'),moves:[],
-  report:{moves:[],evals:[{cp:0,pv:[],bestUci:null}],accuracy:{white:0,black:0},counts:{white:{},black:{}}}});
+  signature:createHash('sha256').update(game.pgn).digest('hex'),
+  moves:[{san:'e4',uci:'e2e4',fenBefore:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',fenAfter:'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'}],
+  report:{moves:[{ply:0,san:'e4',quality:'book',accuracy:100,winPctAfter:50}],evals:[{cp:0,pv:[],bestUci:null},{cp:0,pv:[],bestUci:null}],accuracy:{white:100,black:0},counts:{white:{book:1},black:{}}}});
  await page.goto('./backup');
  for(const count of [1,0]){
   await page.locator('input[type=file]').setInputFiles({...file,buffer:Buffer.from(JSON.stringify(data))});

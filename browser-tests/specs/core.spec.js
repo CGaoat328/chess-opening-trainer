@@ -2459,7 +2459,12 @@ test('simplified navigation hides secondary shortcuts without removing tools or 
  const preferences=page.getByRole('region',{name:'Navigation preferences'});
  await preferences.getByRole('button',{name:'Simplified',exact:true}).click();
  await expect(preferences.getByRole('checkbox',{name:/Community and TV rooms/})).not.toBeChecked();
- await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Connect',exact:true})).toHaveCount(0);
+ const menu=page.getByRole('button',{name:'Main menu',exact:true});
+ const nav=page.getByRole('navigation',{name:'Main navigation'});
+ if(await menu.isVisible())await menu.click();
+ await expect(nav).toBeVisible();
+ await expect(nav.getByRole('link',{name:'Connect',exact:true})).toHaveCount(0);
+ if(await menu.isVisible())await menu.click();
  await go(page);
  await expect(page.getByRole('link',{name:'Play computer',exact:true})).toBeVisible();
  await expect(page.locator('.tasks').getByRole('link',{name:/Tournaments/})).toHaveCount(0);
@@ -2470,7 +2475,10 @@ test('simplified navigation hides secondary shortcuts without removing tools or 
  await go(page,'settings');
  await expect(preferences.getByRole('checkbox',{name:/Community and TV rooms/})).not.toBeChecked();
  await preferences.getByRole('button',{name:'Show all categories',exact:true}).click();
- await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Connect',exact:true})).toHaveCount(1);
+ await expect(preferences.getByRole('checkbox',{name:/Community and TV rooms/})).toBeChecked();
+ if(await menu.isVisible())await menu.click();
+ await expect(nav).toBeVisible();
+ await expect(nav.getByRole('link',{name:'Connect',exact:true})).toBeVisible();
 });
 
 test('Train past positions do not permit live hints or takebacks',async({page})=>{
@@ -2490,7 +2498,7 @@ test('Train past positions do not permit live hints or takebacks',async({page})=
  const hint=page.getByRole('button',{name:'Hint',exact:true}).filter({visible:true});
  const undo=page.getByRole('button',{name:'Take back',exact:true}).filter({visible:true});
  await expect(hint).toBeDisabled();await expect(undo).toBeDisabled();
- await page.getByRole('button',{name:'Back to live',exact:true}).filter({visible:true}).click();
+ await page.getByRole('group',{name:'Move navigation',exact:true}).getByRole('button',{name:'Back to live',exact:true}).click();
  await expect(hint).toBeEnabled();await expect(undo).toBeEnabled();
  await undo.click();
  await expect.poll(()=>page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)).moves.length,key)).toBe(0);

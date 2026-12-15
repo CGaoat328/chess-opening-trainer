@@ -78,4 +78,4 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* Allow navigation controls to wrap instead of losing their hit area at zoom. */
-@media(pointer:coarse){.move-controls,.nav[aria-label="Move navigation"]{flex-wrap:wrap} .move-controls .shared-move-control,.nav .shared-move-control{min-inline-size:44px;min-block-size:44px}}
+@media(pointer:coarse),(any-pointer:coarse),(max-width:780px){.move-controls,.nav[aria-label="Move navigation"]{flex-wrap:wrap} .move-controls .shared-move-control,.nav .shared-move-control{min-inline-size:44px;min-block-size:44px;flex-shrink:0}}
