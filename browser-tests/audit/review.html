@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Chess · Visual review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1650px;
+      padding: 22px;
+      background: #10171c;
+      color: #ecf1f3;
+      font: 15px/1.5 system-ui;
+    }
+    header,
+    nav,
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+    }
+    small,
+    figcaption,
+    #meta {
+      color: #aac0c9;
+    }
+    h1 {
+      font-size: 21px;
+      margin: 4px 0;
+    }
+    h2 {
+      font-size: 25px;
+      margin: 14px 0;
+    }
+    button,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      background: #25353f;
+      border: 1px solid #48616e;
+      padding: 8px;
+      border-radius: 6px;
+      max-width: 100%;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    a {
+      color: #9be4bf;
+    }
+    button:disabled {
+      opacity: 0.4;
+    }
+    main,
+    .notes {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+    }
+    figure,
+    form,
+    details {
+      margin: 0;
+      background: #19242c;
+      padding: 13px;
+      border-radius: 9px;
+      min-width: 0;
+    }
+    img {
+      display: block;
+      max-width: 100%;
+      max-height: 62vh;
+      margin: 10px auto;
+      cursor: zoom-in;
+    }
+    summary {
+      cursor: pointer;
+      color: #ffd89a;
+    }
+    form,
+    nav,
+    details {
+      margin-top: 12px;
+    }
+    .notes {
+      grid-template-columns: repeat(3, 1fr);
+      margin-bottom: 10px;
+    }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 85px;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 780px) {
+      main,
+      .notes {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <header>
+    <h1>Chess / Visual review</h1>
+    <small id="meta"></small>
+  </header>
+  <nav>
+    <button id="prev">← Previous</button
+    ><select id="jump" aria-label="Step"></select
+    ><button id="next">Next →</button>
+    <label><input type="checkbox" id="regular" /> Regular iPhone</label>
+  </nav>
+  <h2 id="action"></h2>
+  <div id="dialogText"></div>
+  <main></main>
+  <form>
+    <div class="notes">
+      <label>Good<textarea name="good"></textarea></label
+      ><label>Bad<textarea name="bad"></textarea></label>
+      <label>Requested change<textarea name="change"></textarea></label>
+    </div>
+    <footer>
+      <label
+        >Priority
+        <select name="priority">
+          <option>Unrated</option>
+          <option>Low</option>
+          <option>Medium</option>
+          <option>High</option>
+          <option>Critical</option>
+        </select></label
+      >
+      <span id="saved"></span><button type="button" id="json">Export JSON</button
+      ><button type="button" id="md">Export Markdown</button>
+    </footer>
+  </form>
+  <details>
+    <summary id="health"></summary>
+    <pre id="errors"></pre>
+  </details>
+  <script>
+    const report = REPORT_PLACEHOLDER;
+    const $ = (s) => document.querySelector(s);
+    const items = new Map();
+    for (const run of report.runs) {
+      for (const step of run.steps) {
+        const key = run.id + '.' + String(step.number).padStart(2, '0');
+        if (!items.has(key)) items.set(key, { key, title: run.title, action: step.action, devices: {} });
+        items.get(key).devices[run.device] = { ...step, toPlay: run.toPlay };
+      }
+    }
+    const rows = [...items.values()];
+    const problems = report.runs.flatMap((r) =>
+      [r.failure, ...r.errors.map((e) => 'Step ' + e.step + ' ' + e.message)]
+        .filter(Boolean)
+        .map((e) => r.title + ' / ' + r.device + ' · ' + e),
+    );
+    $('#health').textContent = problems.length + ' execution, console or network errors';
+    $('#errors').textContent = problems.join('\n');
+    $('#meta').textContent = report.date + ' · ' + report.sha;
+    const jump = $('#jump'),
+      form = $('form');
+    for (const row of rows) jump.add(new Option(row.key + ' · ' + row.action));
+    let index = 0;
+    const storage = 'chess-review/' + report.sha + '/';
+    const notes = {};
+    function noteKey(row) {
+      return storage + row.key + '/' + row.action;
+    }
+    for (const row of rows) {
+      try {
+        notes[row.key] = JSON.parse(localStorage.getItem(noteKey(row))) || {};
+      } catch {
+        notes[row.key] = {};
+      }
+    }
+    function node(parent, tag, text) {
+      const child = document.createElement(tag);
+      parent.append(child);
+      if (text) child.textContent = text;
+      return child;
+    }
+    function render(i) {
+      if (!rows.length) {
+        $('#action').textContent = 'No captures. See execution errors.';
+        form.hidden = true;
+        return;
+      }
+      index = jump.selectedIndex = i;
+      const row = rows[i];
+      $('#prev').disabled = i === 0;
+      $('#next').disabled = i === rows.length - 1;
+      $('#action').textContent = row.key + ' / ' + row.title + ' — ' + row.action;
+      $('#dialogText').textContent = Object.values(row.devices).find((d) => d.dialog)?.dialog || '';
+      $('main').replaceChildren();
+      for (const device of ['desktop', $('#regular').checked ? 'iphone' : 'max']) {
+        const fig = node($('main'), 'figure');
+        const s = row.devices[device];
+        node(
+          fig,
+          'strong',
+          { desktop: 'Desktop · Chromium', iphone: 'iPhone · WebKit', max: 'iPhone Pro Max · WebKit' }[
+            device
+          ],
+        );
+        if (!s) {
+          node(fig, 'p', 'Missing capture');
+          continue;
+        }
+        const link = node(fig, 'a');
+        link.href = s.image;
+        link.target = '_blank';
+        const img = node(link, 'img');
+        img.src = s.image;
+        img.alt = device + ' · ' + row.action;
+        const cap = node(
+          fig,
+          'figcaption',
+          'Scroll ' +
+            s.offset +
+            ' / ' +
+            s.scroll +
+            ' px · ' +
+            s.toPlay +
+            ' actions to play' +
+            (s.board ? ' · Board ' + s.board : ''),
+        );
+        if (s.full) {
+          const full = node(cap, 'a', ' · Full page');
+          full.target = '_blank';
+          full.href = s.full;
+        }
+        const list = node(fig, 'details');
+        node(list, 'summary', s.issues.length + ' automated flags');
+        for (const issue of s.issues) node(list, 'div', issue);
+      }
+      form.reset();
+      for (const [key, value] of Object.entries(notes[row.key]))
+        form.elements.namedItem(key).value = value;
+      $('#saved').textContent = '';
+    }
+    form.oninput = () => {
+      const row = rows[index];
+      notes[row.key] = Object.fromEntries(new FormData(form));
+      try {
+        localStorage.setItem(noteKey(row), JSON.stringify(notes[row.key]));
+        $('#saved').textContent = 'Saved locally';
+      } catch {
+        $('#saved').textContent = 'Storage unavailable · export before closing';
+      }
+    };
+    function download(ext) {
+      const steps = rows.map(({ key, title, action }) => ({ key, title, action, ...notes[key] }));
+      const data =
+        ext === 'json'
+          ? JSON.stringify({ sha: report.sha, date: report.date, steps }, null, 2)
+          : [
+              '# Chess review',
+              report.sha + ' · ' + report.date,
+              ...steps.map((s) =>
+                [
+                  '## ' + s.key + ' ' + s.title + ' — ' + s.action,
+                  'Priority — ' + (s.priority || 'Unrated'),
+                  'Good — ' + (s.good || ''),
+                  'Bad — ' + (s.bad || ''),
+                  'Requested change — ' + (s.change || ''),
+                ].join('\n\n'),
+              ),
+            ].join('\n\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain;charset=utf-8' }));
+      a.download = 'visual-feedback.' + ext;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    $('#json').onclick = () => download('json');
+    $('#md').onclick = () => download('md');
+    $('#prev').onclick = () => render(index - 1);
+    $('#next').onclick = () => render(index + 1);
+    $('#regular').onchange = () => render(index);
+    jump.onchange = () => render(jump.selectedIndex);
+    render(0);
+  </script>
+</html>

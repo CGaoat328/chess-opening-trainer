@@ -19,7 +19,10 @@
 		"build:openings": "tsx scripts/build-openings.ts",
 		"build:variations": "tsx scripts/build-variations.ts",
 		"audit:hints": "tsx scripts/audit-hints.ts",
-		"annotate:quality": "tsx scripts/annotate-quality.ts"
+		"annotate:quality": "tsx scripts/annotate-quality.ts",
+		"audit:play": "npm run build && node browser-tests/audit/run.js play",
+		"audit:all": "npm run build && node browser-tests/audit/run.js all",
+		"audit:gallery": "node browser-tests/audit/gallery.js"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-static": "4.0.1",
