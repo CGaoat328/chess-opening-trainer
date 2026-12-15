@@ -282,3 +282,24 @@ test('new move clears the previous saved receipt until its own transaction commi
  await page.reload();
  await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
 });
+
+
+test('analysis retries a failed Stockfish startup at the same position',async({page})=>{
+ await page.addInitScript(()=>{
+  const NativeWorker=window.Worker;
+  let remaining=1;
+  window.Worker=class extends NativeWorker{
+   constructor(url,options){
+    if(String(url).includes('stockfish')&&remaining-->0)throw new DOMException('Synthetic worker startup failure','NetworkError');
+    super(url,options);
+   }
+  };
+ });
+ await page.goto('./analysis');
+ await page.getByRole('button',{name:'Engine',exact:true}).click();
+ await page.getByLabel('Live evaluation').check();
+ await expect(page.getByText(/Synthetic worker startup failure/)).toBeVisible();
+ await page.getByRole('button',{name:'Retry evaluation',exact:true}).click();
+ await expect(page.locator('.pv strong').first()).toBeVisible({timeout:45000});
+ await expect(page.getByRole('button',{name:'Retry evaluation',exact:true})).toHaveCount(0);
+});
