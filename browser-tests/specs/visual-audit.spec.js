@@ -1,3 +1,4 @@
+import {openGameManagement} from '../helpers/game-management.js';
 import {test,expect} from '@playwright/test';
 import {writeFile,mkdir} from 'node:fs/promises';
 import {dirname} from 'node:path';
@@ -184,7 +185,7 @@ test('visual audit: personalized Home shortcuts',async({page},info)=>{
  await expect(page).toHaveURL(/\/repertoire\/?$/);
 });
 
-async function openGameManagement(page){const menu=page.locator('details.game-management');if(await menu.count()&&!(await menu.getAttribute('open')!==null))await menu.locator('summary').click();}
+
 
 test('visual audit: active game keeps unrelated controls collapsed and accessible',async({page},info)=>{
  await startLocalGame(page);
