@@ -234,3 +234,72 @@ test('transient database server disconnect during startup recovers the original 
  await page.goto('./my-games');
  await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
 });
+
+
+test('closing database connection during startup is retried without replacing the saved game',async({page})=>{
+ await page.goto('./play#confirm=checkers');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+ await page.getByRole('button',{name:'Square 13',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.addInitScript(()=>{
+  const transaction=IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction=function(...args){
+   const remaining=Number(sessionStorage.getItem('test.closing-connection'));
+   if(this.name==='personal-chess-history'&&remaining>0){
+    sessionStorage.setItem('test.closing-connection',String(remaining-1));
+    throw new DOMException('The database connection is closing.','InvalidStateError');
+   }
+   return transaction.apply(this,args);
+  };
+ });
+ await page.evaluate(()=>sessionStorage.setItem('test.closing-connection','2'));
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>sessionStorage.getItem('test.closing-connection'))).toBe('0');
+ await page.goto('./my-games');
+ await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+});
+
+test('new move clears the previous saved receipt until its own transaction commits',async({page})=>{
+ await page.goto('./play#confirm=checkers');
+ test.skip(!await page.evaluate(()=>!!navigator.locks),'Test uses the same lock as the game save transaction.');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.evaluate(()=>new Promise(resolve=>{
+  void navigator.locks.request('oct-restore-v1',()=>new Promise(release=>{
+   window.testReleaseSave=release;resolve(true);
+  }));
+ }));
+ try{
+  await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+  await page.getByRole('button',{name:'Square 13',exact:true}).click();
+  await expect(page.getByText('Saving…',{exact:true})).toBeVisible();
+  await expect(page.getByText('Saved on this device.',{exact:true})).toHaveCount(0);
+ }finally{await page.evaluate(()=>window.testReleaseSave?.());}
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+});
+
+
+test('analysis retries a failed Stockfish startup at the same position',async({page})=>{
+ await page.addInitScript(()=>{
+  const NativeWorker=window.Worker;
+  let remaining=1;
+  window.Worker=class extends NativeWorker{
+   constructor(url,options){
+    if(String(url).includes('stockfish')&&remaining-->0)throw new DOMException('Synthetic worker startup failure','NetworkError');
+    super(url,options);
+   }
+  };
+ });
+ await page.goto('./analysis');
+ await page.getByRole('button',{name:'Engine',exact:true}).click();
+ await page.getByLabel('Live evaluation').check();
+ await expect(page.getByText(/Synthetic worker startup failure/)).toBeVisible();
+ await page.getByRole('button',{name:'Retry evaluation',exact:true}).click();
+ await expect(page.locator('.pv strong').first()).toBeVisible({timeout:45000});
+ await expect(page.getByRole('button',{name:'Retry evaluation',exact:true})).toHaveCount(0);
+});

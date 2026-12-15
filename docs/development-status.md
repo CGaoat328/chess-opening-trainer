@@ -1,5 +1,16 @@
 # OpenChessTrainer · resume here · 14 December 2026
 
+## Offline save recovery follow-up
+
+Consolidated f04cfe3 preflight: 772 passed, 2 skipped, zero type errors, 10 existing warnings. Preview dpl_4Z8RdEWWTUrSSDM5qJhBc4WxeRZP READY and protected HTTP smoke for Home, Play, Statistics, My Games, manifest and service worker. Real IndexedDB reconciliation PR #50 run 49440191863 passed 4/4. Repeated offline run 49439604272: each scenario 2/5 passed. Inspected saved-move artifact 16833042500: one snapshot shows the e4 scoresheet and later save failure (UnknownError database server lost); one startup alert UnknownError, one startup alert InvalidStateError database connection closing. No evidence of original move deletion; permanent connection loss still unresolved. Engine/navigation failures include WebKit internal error, unexpected termination and missing engine PV. No claim of common root cause.
+
+Follow-up branch retries the observed InvalidStateError closing-connection message, not arbitrary InvalidStateError, preserving existing bounded retries and fail-closed behavior. A new move immediately replaces the prior saved acknowledgement with Saving, and earlier queued commits cannot announce latest success while another save is pending. Tests inject closing connection during startup and hold the existing write lock to verify pending feedback and persistence. No replacement game, storage duplication, loosened acceptance or production deployment. Retest exact head; physical iPhone remains necessary.
+
+
+### Recovery validation follow-up
+
+125fe7d: 773 unit tests passed, 2 skipped. Repeated offline save recovery 4/5, engine navigation 2/5. Full regression shards 2 and 4 failed the new pending-save test because the actual visible status while busy is “Saving…” rather than the internal message “Saving on this device…”. Correct assertion to visible status; retain locked transaction and absence of previous receipt checks. The existing UI already displayed busy feedback, so a stale visible receipt has not been demonstrated as the root cause. Keep explicit internal pending message and latest-commit acknowledgement guard. Analysis now surfaces empty nonterminal evaluation results as errors and provides Retry evaluation, without changing position or silently accepting missing engine lines; inject a first-worker startup failure and require actual evaluation after retry. This does not resolve a terminated WebKit process. Do not relax repeated offline criteria or promote production.
+
 ## Consolidated daily-use release candidate
 
 Base: PR #48 head 139b617, [preflight 49437887513](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49437887513) passed 765 unit tests (2 skipped), 12 account/import browser checks, zero type errors and 10 existing warnings. All four regular regression groups passed on earlier stabilization head d85a4b1. That head's repeated offline isolation remained red: 3/5 engine navigation, 4/5 saved-move reload. Neither failure is waived.
