@@ -19,12 +19,21 @@ try {
     assert(run.steps.length);
     for (const s of run.steps) {
       for (const file of [s.image, s.full].filter(Boolean)) {
-        const [w, h] = await page.evaluate(async (path) => {
-          const image = new Image();
-          image.src = path;
-          await image.decode();
-          return [image.naturalWidth, image.naturalHeight];
-        }, file);
+        // Verify the actual PNG bytes separately from local-file URL loading.
+        const bytes = readFileSync(dir + '/' + file);
+        assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', file);
+        let dimensions;
+        try {
+          dimensions = await page.evaluate(async (base64) => {
+            const image = new Image();
+            image.src = 'data:image/png;base64,' + base64;
+            await image.decode();
+            return [image.naturalWidth, image.naturalHeight];
+          }, bytes.toString('base64'));
+        } catch (error) {
+          throw new Error('Cannot decode screenshot ' + file, { cause: error });
+        }
+        const [w, h] = dimensions;
         assert(
           file === s.full ? w >= run.width && h >= run.height : w === run.width && h === run.height,
           file,
@@ -43,10 +52,26 @@ try {
     await page.uncheck('#split');
     assert.match(await page.locator('main img').first().getAttribute('src'), /\/desktop\//);
   }
+  // Also verify real file-backed images in each gallery layout.
+  const checkVisibleImages = async () => {
+    for (const image of await page.locator('main img').all()) {
+      const src = await image.getAttribute('src');
+      await image.evaluate(async img => { await img.decode(); }).catch(error => {
+        throw new Error('Gallery cannot load ' + src, { cause: error });
+      });
+    }
+  };
+  await checkVisibleImages();
   const phone = page.locator('main img').last();
   assert.match(await phone.getAttribute('src'), /\/max\//);
   await page.check('#regular');
   assert.match(await phone.getAttribute('src'), /\/iphone\//);
+  await checkVisibleImages();
+  if (report.runs.some(r => r.device === 'split' && r.id === report.runs[0].id)) {
+    await page.check('#split');
+    await checkVisibleImages();
+    await page.uncheck('#split');
+  }
   await page.fill('[name=good]', 'Example');
   await page.selectOption('[name=priority]', 'High');
   await page.click('#next');
