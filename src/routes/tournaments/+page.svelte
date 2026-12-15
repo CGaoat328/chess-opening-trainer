@@ -1,6 +1,7 @@
 <script lang="ts">
  import {onMount} from 'svelte';
  import {base} from '$lib/base';
+ import {downloadStatistics} from '$lib/statistics/csv';
  import {randomId} from '$lib/rooms/id';
  import {listProfiles} from '$lib/players/storage';
  import type {PlayerProfile} from '$lib/players/model';
@@ -9,6 +10,13 @@
  import {validTournament,listTournaments,tournamentStatus,type Tournament} from '$lib/players/tournament';
  let profiles=$state.raw<PlayerProfile[]>([]),games=$state.raw<Game[]>([]),title=$state(''),kind=$state<'chess'|'checkers'>('chess'),legs=$state<1|2>(1),roster=$state<string[]>([]),draft=$state.raw<Tournament|null>(null),selected=$state(''),busy=$state(false),message=$state('');
  let saved=$derived(listTournaments(games)),plan=$derived(draft?.id===selected?draft:saved.find(s=>s.plan.id===selected)?.plan),info=$derived(plan?tournamentStatus(plan,games):null);
+ let roundFilter=$state('all'),pendingOnly=$state(false);
+ let visibleRows=$derived(info?.rows.filter(f=>(roundFilter==='all'||String(f.round)===roundFilter)&&(!pendingOnly||!f.game||f.game.result==='*'))??[]);
+ $effect(()=>{selected;roundFilter='all';pendingOnly=false;});
+ function exportStandings(){
+  if(!info||info.conflict)return;
+  downloadStatistics([['Tournament',info.plan.title],['Status',info.complete?'Complete':'Provisional'],['Rank','Player','Player ID','Played','Wins','Draws','Losses','Points','Informational SB'],...info.standings.map(s=>[s.rank,name(s.id),s.id,s.played,s.wins,s.draws,s.losses,s.points,s.sonnebornBerger])],'tournament-standings.csv');
+ }
  function name(id:string){const p=profiles.find(p=>p.id===id);return p?p.name+' · '+id.slice(0,4):'Missing profile · '+id.slice(0,8);}
  function toggle(id:string){roster=roster.includes(id)?roster.filter(x=>x!==id):[...roster,id];}
  async function refresh(){busy=true;try{[profiles,games]=await Promise.all([listProfiles(),readLibraryIndex()]);if(draft&&games.some(g=>g.tournament?.plan.id===draft?.id))draft=null;if(!selected)selected=saved[0]?.plan.id??'';}catch(e){message=String(e);}finally{busy=false;}}
@@ -42,16 +50,17 @@
    {#if info&&plan}
     <h2>{plan.title}</h2><p>{plan.kind==='chess'?'Chess':'English checkers'} · {plan.legs===1?'Single':'Double'} round-robin · {info.completed}/{info.rows.length} games complete</p>
     {#if info.conflict}<p role="alert">Conflicting tournament records. Review the game library. New pairings are blocked.</p>{:else if info.complete}<p class="complete">Tournament complete. {info.standings.filter(s=>s.points===info.standings[0].points).map(s=>name(s.id)).join(' / ')} {info.standings.filter(s=>s.points===info.standings[0].points).length>1?'share first place.':'wins.'}</p>{/if}
-    <h3>Standings</h3><div class="table"><table><thead><tr><th>Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Points</th></tr></thead><tbody>{#each info.standings as s}<tr><td>{name(s.id)}</td><td>{s.played}</td><td>{s.wins}</td><td>{s.draws}</td><td>{s.losses}</td><td><strong>{s.points}</strong></td></tr>{/each}</tbody></table></div>
-    <p class="muted">Win = 1, draw = ½, loss = 0. Equal scores share rank; no automatic tiebreak.</p>
+    <div class="section-heading"><h3>Standings</h3><button onclick={exportStandings} disabled={info.conflict||busy}>Export standings CSV</button></div><div class="table"><table><thead><tr><th>Rank</th><th>Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Points</th><th>SB</th></tr></thead><tbody>{#each info.standings as s}<tr><td>{info.conflict?'—':s.rank}</td><td>{name(s.id)}</td><td>{s.played}</td><td>{s.wins}</td><td>{s.draws}</td><td>{s.losses}</td><td><strong>{s.points}</strong></td><td>{s.sonnebornBerger??'—'}</td></tr>{/each}</tbody></table></div>
+    <p class="muted">Win = 1, draw = ½, loss = 0. Equal scores share rank. SB is an informational opponent-weighted score (wins × opponent points, draws × half opponent points), provisional until completion; not an automatic tiebreak. Conflicting records must be resolved before exporting.</p>
     <h3>Schedule</h3>
-    <div class="schedule">{#each info.rows as f,i (f.index)}{#if !i||info.rows[i-1].round!==f.round}<h4>Round {f.round}</h4>{/if}<div class="fixture"><div><strong>{name(f.white)} – {name(f.black)}</strong><span>White / Black · {f.game?.result==='*'?'In progress':f.game?.result??'Not started'}{plan.kind==='checkers'?' (Black moves first)':''}</span></div>{#if f.game&&f.game.result!=='*'}<a href={review(f.game)}>Review</a>{:else if !info.conflict}<a href={pairing(f.index)}>{f.game?'Resume':'Set up game'}</a>{/if}</div>{/each}</div>
+    <div class="section-heading"><label>Round <select aria-label="Filter tournament rounds" bind:value={roundFilter}><option value="all">All rounds</option>{#each info.rounds as r}<option value={String(r.round)}>Round {r.round} · {r.completed}/{r.total}</option>{/each}</select></label><label class="inline-check"><input type="checkbox" bind:checked={pendingOnly}/> Pending games only</label></div>
+    <div class="schedule">{#each visibleRows as f,i (f.index)}{#if !i||visibleRows[i-1].round!==f.round}<h4>Round {f.round}</h4>{@const round=info.rounds.find(r=>r.round===f.round)}{#if round?.byes.length}<p class="muted">Bye: {round.byes.map(name).join(', ')} (no points)</p>{/if}{/if}<div class="fixture"><div><strong>{name(f.white)} – {name(f.black)}</strong><span>White / Black · {f.game?.result==='*'?'In progress':f.game?.result??'Not started'}{plan.kind==='checkers'?' (Black moves first)':''}</span></div>{#if f.game&&f.game.result!=='*'}<a href={review(f.game)}>Review</a>{:else if !info.conflict}<a href={pairing(f.index)}>{f.game?'Resume':'Set up game'}</a>{/if}</div>{:else}<p>No games match this round filter.</p>{/each}</div>
    {:else if selected&&!busy}<p role="alert">Requested tournament unavailable. Choose another saved tournament or create a schedule.</p>
    {:else}<p>Create a schedule or select a saved tournament.</p>{/if}
   </section>
  </div><p role="status">{message}</p>
 </section>
 <style>
- .wrap{max-width:1200px;margin:auto;min-width:0}header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:24px;margin:4px 0}h2{font-size:19px;margin:4px 0 12px}h3{font-size:16px}h4{margin:12px 0 4px;color:var(--accent)}p{line-height:1.4;margin:8px 0}.muted{font-size:13px;color:var(--text-dim)}.complete{font-weight:700}
+ .section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.inline-check{display:flex;align-items:center;gap:6px}.wrap{max-width:1200px;margin:auto;min-width:0}header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:24px;margin:4px 0}h2{font-size:19px;margin:4px 0 12px}h3{font-size:16px}h4{margin:12px 0 4px;color:var(--accent)}p{line-height:1.4;margin:8px 0}.muted{font-size:13px;color:var(--text-dim)}.complete{font-weight:700}
  .layout{display:grid;grid-template-columns:minmax(220px,.7fr) minmax(0,1.3fr);gap:12px}.panel{padding:14px;min-width:0;background:var(--panel);border:1px solid var(--border);border-radius:8px}label{display:grid;gap:4px;margin:8px 0;font-size:13px}button,input,select{font:inherit;color:inherit;background:var(--panel-raised);border:1px solid var(--border);border-radius:6px;padding:8px;min-width:0;max-width:100%;box-sizing:border-box}button:disabled{opacity:.5}.roster{max-height:240px;overflow:auto}.roster label{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}.saved{display:block;text-align:left;width:100%;margin:6px 0;overflow-wrap:anywhere}.saved[aria-pressed=true]{border-color:var(--accent)}.table{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--border);padding:8px;text-align:left}.schedule{max-height:540px;overflow:auto}.fixture{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--border);padding:8px 0;flex-wrap:wrap}.fixture div{display:grid;gap:4px;overflow-wrap:anywhere}.fixture span{font-size:12px;color:var(--text-dim)}a{color:var(--accent)}@media(max-width:780px){.layout{grid-template-columns:minmax(0,1fr)}button{min-height:40px}}
 </style>
