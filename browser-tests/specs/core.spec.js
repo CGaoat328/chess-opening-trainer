@@ -2240,6 +2240,9 @@ test('personal Home shortcuts remain optional, persist and reset safely',async({
 
 test('standard chess hides library study handoffs until the local game ends',async({page})=>{
  await go(page,'play');await move(page,'e2','e4');
+ // The initial empty game also reports a successful save. Wait for the
+ // move callback before accepting its save acknowledgement and navigating.
+ await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
  await go(page,'my-games');
  await page.locator('.game').first().click();
