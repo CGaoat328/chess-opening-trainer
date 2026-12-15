@@ -1,6 +1,6 @@
 # OpenChessTrainer · 15 December 2026 UTC
 
-Current local branch `development/reliability`. Start with the [release and development handoff](reliability-handoff.md) for PR ancestry, fixes, test evidence and remaining device gates. No production change.
+Current consolidated candidate: `release/v1-consolidated`. See [V1 release gate](v1-release-gate.md). Historical Codex baseline: `development/reliability`. Start with the [release and development handoff](reliability-handoff.md) for PR ancestry, fixes, test evidence and remaining device gates. No production change.
 
 ## Earlier checkpoints · 14 December 2026
 
