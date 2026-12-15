@@ -54,7 +54,23 @@ export function tournamentStatus(plan:Tournament,games:Game[]){
  standings.sort((a,b)=>b.points-a.points||plan.players.indexOf(a.id)-plan.players.indexOf(b.id));
  const rows=schedule.map(f=>({...f,game:byFixture.get(f.index)}));
  const completed=rows.filter(f=>f.game&&['1-0','0-1','1/2-1/2'].includes(f.game.result)).length;
- return {plan,rows,standings,completed,conflict,complete:!conflict&&completed===rows.length};
+ // Informational Sonneborn–Berger: current opponent points weighted by
+ // result. It does not alter the existing shared-rank tournament contract.
+ const sb=new Map(plan.players.map(id=>[id,0])),points=new Map(standings.map(s=>[s.id,s.points]));
+ for(const f of rows){
+  if(!f.game||f.game.result==='*')continue;
+  const r=outcome(f.game,'white');
+  if(r==='unknown')continue;
+  const w=r==='win'?1:r==='draw'?.5:0;
+  sb.set(f.white,sb.get(f.white)!+w*points.get(f.black)!);
+  sb.set(f.black,sb.get(f.black)!+(1-w)*points.get(f.white)!);
+ }
+ const rounds=[...new Set(rows.map(f=>f.round))].map(round=>{
+  const fixtures=rows.filter(f=>f.round===round),active=new Set(fixtures.flatMap(f=>[f.white,f.black]));
+  const done=fixtures.filter(f=>f.game&&['1-0','0-1','1/2-1/2'].includes(f.game.result)).length;
+  return {round,total:fixtures.length,completed:done,byes:plan.players.filter(id=>!active.has(id))};
+ });
+ return {plan,rows,standings:standings.map((s,i)=>({...s,rank:standings.findIndex(p=>p.points===s.points)+1,sonnebornBerger:conflict?null:sb.get(s.id)!})),rounds,completed,conflict,complete:!conflict&&completed===rows.length};
 }
 export function listTournaments(games:Game[]){
  const plans=new Map<string,Tournament>();for(const g of games)if(g.tournament&&validTournament(g.tournament.plan)&&!plans.has(g.tournament.plan.id))plans.set(g.tournament.plan.id,g.tournament.plan);
