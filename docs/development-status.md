@@ -92,6 +92,10 @@ Inspected 9f6b9c0 full regression logs: 408 passed, 6 failed, 14 skipped. Both T
 
 50386f8 full regression still running (three shards finished failing on previously identified Trainer/restore/geometry cases; final shard active). To stop staged fixes waiting on unrelated full runs, added an isolated branch-only focused workflow on fix/v1-final-stabilization with desktop Chromium and mobile WebKit jobs, the same build/container and disabled sync settings as full regression, and the four exact repaired journeys (eight cases total, no retries). Retain evidence and full exact-head gates on release/v1-consolidated. This is additional verification, not a substitute for full regression, offline isolation or upgrade acceptance. No app changes, deployment or production changes in this commit. Release HOLD.
 
+## Final stabilization — rollback passes, isolate remaining offline fault
+
+0850857 focused regression 8/8, installed upgrade 2/2 (first successful WebKit rollback with expanded timed record assertions), 851 units, preflight and storage passed. Engine navigation 4/5, saved moves 5/5; no-engine and fourth regression shard still running at inspection. Downloaded actual engine artifact: failed Cards navigation never reached the proxy; only probe and two worker script requests, no pending requests. Add opt-in CI-only in-memory worker milestones and bounded post-journey diagnostic retrieval to clarify whether the navigation reaches cache handling or fails after shell creation. No behavior change intended, no persistent storage, no extra navigation or retries; production flag defaults disabled. Stage independently, retain existing candidate runs. No deployment, sync or main merge. Release HOLD.
+
 ## Earlier checkpoints · 14 December 2026
 
 

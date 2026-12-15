@@ -44,6 +44,7 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /chess-opening-trainer
+          VITE_CHESS_SW_DIAGNOSTICS: '1'
           VITE_CHESS_SYNC_PILOT: '0'
           VITE_CHESS_CLOUD_URL: ''
           VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
@@ -54,6 +55,7 @@ jobs:
         working-directory: browser-tests
         env:
           TEST_GREP: ${{ matrix.grep }}
+          CHESS_SW_DIAGNOSTICS: '1'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -9,6 +9,28 @@ async function saveEvidence(info,name,data){
  await mkdir(dirname(path),{recursive:true});
  await writeFile(path,JSON.stringify(data,null,2));
 }
+async function offlineWorkerEvidence(page,info){
+ // Ask the existing controlled document, never open a replacement page or
+ // retry a failed navigation. A stopped worker may have lost its ring buffer.
+ let timer,data;
+ try{
+  data=await Promise.race([page.evaluate(async()=>{
+   const worker=navigator.serviceWorker?.controller;
+   if(!worker)return {diagnosticError:'No controlling worker'};
+   const channel=new MessageChannel();
+   let deadline;
+   try{
+    return await new Promise(resolve=>{
+     channel.port1.onmessage=event=>resolve(event.data);
+     deadline=setTimeout(()=>resolve({diagnosticError:'Worker did not reply'}),1800);
+     worker.postMessage({type:'oct-test-navigation-evidence'},[channel.port2]);
+    });
+   }finally{clearTimeout(deadline);channel.port1.close();}
+  }),new Promise(resolve=>{timer=setTimeout(()=>resolve({diagnosticError:'Page evaluation timed out'}),2500);})]);
+ }catch(error){data={diagnosticError:String(error)};}
+ finally{clearTimeout(timer);}
+ try{await saveEvidence(info,'offline-worker-evidence',data);}catch(error){console.warn('Could not preserve worker evidence:',String(error));}
+}
 async function offlineHttpEvidence(client,baseURL,info,name){
  let data;
  try{const response=await client.get(new URL('/__test_diagnostics',baseURL).href,{timeout:5000});data=await response.json();}
@@ -130,6 +152,7 @@ test(title,async({page,request,baseURL})=>{
    await record(route,'heading-visible');
   }
  }finally{
+  if(process.env.CHESS_SW_DIAGNOSTICS==='1')await offlineWorkerEvidence(page,test.info());
   // Do not reuse the browser-bound request fixture during failure recovery.
   const cleanup=await apiRequest.newContext();
   try{
