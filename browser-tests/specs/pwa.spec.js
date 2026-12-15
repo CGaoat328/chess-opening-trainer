@@ -209,9 +209,15 @@ test('saved-game startup read failure offers retry without creating a replacemen
  await page.reload();
  await expect(page.getByRole('alert')).toContainText('Saved games could not be read. No new game was created.');
  await expect(page.getByRole('button',{name:'Start game',exact:true})).toHaveCount(0);
+ await page.evaluate(()=>document.documentElement.dataset.recoveryDocument='original');
+ await page.getByRole('button',{name:'Retry saved games'}).click();
+ await expect(page.getByRole('alert')).toContainText('Saved games could not be read. No new game was created.');
+ await expect(page.getByRole('button',{name:'Retry saved games'})).toBeEnabled();
+ await expect(page.getByRole('button',{name:'Start game',exact:true})).toHaveCount(0);
  await page.evaluate(()=>sessionStorage.removeItem('test.read-denied'));
  await page.getByRole('button',{name:'Retry saved games'}).click();
  await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.dataset.recoveryDocument)).toBe('original');
  await page.goto('./my-games');
  await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
 });
