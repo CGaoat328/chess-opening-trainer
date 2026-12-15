@@ -34,3 +34,26 @@ Explicit accessible names for checkers review selects; direct Vite child ownersh
 The exact-head baseline passed preflight (813 tests, two skipped, no Svelte errors or warnings), 18/18 integration, and competitive/import suites (156 + 14 passes, two skipped). This confirms the prior checkers label fix and sequential Vite process cleanup on that head. Full regression passed one of four shards; two failures were the same stale tournament assertion (last table cell now contains informational SB rather than points), and another was disconnected WebKit navigation. Both repeated offline jobs passed 4/5; saved-move failure artifact 16843493921 shows a saved acknowledgement followed by a reload where IndexedDB reports its server connection lost. The app refused to create a new game. This does not establish whether the committed record survived; navigation failure remains distinct and its underlying cause is unproven.
 
 Follow-up: label the standings table and target the actual points cell in the regression, retaining the expected score and existing restore assertions. Retry startup reads within the same document, keep the existing receipt confirmation and bounded database reconnect logic, guard against concurrent retries and late completion after unmount. Strengthen the existing injected read-failure test to attempt a second failed read, then recover the original move without a document reload and verify exactly one saved game. No retries were added to the real offline acceptance tests and no service-worker/cache behavior was changed. These fixes require exact-head validation. Production remains on hold.
+
+## Consolidated validation handoff
+
+The current SHA and workflow links are tracked in [draft PR 61](https://github.com/CGaoat328/chess-opening-trainer/pull/61). Keep the release on HOLD. The following evidence is scoped to the indicated builds.
+
+| Area | Status | Evidence or remaining work |
+| --- | --- | --- |
+| Integration | Complete | Preserved the PR 60 lineage and fast-forwarded the compatible upgrade test work. The installed-origin workflow uses the push SHA. |
+| Recovery and update safeguards | Complete | Guard navigation after failed saves and unload during pending writes. Limit repeated manual worker checks across document loads within a tab. |
+| Candidate 6d86e20f02618cbec65acb29a8e022c76cbfb857 | Passed | Type check clean, 813 unit passes with two optional benchmarks skipped. Both benchmarks passed separately. Integration 18, competitive 156 with two skipped, import 14, full regression 400 with 14 skipped. Exclusions include input and device variants, optional cloud and performance cases and WebKit offline emulation. |
+| WebKit offline | In progress | On 6d86e20 saved moves passed 5/5, engine navigation 3/5 with two internal navigation errors. The new worker retries a failed cache lookup or response read once for known shells before network fallback. Root cause remains unconfirmed. Require both 5/5 without test retries. |
+| Installed update | Blocked | Compared 7d7f4e5a7135f2d2b2c78ffb898adc86ee3de454 and 6d86e20 with synthetic data. Moved off WebKit-restricted port 4190. With five seconds closed, Chromium passed upgrade, rollback and re-upgrade. WebKit missed the old SHA on rollback. Immediate reopen is also unproven. Inspect active and waiting workers and returned HTML on first reopen. Preserve storage and exact version assertions. |
+| Usability | Requires physical testing | Local WebKit simulation on 6d86e20 kept the board square without horizontal overflow at 820×1180, 1180×820, 640×800, 390×844 and 844×390. The 208 px landscape board needs touch review. |
+| Hosted beta and synchronization | Deferred | No verified preview. Keep sync disabled. No live database tests. |
+
+### Device acceptance
+
+Record device, OS, browser, installation mode and SHA for each run. Use synthetic data on an isolated origin.
+
+- Verify the existing chess-beta project link and a cloud-disabled build. Exclude credentials, environment files and personal game data. Use only an explicit preview target when deployment resumes. Confirm the served SHA, worker scope and absence of sync traffic before testing.
+- Install separately on iPhone and iPad. Check portrait, landscape, split view, keyboard, labels, tap and drag, promotion and checkers multi-jumps.
+- Save e4, background, terminate and reopen offline. Verify one matching game and scoresheet. Exercise book, engine, review, import and repertoire without a connection.
+- Export a backup outside the origin. Compare IDs, notation, settings and repertoire through update, rollback, re-upgrade and restore in a disposable profile. Test immediate and delayed reopen. Stop on stale version, lost writes or duplicates. Leave the existing phone installation untouched.
