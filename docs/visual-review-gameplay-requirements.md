@@ -25,3 +25,17 @@ Status: Objective 01 user review complete; Objective 02 assistant review and use
 - Four simulated layouts: 1920x1080, 960x1080, 390x844, 440x956; physical iPhone checks separately.
 - Separate implementation branches, before/after captures, regression and offline/recovery checks; no production rollout without approval.
 - Objective 03 results must be incorporated before shared gameplay implementation. No unsupported claim of passed screenshots or complete user approval.
+
+## Objective 03 — preliminary source review (not screenshot-validated)
+
+Inspected `src/routes/play/+page.svelte`, `src/lib/local-play/CheckersBoard.svelte`, `src/lib/local-play/checkers.ts` and the checkers browser tests. Current baseline has English-checkers move generation, compulsory captures, multi-jump continuation, promotion, draw offers/claims, PDN and custom positions, local persistence and a computer opponent. Preserve these behaviours rather than replacing the rule engine.
+
+- P1: Checkers currently lacks the chess player strips around the board. Reuse their structure for Black/White identities, active turn and avatar association, but no chess clocks for untimed checkers.
+- P1: Reuse the shared stable board workspace, game setup, local contacts and recovery controls across chess and checkers. Hide chess-only settings and irrelevant game actions in checkers. Current advanced setup exposes a chess FEN section even when checkers is selected.
+- P1: During a required jump, clearly highlight only legal destinations, announce capture required/continue jumping, and prevent game management or result actions from accidentally truncating a partial turn. Review whether interrupted multi-jump recovery should restore the partial interaction or restart the last complete turn; preserve completed turns in either case. This is an acceptance requirement, not an observed data-loss defect.
+- P2: Add compact PDN move scoresheet and turn history for checkers. The current active-game scoresheet is chess-only; checkers has a recorded-turn count and separate review page. Keep live state distinct from reviewed positions.
+- P2: Make draw offer/accept/decline and finish actions consistent, indicate who must respond, retain existing rule-specific claims and confirmation, and keep completed-game actions and rematches predictable.
+- P2: Retain current board aesthetic; make numbering optional and legible, and verify board sizing and selected/captured/king states on both phones.
+- P3: Checkers bot difficulty remains distinct from chess ratings/styles; reuse the configuration interaction but do not invent ratings or coaching capabilities.
+
+Visual findings remain provisional until the four-layout artifact is available. The QA script checks the custom-root turn-count suffix, intermediate and final mandatory-jump states, and a fresh rematch; no production source changes here.
