@@ -2,6 +2,7 @@
  import OrganizationActions from '$lib/game-organization/OrganizationActions.svelte';
  import {onMount} from 'svelte';
  import {readGame} from '$lib/personal-history/storage';
+ import {canLoadSavedAnalysis} from '$lib/local-play/play-policy';
  import DistanceControls from '$lib/board/DistanceControls.svelte';
  let distance=$state(false);
  import Explore from '$lib/board/Explore.svelte';
@@ -116,6 +117,7 @@
   try{
    const game=await readGame(id);
    if(!game||game.variant==='checkers')throw Error('Saved chess game unavailable.');
+   if(!canLoadSavedAnalysis(game))throw Error('Finish the unassisted game before opening its review.');
    const parsed=parsePgn(game.pgn);
    if(!parsed.moves.length)throw Error('This game has no moves to review.');
    current={
