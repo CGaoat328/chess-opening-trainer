@@ -1,0 +1,59 @@
+name: Physical beta visual audit
+on:
+  push:
+    branches: ['diagnostic/mobile-beta-visual-audit']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: beta-visual-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop-1920x1080, iphone-390x844, iphone-402x874, iphone-max-430x932, iphone-max-440x956, ipad-820x1180]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '26'
+      - name: Check out exact accepted app with audit files only
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git worktree add --detach "$RUNNER_TEMP/chess-candidate" c9551aa64cb552f1ef66151f2c45966bbd9bd70a
+          git config --global --add safe.directory "$RUNNER_TEMP/chess-candidate"
+          cp browser-tests/visual-audit.config.js "$RUNNER_TEMP/chess-candidate/browser-tests/"
+          cp -r browser-tests/visual-audit "$RUNNER_TEMP/chess-candidate/browser-tests/"
+          test "$(git -C "$RUNNER_TEMP/chess-candidate" rev-parse HEAD)" = "c9551aa64cb552f1ef66151f2c45966bbd9bd70a"
+      - run: npm ci
+        working-directory: ${{ runner.temp }}/chess-candidate
+      - run: npm run build:phone-preview
+        working-directory: ${{ runner.temp }}/chess-candidate
+      - run: npm install --no-package-lock --ignore-scripts
+        working-directory: ${{ runner.temp }}/chess-candidate/browser-tests
+      - name: Capture and validate synthetic journeys
+        run: npm test -- --config=visual-audit.config.js --project="$PROFILE" --retries=0
+        working-directory: ${{ runner.temp }}/chess-candidate/browser-tests
+        env:
+          PROFILE: ${{ matrix.profile }}
+      - name: Preserve all screenshots, metrics and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: beta-visual-${{ matrix.profile }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/chess-candidate/browser-tests/test-results/
+            ${{ runner.temp }}/chess-candidate/browser-tests/playwright-report/
+            ${{ runner.temp }}/chess-candidate/browser-tests/visual-results.json
+          retention-days: 14
+          if-no-files-found: warn
