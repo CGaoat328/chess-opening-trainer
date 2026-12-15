@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {linePatterns} from '$lib/trainer/line-patterns';
 import {Chess,type Square} from 'chess.js';
 import type {EvalScore} from '$lib/engine/uci';
 export const BOT_RATINGS=[400,600,800,1000,1200,1400,1600,1800,2000,2200,2400,2600,2800] as const;
 export const BOT_STYLES=[
  {id:'balanced',label:'Balanced',icon:'⚖',description:'Mixes sound moves and varied choices.'},
  {id:'attacking',label:'Attacking',icon:'⚔',description:'Prefers checks, captures and king pressure.'},
+ {id:'tactical',label:'Tactical',icon:'♞',description:'Looks for pins, discovered checks and skewers.'},
  {id:'defensive',label:'Defensive',icon:'⛨',description:'Prefers king safety and fewer immediate threats.'},
  {id:'positional',label:'Positional',icon:'♙',description:'Prefers development and central squares.'},
  {id:'counterattack',label:'Counterattacking',icon:'↪',description:'Prefers active replies to checks and threats.'},
@@ -26,7 +28,12 @@ function moveValue(score:EvalScore,sign:number){
  return Number.isFinite(score.cp)?sign*score.cp!:null;
 }
 const central=new Set(['d4','d5','e4','e5','c3','f3','c6','f6']);
-function styleValue(fen:string,uci:string,style:BotStyle){
+function styleValue(fen:string,pv:string[],style:BotStyle){
+ if(style==='tactical'){
+  const patterns=linePatterns(fen,pv);
+  return patterns.some(p=>p==='absolute-pin'||p==='discovered-check'||p==='king-skewer')?2:0;
+ }
+ const uci=pv[0];
  const c=new Chess(fen),side=c.turn(),inCheck=c.isCheck();
  const m=c.move({from:uci.slice(0,2) as Square,to:uci.slice(2,4) as Square,promotion:uci[4]});
  const check=c.isCheck(),castle=m.san.startsWith('O-O'),capture=!!m.captured;
@@ -49,13 +56,13 @@ function styleValue(fen:string,uci:string,style:BotStyle){
 export function chooseBotMove(fen:string,lines:readonly Candidate[],config:BotConfig,random=Math.random):string|null{
  const c=new Chess(fen),legal=new Set(c.moves({verbose:true}).map(m=>m.lan)),sign=c.turn()==='w'?1:-1;
  const seen=new Set<string>();
- const candidates=lines.flatMap(l=>{const uci=l.pv[0],value=moveValue(l.score,sign);if(!uci||!legal.has(uci)||value===null||seen.has(uci))return [];seen.add(uci);return [{uci,value}];}).sort((a,b)=>b.value-a.value||a.uci.localeCompare(b.uci));
+ const candidates=lines.flatMap(l=>{const uci=l.pv[0],value=moveValue(l.score,sign);if(!uci||!legal.has(uci)||value===null||seen.has(uci))return [];seen.add(uci);return [{uci,value,pv:l.pv}];}).sort((a,b)=>b.value-a.value||a.uci.localeCompare(b.uci));
  if(!candidates.length)return null;
  const best=candidates[0];if(Math.abs(best.value)>90000)return best.uci;
  const weakness=Math.max(0,Math.min(1,(2800-config.rating)/2400));
  const margin=25+Math.round(650*weakness**1.7),temperature=8+180*weakness**1.5;
  const pool=candidates.filter(m=>m.value>=best.value-margin&&m.value>-90000);
- const weights=pool.map(m=>Math.exp((m.value-best.value)/temperature+(config.style==='balanced'?0:styleValue(fen,m.uci,config.style)*(.4+weakness))));
+ const weights=pool.map(m=>Math.exp((m.value-best.value)/temperature+(config.style==='balanced'?0:styleValue(fen,m.pv,config.style)*(.4+weakness))));
  let pick=Math.max(0,Math.min(.999999,random()))*weights.reduce((a,b)=>a+b,0);
  for(let i=0;i<pool.length;i++){pick-=weights[i];if(pick<=0)return pool[i].uci;}
  return pool.at(-1)?.uci??best.uci;

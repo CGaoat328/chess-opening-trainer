@@ -2083,7 +2083,9 @@ test('tournament clock continues across reload and rejected claim plays intended
  const opponents=page.getByRole('group',{name:'Choose opponent',exact:true});
  await opponents.getByText('Computer',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Computer/})).toBeChecked();
  const sides=page.getByRole('group',{name:'Play as',exact:true});await sides.getByText('Black',{exact:true}).click();await expect(sides.getByRole('radio',{name:'Black',exact:true})).toBeChecked();await sides.getByRole('radio',{name:'White',exact:true}).check();await expect(sides.getByRole('radio',{name:'White',exact:true})).toBeChecked();
- const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
+ const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Tactical',{exact:true}).click();
+ await expect(styles.getByRole('radio',{name:'Tactical',exact:true})).toBeChecked();
+ await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
  await opponents.getByText('Two players',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Two players/})).toBeChecked();
  });
 

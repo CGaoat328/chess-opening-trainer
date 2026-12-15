@@ -28,3 +28,11 @@ it('normalizes Black evaluation and takes a known forced win',()=>{
  expect(chooseBotMove(fen,[c('e7e5',-100),c('a7a6',200)],{rating:2800,style:'balanced'},()=>.5)).toBe('e7e5');
  expect(chooseBotMove(fen,[{score:{mate:-2},pv:['a7a6']},c('e7e5',-100)],{rating:400,style:'defensive'},()=>.5)).toBe('a7a6');
 });
+it('tactical style favors an absolute pin within the existing strength window',()=>{
+ const fen='4k3/4n3/8/8/8/8/3R4/K7 w - - 0 1';
+ const lines=[c('d2c2',0),c('d2e2',0)];
+ expect(chooseBotMove(fen,lines,{rating:1000,style:'balanced'},()=>.25)).toBe('d2c2');
+ expect(chooseBotMove(fen,lines,{rating:1000,style:'tactical'},()=>.25)).toBe('d2e2');
+ expect(chooseBotMove(fen,[lines[0],c('d2e2',-300)],{rating:2800,style:'tactical'},()=>.99)).toBe('d2c2');
+ expect(readBotConfig({BotStyle:'tactical',BotTarget:'1000'})).toEqual({style:'tactical',rating:1000});
+});
