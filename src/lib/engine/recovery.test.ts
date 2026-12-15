@@ -47,3 +47,29 @@ it('a newly queued game supersedes an old workspace release',async()=>{
  await expect(game).resolves.toEqual({uci:'e2e4'});
  expect(worker.terminated).toBe(false);
 });
+
+it('retries an opaque script load failure once under the same handshake',async()=>{
+ const first=new FakeWorker('silent'),second=new FakeWorker();
+ let calls=0;
+ const engine=new Engine(()=>(++calls===1?first:second).asWorker(),3000);
+ const ready=engine.init();
+ first.onerror?.({} as ErrorEvent);
+ expect(engine.init()).toBe(ready);
+ await ready;
+ expect(first.terminated).toBe(true);
+ expect(second.commands).toEqual(['uci']);
+ second.onerror?.({} as ErrorEvent);
+ expect(second.terminated).toBe(true);
+ expect(calls).toBe(2);
+});
+it('surfaces persistent script load failures after one replacement',async()=>{
+ let calls=0;
+ const engine=new Engine(()=>{
+  calls++;
+  const worker=new FakeWorker('silent');
+  queueMicrotask(()=>worker.onerror?.({} as ErrorEvent));
+  return worker.asWorker();
+ },3000);
+ await expect(engine.init()).rejects.toThrow('could not load');
+ expect(calls).toBe(2);
+});
