@@ -329,3 +329,28 @@ test('an aborted local write after put success is never acknowledged and can be 
  await page.reload();
  await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
 });
+
+test('a WebKit database server restart spanning three write attempts preserves the move',async({page})=>{
+ await page.goto('./play#confirm=checkers');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ const saved=page.getByText('Saved on this device.',{exact:true});
+ await expect(saved).toBeVisible();
+ await page.evaluate(()=>{
+  const transaction=IDBDatabase.prototype.transaction;
+  window.failedGameWrites=0;
+  IDBDatabase.prototype.transaction=function(...args){
+   if(this.name==='personal-chess-history'&&args[1]==='readwrite'&&window.failedGameWrites<3){
+    window.failedGameWrites++;
+    throw new DOMException('Connection to Indexed Database server lost. Refresh the page to try again','UnknownError');
+   }
+   return transaction.apply(this,args);
+  };
+ });
+ await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+ await page.getByRole('button',{name:'Square 13',exact:true}).click();
+ await expect(page.getByText('Saving…',{exact:true})).toBeVisible();
+ await expect(saved).toBeVisible();
+ expect(await page.evaluate(()=>window.failedGameWrites)).toBe(3);
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+});
