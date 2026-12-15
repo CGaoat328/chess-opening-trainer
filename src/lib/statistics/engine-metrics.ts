@@ -22,7 +22,7 @@ export function engineMetrics(rows:LibraryRow[],verified:SavedReport[],quality:Q
  const total=empty(),phaseGroups=new Map<string,Group>(),openings=new Map<string,Group>(),numbers=new Map<string,Group>(),months=new Map<string,Group>();
  const advantage=counts(),disadvantage=counts(),seen=new Set<string>();let covered=0,book=0,ungraded=0;
  const qualityCounts=Object.fromEntries(MOVE_GRADES.map(grade=>[grade,0])) as Record<MoveGrade,number>;
- const comebackGames:OutcomeExample[]=[],lostAdvantageGames:OutcomeExample[]=[];
+ const comebackGames:OutcomeExample[]=[],lostAdvantageGames:OutcomeExample[]=[],savedDrawGames:OutcomeExample[]=[];
 
  function group(map:Map<string,Group>,key:string){let g=map.get(key);if(!g){g={key,...empty()};map.set(key,g);}return g;}
  for(const row of rows){
@@ -55,10 +55,11 @@ export function engineMetrics(rows:LibraryRow[],verified:SavedReport[],quality:Q
   if(behind!==null)result(disadvantage,row.result);
   const example=(ply:number,result:OutcomeExample['result']):OutcomeExample=>({gameId:row.game.id,ply,fen:saved.moves[ply].fenBefore,side,result,opponent:side==='white'?row.game.black:row.game.white,date:row.date});
   if(behind!==null&&row.result==='win')comebackGames.push(example(behind,'win'));
+  if(behind!==null&&row.result==='draw')savedDrawGames.push(example(behind,'draw'));
   if(ahead!==null&&row.result==='loss')lostAdvantageGames.push(example(ahead,'loss'));
  }
  const ranked=(m:Map<string,Group>)=>[...m.values()].sort((a,b)=>b.errors-a.errors||b.moves-a.moves||a.key.localeCompare(b.key));
  const completed=(c:Counts)=>c.wins+c.draws+c.losses;
  const recommendation=ranked(phaseGroups).filter(g=>g.moves>=20&&g.errors>=3).sort((a,b)=>b.errors/b.moves-a.errors/a.moves)[0];
- return {eligible:seen.size,covered,book,ungraded,qualityCounts,comebackGames,lostAdvantageGames,total,phases:ranked(phaseGroups),openings:ranked(openings),numbers:[...numbers.values()].sort((a,b)=>(parseInt(a.key)||999)-(parseInt(b.key)||999)),months:[...months.values()].sort((a,b)=>a.key.localeCompare(b.key)),advantage,disadvantage,conversion:completed(advantage)?advantage.wins/completed(advantage):null,recovery:completed(disadvantage)?(disadvantage.wins+disadvantage.draws)/completed(disadvantage):null,advantageScore:score(advantage),recommendation};
+ return {eligible:seen.size,covered,book,ungraded,qualityCounts,comebackGames,lostAdvantageGames,savedDrawGames,total,phases:ranked(phaseGroups),openings:ranked(openings),numbers:[...numbers.values()].sort((a,b)=>(parseInt(a.key)||999)-(parseInt(b.key)||999)),months:[...months.values()].sort((a,b)=>a.key.localeCompare(b.key)),advantage,disadvantage,conversion:completed(advantage)?advantage.wins/completed(advantage):null,recovery:completed(disadvantage)?(disadvantage.wins+disadvantage.draws)/completed(disadvantage):null,advantageScore:score(advantage),recommendation};
 }
