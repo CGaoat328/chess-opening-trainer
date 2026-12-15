@@ -21,12 +21,24 @@ function projection(data){
  return {games,repertoire,boardPreferences:data.boardPreferences,accounts:data.accounts};
 }
 async function move(page,from,to){
- const square=async(s)=>page.locator('cg-board').evaluate((el,s)=>{
-  const r=el.getBoundingClientRect(),flipped=el.closest('.cg-wrap')?.classList.contains('orientation-black');
-  const file=s.charCodeAt(0)-97,rank=Number(s[1])-1;
-  return {x:r.left+r.width*(flipped?7-file+.5:file+.5)/8,y:r.top+r.height*(flipped?rank+.5:7-rank+.5)/8};
- },s);
- for(const s of [from,to]){const p=await square(s);await page.mouse.click(p.x,p.y);}
+ const board=page.locator('cg-board').first();await expect(board).toBeVisible();
+ for(const sq of [from,to]){
+  const size=await board.evaluate(e=>({width:e.clientWidth,height:e.clientHeight,flipped:!!e.closest('.orientation-black')}));
+  const file='abcdefgh'.indexOf(sq[0]),rank=Number(sq[1]);
+  const position={x:((size.flipped?7-file:file)+.5)*size.width/8,y:((size.flipped?rank-1:8-rank)+.5)*size.height/8};
+  if(test.info().project.name==='mobile-webkit')await board.tap({position});else{
+   await board.scrollIntoViewIfNeeded();
+   // A previous action may have scrolled the move controls into view; keep the target square visible.
+   await board.evaluate((el,p)=>{const y=el.getBoundingClientRect().top+p.y;if(y<12||y>innerHeight-12)window.scrollBy(0,y-innerHeight/2);},position);
+   const rect=await board.boundingBox();if(!rect)throw Error('Board is not laid out');
+   const x=rect.x+position.x,y=rect.y+position.y;
+   // Move the cursor before pressing, so Chessground does not treat a stale mouse position as a drag.
+   await page.mouse.move(x,y);
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+   await page.mouse.down();await page.mouse.up();
+  }
+  if(sq===from)await expect(board.locator('square.selected')).toHaveCount(1);
+ }
 }
 async function changeBuild(page,context,api,from,to,version){
  await page.goto('./');
@@ -52,13 +64,13 @@ test('installed origin preserves synthetic records through upgrade rollback and 
  try{
   await switchTo(api,'old');
   let page=await context.newPage();await page.goto(origin);await served(page,oldSha);
-  await page.goto('./play#confirm=checkers');
-  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await page.goto('./play#start=checkers');
+  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
   await page.getByRole('button',{name:'Square 13',exact:true}).click();
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
-  await page.goto('./play#confirm=chess');
-  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await page.goto('./play#start=chess');
+  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
   await move(page,'e2','e4');
   await expect(page.getByRole('table',{name:'Game scoresheet'}).getByRole('cell',{name:'e4',exact:true})).toBeVisible();
   await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
@@ -68,7 +80,8 @@ test('installed origin preserves synthetic records through upgrade rollback and 
   await expect(page.getByText(/Finished: 1 new games/)).toBeVisible();
   await page.goto('./settings');await page.getByLabel('Board palette').selectOption('blue');await page.getByRole('button',{name:'Save settings'}).click();
   await page.goto('./repertoire');await page.getByLabel('Name',{exact:true}).fill('Upgrade Scotch');await page.getByLabel('PGN',{exact:true}).fill('1. e4 e5 2. Nf3 Nc6 3. d4 *');
-  await page.getByRole('button',{name:/^Save line$|^Save repertoire line$/i}).click();
+  await page.getByRole('button',{name:'Save line',exact:true}).click();
+  await expect(page.getByText('Repertoire line saved.',{exact:true})).toBeVisible();
   const original=projection(await backup(page));
   expect(original.games).toHaveLength(3);expect(original.repertoire).toHaveLength(1);expect(original.boardPreferences.theme).toBe('blue');
   for(const [from,to,version] of [[oldSha,nextSha,'next'],[nextSha,oldSha,'old'],[oldSha,nextSha,'next']]){
