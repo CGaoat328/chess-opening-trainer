@@ -155,18 +155,19 @@ export class Engine {
 	}
 
 	/** Best move at the configured play strength. */
-	bestMove(fen: string, opts: { movetimeMs?: number } = {}): Promise<{ uci: string | null }> {
+	bestMove(fen: string, opts: { movetimeMs?: number; signal?: AbortSignal } = {}): Promise<{ uci: string | null }> {
 		const movetime = opts.movetimeMs ?? 400;
 		const strength = { ...this.playStrength };
 		return this.enqueue(async () => {
+			opts.signal?.throwIfAborted();
 			await this.init();
+			opts.signal?.throwIfAborted();
 			this.applyStrength(strength);
 			this.setOption('MultiPV', '1');
 			await this.ready();
+			opts.signal?.throwIfAborted();
 			this.send(`position fen ${fen}`);
-			const best = this.expect(parseBestMove, Math.max(this.deadlineMs, movetime + 10000));
-			this.send(`go movetime ${movetime}`);
-			return best;
+			return this.search(movetime, opts.signal);
 		});
 	}
 
@@ -198,34 +199,44 @@ export class Engine {
 				if (info) byRank.set(info.multipv, { score: info.score, pv: info.pv, depth: info.depth });
 			};
 			this.listeners.add(infoListener);
-			// Cancellation belongs to this FIFO job. Drain its bestmove before the
-			// next search starts; an unresponsive worker must not hold the queue.
-			const worker = this.worker;
-			let stopTimer: ReturnType<typeof setTimeout> | undefined;
-			const stop = () => {
-				if (!worker || this.worker !== worker) return;
-				this.send('stop');
-				stopTimer = setTimeout(() => {
-					if (this.worker === worker) this.reset(new Error('Stockfish did not stop; worker restarted for the next request.'));
-				}, 1500);
-			};
 			try {
-				const best = this.expect(parseBestMove, Math.max(this.deadlineMs, movetime + 10000));
-				opts.signal?.addEventListener('abort', stop, { once: true });
-				this.send(`go movetime ${movetime}`);
-				const { uci } = await best;
+				const { uci } = await this.search(movetime, opts.signal);
 				const lines = [...byRank.entries()]
 					.sort((a, b) => a[0] - b[0])
 					.map(([, l]) => ({ score: normalizeToWhite(l.score, sideToMove), pv: l.pv, depth: l.depth }));
 				const top = lines[0];
-				opts.signal?.throwIfAborted();
 				return { ...(top?.score ?? {}), bestUci: uci, pv: top?.pv ?? [], lines };
 			} finally {
-				opts.signal?.removeEventListener('abort', stop);
-				clearTimeout(stopTimer);
 				this.listeners.delete(infoListener);
 			}
 		});
+	}
+
+	/** Cancellation belongs to the active FIFO job, never to a later owner.
+	 * Drain its bestmove before starting the next search, or replace a worker
+	 * that fails to acknowledge stop. Both bot and evaluation jobs use this. */
+	private async search(movetime: number, signal?: AbortSignal): Promise<{uci:string|null}> {
+		signal?.throwIfAborted();
+		const worker = this.worker;
+		let stopTimer: ReturnType<typeof setTimeout> | undefined;
+		const stop = () => {
+			if (!worker || this.worker !== worker) return;
+			this.send('stop');
+			stopTimer = setTimeout(() => {
+				if (this.worker === worker) this.reset(new Error('Stockfish did not stop; worker restarted for the next request.'));
+			}, 1500);
+		};
+		try {
+			const best = this.expect(parseBestMove, Math.max(this.deadlineMs, movetime + 10000));
+			signal?.addEventListener('abort', stop, {once:true});
+			this.send(`go movetime ${movetime}`);
+			const result = await best;
+			signal?.throwIfAborted();
+			return result;
+		} finally {
+			signal?.removeEventListener('abort', stop);
+			clearTimeout(stopTimer);
+		}
 	}
 
 	private applyStrength(strength: Strength): void {

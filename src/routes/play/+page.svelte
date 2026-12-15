@@ -140,6 +140,7 @@
  let checkersRoot=$state<string|undefined>(undefined),setupCheckersFen=$state(''),checkersFlipped=$state(false);
  const seriesSetupInvalid=$derived(setupMode!=='computer'&&seriesLimit>0&&(!setupWhite||!setupBlack||samePlayer||!!setupFen.trim()||!!setupCheckersFen.trim()));
  let botThinking=$state(false),botError=$state(''),botToken=0,botTimer:ReturnType<typeof setTimeout>|undefined;
+ let botController:AbortController|undefined;
  let chess=new Chess();
  let resigned=$state(false),catalogue=$state.raw<Catalogue|null>(null),openingPath=$state<string[]>([chess.fen()]);
  let namedOpening=$derived(catalogue?identify(catalogue,openingPath)[0]:undefined);
@@ -183,28 +184,28 @@
  let preview=$derived.by(()=>{const b=checkers.board.slice();if(prefix.length>1){const p=b[prefix[0]];b[prefix[0]]=0;for(let i=1;i<prefix.length;i++){if(Math.abs(Math.floor(prefix[i]/8)-Math.floor(prefix[i-1]/8))===2)b[(prefix[i]+prefix[i-1])/2]=0;}b[prefix[prefix.length-1]]=p;}return {...checkers,board:b};});
  let saveQueue=Promise.resolve(),pendingSaves=0;
  function computerTurn(){return mode==='computer'&&(variant==='chess'?chessResult()==='*'&&(chess.turn()==='w'?'white':'black')!==humanColor:checkers.result==='*'&&(checkers.turn===1?'black':'white')!==humanColor);}
- function cancelBot(){botToken++;if(botTimer!==undefined)clearTimeout(botTimer);botTimer=undefined;botThinking=false;botError='';}
+ function cancelBot(){botToken++;botController?.abort();botController=undefined;if(botTimer!==undefined)clearTimeout(botTimer);botTimer=undefined;botThinking=false;botError='';}
  function scheduleBot(){
   if(!computerTurn()||botThinking)return;
-  const token=++botToken;botThinking=true;botError='';syncChess();
+  const token=++botToken,controller=new AbortController();botController=controller;botThinking=true;botError='';syncChess();
   botTimer=setTimeout(async()=>{botTimer=undefined;try{
    if(token!==botToken||!computerTurn())return;
    if(variant==='chess'){
     const fen=chess.fen(),config=botConfig;
     let uci:string|null;
     if(config){
-     const result=await engine.evaluate(fen,botBudget(config.rating));
+     const result=await engine.evaluate(fen,{...botBudget(config.rating),signal:controller.signal});
      uci=chooseBotMove(fen,result.lines,config)??result.bestUci;
     }else{
      engine.setStrength({elo:legacyRating(difficulty)});
-     ({uci}=await engine.bestMove(fen,{movetimeMs:350}));
+     ({uci}=await engine.bestMove(fen,{movetimeMs:350,signal:controller.signal}));
     }
     if(token!==botToken||chess.fen()!==fen)return;
     if(!uci)throw Error('No move returned');
     chess.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});
    }else{const move=chooseMove(checkers,difficulty);if(!move)throw Error('No move returned');checkers=play(checkers,move.path);paths=[...paths,move.path];prefix=[];}
    if(token===botToken){botThinking=false;syncChess();persist();}
-  }catch(e){if(token===botToken){botThinking=false;botError='Computer move failed: '+String(e);syncChess();}}},80);
+  }catch(e){if(token===botToken){botThinking=false;botError='Computer move failed: '+String(e);syncChess();}}finally{if(botController===controller)botController=undefined;}},80);
  }
  function chessResult(){if(recordedEnd)return recordedEnd.result;if(resigned)return humanColor==='white'?'0-1':'1-0';const result=automaticResult(chess);return result==='*'&&rules==='casual'&&chess.isDraw()?'1/2-1/2':result;}
  let claimMove=$state(''),claimNotice=$state('');
@@ -264,7 +265,7 @@
   }
   if(clockStarted!==null){if(rules==='tournament')persist();else pauseClock();}
  });
- onDestroy(()=>{cancelBot();if(clockInterval)clearInterval(clockInterval);});
+ onDestroy(()=>{cancelBot();if(clockInterval)clearInterval(clockInterval);void engine.releaseWhenIdle();});
  onMount(()=>{
   const request=new URLSearchParams(location.search),requestedWhite=request.get('whitePlayer'),requestedBlack=request.get('blackPlayer'),requestedSeries=request.get('series'),requestedPairing=request.get('pairing');
   const fragment=new URLSearchParams(location.hash.slice(1)),requestedFen=fragment.get('fen'),requestedCheckers=fragment.get('checkers');
