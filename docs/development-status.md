@@ -2,6 +2,13 @@
 
 Current consolidated candidate: `release/v1-consolidated`. See [V1 release gate](v1-release-gate.md). Historical Codex baseline: `development/reliability`. Start with the [release and development handoff](reliability-handoff.md) for PR ancestry, fixes, test evidence and remaining device gates. No production change.
 
+## PR #61 offline and upgrade checkpoint — HOLD
+
+- Base `bd34bc7` had green storage and upgrade, WebKit engine 3/5 and control 4/5, shard 4 red and Chromium missing e4 after Resume. `3a7e5ad` requires e4 before accepting the save acknowledgement. Both focused browsers passed. All blocked and completed study assertions remain.
+- `0bf7a56` defers chess indexing during checkers startup. `bddb190` restores split bundles and reuses the scoped active registration. Local cloud-disabled preview passed pinned `7d7f4e5` → candidate → old → candidate on Chromium and WebKit, including backup comparisons and paused clocks. Focused units 9/9. An intermediate check was clean apart from the existing alias deprecation.
+- `48457c8` stops the origin listener. Local mobile WebKit passed 5/5 each for saved moves, engine and no-engine navigation, 80/80 shell-ready events, zero retries. Final harness cleanup added an HTTP 204 assertion and removed unused arguments after this run. See [transport evidence](webkit-investigation.md).
+- Next check the exact draft head's preflight, full regression, storage, focused, offline and upgrade workflows. Inspect any failing job before repeating. Build with `npm run build:phone-preview` for [isolated device testing](mobile-beta-acceptance.md). Record iPhone and iPad results separately, including offline force-quit and roundtrip backup comparisons. No physical acceptance, deployment, production or sync changes.
+
 ## Batch 3 reliability: cancellable live evaluations and failure evidence
 
 Base: 8efee02ecb024e91e705d688be093122870fd674, PR #61. Exact-head preflight, full browser regression and integration passed; repeated WebKit offline navigation 4/5 and WebKit rollback failed. The service-worker root causes are not established. This pass adds a shared cancellable debounced evaluation to Train and Review, clears stale scores, exposes genuine errors with manual retry, and tests cancellation, late completion and rejection. It does not change live-game rules, game writes or worker cache policy. The upgrade rehearsal now attaches worker state before close and on reopen, first-navigation build headers and failure evidence. Offline navigation attaches the failed route. Existing version, timing, repetition and storage assertions are unchanged. These edits require exact-head validation; no physical tests or local build claimed. Keep release HOLD, Vercel deferred, sync off and production untouched.
