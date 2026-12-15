@@ -46,7 +46,7 @@ export function decode(raw:string):Backup{
  require(validPlayerRefs(g as PlayerRefs)&&((g.whitePlayerId===undefined&&g.blackPlayerId===undefined)||g.source==='local'),'Invalid recreational player references');
  require(validTournamentGame(g as unknown as Game),'Invalid tournament pairing metadata');
  require(validSeriesGame(g as unknown as Game),'Invalid match series metadata');
- require(g.clock===undefined||(g.source==='local'&&g.variant!=='checkers'&&g.mode!=='computer'&&validClock(g.clock)),'Invalid local chess clock');
+ require(g.clock===undefined||(g.source==='local'&&g.variant!=='checkers'&&validClock(g.clock)),'Invalid local chess clock');
  require(g.recordedEnd===undefined||(g.source==='local'&&validEnd(g.recordedEnd)&&g.recordedEnd.result===g.result&&(!['time','time-draw'].includes(g.recordedEnd.reason)||g.clock!==undefined)),'Invalid recorded game result');
  require(g.variant===undefined||g.variant==='chess'||g.variant==='checkers','Unsupported game type');
  require(g.mode===undefined||['local','computer','record'].includes(String(g.mode)),'Invalid mode');

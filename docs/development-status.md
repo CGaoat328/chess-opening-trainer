@@ -14,6 +14,10 @@ Base 49347be. Both Stockfish bestMove and evaluate now use the same abort-and-dr
 
 The 49347be diagnostic head finished with preflight, full regression and storage integration green, but both WebKit isolation and upgrade acceptance still red. On top of staged bot cancellation, local Play now captures the exact loaded or last acknowledged record and compares it inside the same IndexedDB write transaction. Identical retries are no-ops; divergent moves, metadata changes, missing records and ID collisions reject without replacing the saved game. A conflict stops board moves and bot scheduling, surfaces the conflict, and preserves permitted unsaved-notation export and explicit leave confirmation. Five unit cases and a two-tab integration scenario added. No database schema or backup format change. The optional guard preserves legacy callers; this protects the current local Play workflow, not simultaneous old-version tabs or every possible writer. New changes require exact-head validation. Release HOLD, deployment deferred and sync disabled.
 
+## Batch 4A — timed computer chess (independent usability branch)
+
+Base 7a53efc; keep unresolved WebKit repairs on the reliability track. Existing optional chess clock now applies to computer games, with untimed default, quick-play time selection, existing custom increments/periods, bot clock charging, pause cancellation, resume, timed resignation and backup validation. Use existing flag adjudication and conservative no-mate logic rather than introduce an automatic arbiter. A paused clock never launches a bot turn; resume explicitly starts it. Bot errors pause a running clock. No change to checkers, standalone clock or data schema. Added backup validation case and desktop/mobile browser journey. Older builds explicitly rejected timed computer clocks in backup validation and discarded them on resume: rollback with such records requires separate acceptance before release. Validation pending. No deployment, cloud sync or production merge. Branch-specific focused preflight is independent of the release-candidate WebKit runs.
+
 ## Earlier checkpoints · 14 December 2026
 
 

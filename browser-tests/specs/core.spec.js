@@ -2372,3 +2372,33 @@ test('analytics outcome evidence follows verified reports and current filters',a
  await page.getByRole('region',{name:'Outcome game evidence'}).getByRole('link',{name:/Review position/}).click();
  await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
 });
+
+test('timed computer chess waits for start, charges its turn, and restores paused',async({page})=>{
+ await go(page);
+ await page.getByRole('link',{name:'Play computer',exact:true}).click();
+ await page.getByRole('group',{name:'Your side',exact:true}).getByRole('button',{name:'Black',exact:true}).click();
+ await page.getByRole('group',{name:'Time per player',exact:true}).getByRole('button',{name:'5 min',exact:true}).click();
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeEnabled();
+ await expect(page.locator('.workspace-player .clock-readout')).toHaveText(['5:00','5:00']);
+ await expect(page.getByText('No moves yet.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Computer thinking…',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Start / resume clock',exact:true}).click();
+ await expect(page.getByText('black to move',{exact:true})).toBeVisible({timeout:30000});
+ await page.getByRole('button',{name:'Pause clock',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const saved=await page.evaluate(async()=>{
+  const db=await new Promise((resolve,reject)=>{const req=indexedDB.open('personal-chess-history');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  try{return await new Promise((resolve,reject)=>{const req=db.transaction('games').objectStore('games').getAll();req.onsuccess=()=>resolve(req.result.find(g=>g.mode==='computer'));req.onerror=()=>reject(req.error);});}
+  finally{db.close();}
+ });
+ expect(saved.clock.initialMs).toBe(300000);
+ expect(saved.clock.whiteMs).toBeLessThan(300000);
+ expect(saved.clock.blackMs).toBeLessThanOrEqual(300000);
+ expect(saved.pgn).toContain('[TimeControl "300+0"]');
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeVisible();
+ await expect(page.getByText('black to move',{exact:true})).toBeVisible();
+ await expect(page.getByText('Computer thinking…',{exact:true})).toHaveCount(0);
+ await expect(page.locator('.workspace-player .clock-readout')).toHaveCount(2);
+});
