@@ -12,6 +12,7 @@
 	import {preferences,loadPreferences} from '$lib/board/preferences';
 	import {loadFeaturePreferences,watchFeaturePreferences} from '$lib/features/preferences';
 	import {navigation,activityLabel} from '$lib/navigation';
+ import {toolVisibility,showTool,loadToolVisibility,watchToolVisibility} from '$lib/features/tool-visibility';
 	import { onMount } from 'svelte';
 	import favicon from '$lib/assets/favicon.svg';
 	import { base } from '$lib/base';
@@ -36,12 +37,14 @@
 	function outside(event:MouseEvent){if(event.target instanceof Element&&!event.target.closest('.app-header')){closeMenus();navOpen=false;}}
 	function escapeMenu(event:KeyboardEvent){if(event.key!=='Escape'||event.defaultPrevented)return;const opened=document.querySelector('nav details[open]');if(opened){closeMenus();opened.querySelector('summary')?.focus();event.preventDefault();}else if(navOpen){navOpen=false;document.getElementById('compact-navigation')?.focus();event.preventDefault();}}
  const activity=$derived(activityLabel(page.url.pathname.slice(base.length).replace(/\/$/,'')));
+ const menuGroups=$derived(navigation.map(group=>({...group,links:group.links.filter(link=>showTool(link.path,$toolVisibility))})).filter(group=>group.links.length));
  function currentPath(path:string){return page.url.pathname.replace(/\/$/,'')===base+path;}
  afterNavigate(()=>{closeMenus();navOpen=false;});
 	onMount(() => {
 		navReady=true;
   loadFeaturePreferences();
   const stopFeatureWatching=watchFeaturePreferences();
+  loadToolVisibility();const stopToolWatching=watchToolVisibility();
   const stopWatching=watchRestore(active=>externalRestore=active);
   if(recovering)recoverRestore().then(()=>{loadPreferences();recovering=false;}).catch(()=>recoveryBlocked.set(true));
   else loadPreferences();
@@ -95,7 +98,7 @@
 		window.addEventListener('online', refresh);
 		window.addEventListener('offline', refresh);
 		navigator.serviceWorker?.addEventListener('controllerchange', controllerChanged);
-		return () => { alive=false;window.clearInterval(updateTimer);window.removeEventListener('focus',automaticCheck);window.removeEventListener('online',automaticCheck);document.removeEventListener('visibilitychange',automaticCheck);registration?.removeEventListener('updatefound',trackInstall);installing?.removeEventListener('statechange',inspectUpdate);stopWatching();stopFeatureWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', controllerChanged); };
+		return () => { alive=false;window.clearInterval(updateTimer);window.removeEventListener('focus',automaticCheck);window.removeEventListener('online',automaticCheck);document.removeEventListener('visibilitychange',automaticCheck);registration?.removeEventListener('updatefound',trackInstall);installing?.removeEventListener('statechange',inspectUpdate);stopWatching();stopFeatureWatching();stopToolWatching(); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); navigator.serviceWorker?.removeEventListener('controllerchange', controllerChanged); };
 	});
 </script>
 
@@ -118,9 +121,9 @@
 		</a>
 		{#if activity}<span class="activity" title={activity}>{activity}</span>{/if}
   <nav id="primary-navigation" class:nav-open={navOpen} aria-label="Main navigation">
-			{#each navigation as group}
+			{#each menuGroups as group}
 {#if group.links.length===1}
-          <a class="direct-link" href={base+group.links[0].path} title={group.name} aria-label={group.name} aria-current={currentPath(group.links[0].path)?'page':undefined} onclick={()=>{closeMenus();navOpen=false;}}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Community:'♙',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></a>
+          <a class="direct-link" href={base+group.links[0].path+(group.links[0].path==='/play'?'#confirm=chess':'')} title={group.name} aria-label={group.name} aria-current={currentPath(group.links[0].path)?'page':undefined} onclick={()=>{closeMenus();navOpen=false;}}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Community:'♙',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></a>
         {:else}
 				<details ontoggle={(event)=>{if(event.currentTarget.open)closeMenus(event.currentTarget);}} class:active={group.links.some(link=>currentPath(link.path))}>
 					<summary title={group.name} aria-label={group.name}><span class="nav-symbol" aria-hidden="true">{({Play:'♟',Analysis:'⌕',Connect:'▣',Community:'♙',Train:'♞',Library:'▤',Statistics:'▥',Settings:'⚙'})[group.name]}</span><span class="nav-label">{group.name}</span></summary>

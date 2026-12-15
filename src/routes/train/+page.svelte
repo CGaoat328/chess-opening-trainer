@@ -10,7 +10,9 @@
  function jumpToSetup(){setupPanel?.scrollIntoView({block:'start'});}
  async function startFromSetup(){const pending=trainer.start();await tick();if(window.matchMedia('(max-width: 780px)').matches)boardColumn?.scrollIntoView({block:'start'});await pending;}
  import Explore from '$lib/board/Explore.svelte';
- import {blocksNavigation} from '$lib/browse';
+ import {blocksNavigation,linearNavigationTarget,engineLineTarget} from '$lib/browse';
+ import MoveControls from '$lib/board/MoveControls.svelte';
+ import EngineLineControls from '$lib/board/EngineLineControls.svelte';
 	import Board from '$lib/board/Board.svelte';
  import QuickBoardSettings from '$lib/board/QuickBoardSettings.svelte';
  import '$lib/board/workspace-fit.css';
@@ -34,9 +36,9 @@
 	import { positionAt, type BrowsePosition } from '$lib/browse';
 	import { pgnDate, fileStamp } from '$lib/date';
 	import { VERDICT_GLYPH } from '$lib/verdict';
-	import { getPractice, clearPractice } from '$lib/practice';
+	import { getPractice, clearPractice,readPractice,discardPractice } from '$lib/practice';
 	import { movesToPgn, pgnToMoves } from '$lib/pgn';
-	import { setReviewRequest } from '$lib/review/handoff';
+	import { stageReview } from '$lib/review/handoff';
 	import { decodeShare, encodeShare } from '$lib/share';
 	import ShareDialog from '$lib/ShareDialog.svelte';
 	import { browser } from '$app/env';
@@ -51,14 +53,19 @@
 	let sharedElo = false;
 
 	// Arriving from review with a "practice from here" request: start immediately.
-	const practiceRequest = getPractice();
+	let practiceToken=$state(browser?new URLSearchParams(location.search).get('handoff')??'':'');
+ const transferredPractice=practiceToken?readPractice(practiceToken):null;
+ const practiceRequest=practiceToken?transferredPractice:getPractice();
+ // Keep an exploratory practice checkpoint separate from the ordinary drill.
+ const transferCheckpointKey=trainCheckpointKey+':handoff';
+ const checkpointKey=()=>practiceToken?transferCheckpointKey:trainCheckpointKey;
  const sharedEntry=browser&&location.hash.length>1;
  let checkpointReady=$state(false),recoveryError=$state(''),restoredSession=$state(false);
  let alive=true;
-	if (practiceRequest) {
+	if (practiceRequest&&!practiceToken) {
 		trainer.practice = practiceRequest;
 		void trainer.start();
-	} else if (sharedEntry) {
+	} else if (sharedEntry&&!practiceToken) {
 		// Shared link: the whole practice state lives in the URL fragment.
 		void startShared(location.hash);
 	}
@@ -123,6 +130,7 @@
 	}
 
 	function leavePractice() {
+  if(practiceToken){try{discardPractice(practiceToken);sessionStorage.removeItem(transferCheckpointKey);}catch{/* storage unavailable */}practiceToken='';replaceState(location.pathname,{});}
 		clearPractice();
 		trainer.exitPractice();
 		// A shared-link fragment describes the practice we just left — drop it.
@@ -146,7 +154,8 @@
    if(!checkpointReady)return;
    try{
     if(trainer.phase==='idle'){
-     if(!recoveryError)sessionStorage.removeItem(trainCheckpointKey);
+     if(!recoveryError&&practiceToken)sessionStorage.removeItem(transferCheckpointKey);
+     else if(!recoveryError&&!transferredPractice)sessionStorage.removeItem(trainCheckpointKey);
      return;
     }
     const data:TrainCheckpoint={
@@ -158,9 +167,9 @@
      pin:trainer.pinnedLine,pinName:trainer.pinnedName,
      feedback:trainer.feedback,hint:trainer.hint,takebacks:trainer.takebacks,reversed,viewPly
     };
-    const serialized=JSON.stringify(data);
+    const serialized=JSON.stringify({...data,...(practiceToken?{handoffToken:practiceToken}:{})});
     if(data.moves.length>512||serialized.length>maxTrainCheckpointSize)throw Error('Training checkpoint is too large.');
-    sessionStorage.setItem(trainCheckpointKey,serialized);
+    sessionStorage.setItem(checkpointKey(),serialized);
    }catch{recoveryError='Could not save training recovery in this tab.';}
   }
   const stop=$effect.root(()=>{$effect(persist);});
@@ -180,9 +189,9 @@
    const index=await loadIndex();
    if(!alive)return;
    openings=index.openings;
-   if(!practiceRequest&&!sharedEntry){
-    const raw=sessionStorage.getItem(trainCheckpointKey);
-    if(raw){
+   if((!practiceRequest&&!sharedEntry)||practiceToken){
+    const raw=sessionStorage.getItem(checkpointKey());
+    if(raw&&(!practiceToken||JSON.parse(raw).handoffToken===practiceToken)){
      const {data,history}=decodeTrainCheckpoint(raw);
      const opening=index.openings.find(entry=>entry.id===data.opening);
      if(data.opening&&!opening)throw Error('The saved opening is unavailable.');
@@ -208,7 +217,13 @@
      return;
     }
    }
+   if(practiceToken&&!transferredPractice)throw Error('The requested practice transfer is unavailable in this tab.');
    await restoreSettings(index.openings);
+   if(!alive)return;
+   if(practiceToken&&transferredPractice){
+    trainer.practice=transferredPractice;
+    await trainer.start();
+   }
   }catch(e){
    if(!alive)return;
    recoveryError='Training recovery unavailable. '+(e instanceof Error?e.message:'');
@@ -383,30 +398,15 @@
  function onKeydown(e: KeyboardEvent) {
 		if (cardSource || blocksNavigation(e)) return;
 		// Inside an excursion the arrows walk the engine line, not the game.
-		if (excursion) {
-			if (e.key === 'ArrowLeft') {
-				if (excursion.step > 0) excursion.step--;
-				else exitExcursion();
-				e.preventDefault();
-			} else if (e.key === 'ArrowRight') {
-				excursion.step = Math.min(excursion.step + 1, excursion.steps.length);
-				e.preventDefault();
-			} else if (e.key === 'Escape') {
-				exitExcursion(true);
-				e.preventDefault();
-			}
-			return;
-		}
-		if (e.key === 'Home' || e.key === 'End') {
-    navTo(e.key === 'Home' ? 0 : game.history.length);
-    e.preventDefault();
-   } else if (e.key === 'ArrowLeft') {
-			navTo(shownPly - 1);
-			e.preventDefault();
-		} else if (e.key === 'ArrowRight') {
-			navTo(shownPly + 1);
-			e.preventDefault();
-		} else if (e.key === 's') {
+  if(excursion){
+   const target=engineLineTarget(excursion.step,excursion.steps.length,e.key);
+   if(target==='exit')exitExcursion(e.key==='Escape');
+   else if(target!==null)excursion.step=target;
+   if(target!==null)e.preventDefault();
+   return;
+  }
+  const target=linearNavigationTarget(shownPly,game.history.length,e.key);
+  if(target!==null){navTo(target);e.preventDefault();} else if (e.key === 's') {
 			trainer.showSuggestions = !trainer.showSuggestions;
 			e.preventDefault();
 		}
@@ -637,7 +637,7 @@
 		const moves = plainHistory();
 		if (moves.length === 0) return;
 		const headers = trainingHeaders();
-		setReviewRequest({
+		try{const token=stageReview({
 			game: {
 				white: { name: headers.White },
 				black: { name: headers.Black },
@@ -647,10 +647,12 @@
 				pgn: movesToPgn(moves, headers)
 			},
 			moves,
-			orientation: trainer.userSide
+			orientation: boardSide,ply:shownPly,returnTo:'train',...(practiceToken?{practiceToken}:{})
 		});
-		trainer.endSession(); // cancel in-flight bot replies/evals before leaving
-		void goto(`${base}/review`);
+  // Invalidate pending work, but retain the checkpoint for return to training.
+  trainer.invalidate();
+		void goto(`${base}/review?handoff=${encodeURIComponent(token)}`);
+  }catch(e){recoveryError=String(e);}
 	}
 
 	function onUserMove(from: string, to: string) {
@@ -660,6 +662,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 {#if recoveryError}<p role="status">{recoveryError}</p>{/if}
+{#if practiceToken&&transferredPractice?.returnTo}<div class="controls"><button onclick={()=>{if(transferredPractice.returnTo==='review'&&transferredPractice.reviewToken)void goto(base+'/review?handoff='+encodeURIComponent(transferredPractice.reviewToken));else history.back();}}>Return to {transferredPractice.returnTo==='review'?'game review':'analysis'}</button><a href={base+'/train'}>Return to regular training</a></div>{/if}
 
 {#snippet moveActions(placement:string)}
 			<div class="actions {placement}" role="group" aria-label="Move actions">
@@ -727,6 +730,7 @@
    {#if excursion}
 			<div class="browse-note excursion-note">
 				Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
+    <EngineLineControls step={excursion.step} total={excursion.steps.length} onStep={n=>{if(excursion)excursion.step=n;}} onExit={()=>exitExcursion()} onFlip={()=>reversed=!reversed}/>
 				<button class="link" onclick={() => exitExcursion(true)}>Back to game</button>
 			</div>
 		{:else if !viewingLive}
@@ -969,13 +973,13 @@
 		{/snippet}
 
 		{#snippet navButtons()}
-			<div class="nav" role="group" aria-label="Move navigation">
-				<button title="Flip board" aria-label="Flip board" onclick={() => reversed = !reversed}>⇅</button>
-    <button title="First move" onclick={() => navTo(0)} disabled={shownPly === 0}>⏮</button>
-				<button title="Previous move (←)" onclick={() => navTo(shownPly - 1)} disabled={shownPly === 0}>←</button>
-				<button title="Next move (→)" onclick={() => navTo(shownPly + 1)} disabled={viewingLive}>→</button>
-				<button title="Back to live" onclick={() => navTo(game.history.length)} disabled={viewingLive}>⏭</button>
-			</div>
+			{#if !excursion}<div class="nav" role="group" aria-label="Move navigation">
+   <MoveControls actions={[{label:'First move',symbol:'⏮',disabled:shownPly===0,run:()=>navTo(0)},
+    {label:'Previous move',title:'Previous move (←)',symbol:'‹',disabled:shownPly===0,run:()=>navTo(shownPly-1)},
+    {label:'Next move',title:'Next move (→)',symbol:'›',disabled:viewingLive,run:()=>navTo(shownPly+1)},
+    {label:'Back to live',symbol:'⏭',disabled:viewingLive,run:()=>navTo(game.history.length)},
+    {label:'Flip board',symbol:'⇅',run:()=>reversed=!reversed}]}/>
+  </div>{/if}
 		{/snippet}
 
 		{#snippet moveHistory(fixed: boolean)}
@@ -1241,7 +1245,7 @@
 		gap: 0.4rem;
 	}
 
-	.nav button {
+	.nav :global(button) {
 		flex: 1;
 		background: var(--panel-raised);
 		color: var(--text);
@@ -1251,7 +1255,7 @@
 		font-size: 0.9rem;
 	}
 
-	.nav button:disabled {
+	.nav :global(button:disabled) {
 		opacity: 0.35;
 		cursor: default;
 	}
@@ -1295,7 +1299,7 @@
  .trainer-options{font-size:13px}
  .trainer-options summary{cursor:pointer;font-weight:600;padding:6px 0}
  .trainer-options button{margin-top:8px}
- .train .nav button,.train .actions button{min-height:40px}
+ .train .nav :global(button),.train .actions button{min-height:40px}
  .setup-entry{display:none}
  .train .side,.train .panel>.btn{min-height:44px}
  .train .panel,.train .board-col{scroll-margin-top:60px}
@@ -1313,5 +1317,5 @@
   .train .wide-actions{display:none}
   .train .compact-actions{display:flex;flex-wrap:wrap;margin-block:6px}
  }
- @media(max-width:780px){.train.adaptive-board-workspace{--workspace-reserve:240px;grid-template-columns:minmax(0,1fr);width:100%}.train .nav button,.train .actions button{min-height:44px}}
+ @media(max-width:780px){.train.adaptive-board-workspace{--workspace-reserve:240px;grid-template-columns:minmax(0,1fr);width:100%}.train .nav :global(button),.train .actions button{min-height:44px}}
 </style>

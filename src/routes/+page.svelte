@@ -6,7 +6,9 @@
  import {countDrafts} from '$lib/analysis/draft-storage';
  import {draftKey} from '$lib/repertoire/drill-draft';
  import {puzzleDraftKey} from '$lib/personal-puzzles/draft';
- let studies=$state(0),drill=$state(false),puzzle=$state(false),recoveryError=$state(false);
+ import {trainCheckpointKey} from '$lib/trainer/checkpoint';
+ import {toolVisibility} from '$lib/features/tool-visibility';
+ let studies=$state(0),drill=$state(false),puzzle=$state(false),training=$state(false),recoveryError=$state(false);
  let recent=$state.raw<ReturnType<typeof resumableGames>>([]);
  let unavailable=$state(false);
  onMount(()=>{
@@ -18,6 +20,7 @@
   try{
    drill=sessionStorage.getItem(draftKey)!==null;
    puzzle=sessionStorage.getItem(puzzleDraftKey)!==null;
+   training=sessionStorage.getItem(trainCheckpointKey)!==null;
   }catch{recoveryError=true;}
   readLocalGames().then(games=>{if(active)recent=resumableGames(games).slice(0,5);})
    .catch(()=>{if(active)unavailable=true;});
@@ -76,8 +79,9 @@
    {/if}
   </section>
  {:else if unavailable}<p role="status">Could not read recent games. Reopen Play to retry.</p>{/if}
- {#if studies||drill||puzzle}
+ {#if studies||drill||puzzle||training}
   <nav class="recovery" aria-label="Continue study and practice">
+   {#if training}<a href={base+'/train'}>Resume opening training</a>{/if}
    {#if studies}<a href={base+'/analysis#recovery'}>Review analysis drafts ({studies})</a>{/if}
    {#if drill}<a href={base+'/repertoire'}>Paused repertoire drill</a>{/if}
    {#if puzzle}<a href={base+'/personal-puzzles'}>Paused personal puzzle</a>{/if}
@@ -99,8 +103,8 @@
     <span class="chevron" aria-hidden="true">›</span>
    </a>
   {/each}
-  <a class="task device-mobile" href={base+'/community'}><span class="symbol" aria-hidden="true">♙</span><span class="task-copy"><strong>Community</strong><span>Friends, family and shared games</span></span></a>
-  <a class="task device-desktop" href={base+'/tournaments'}><span class="symbol" aria-hidden="true">♜</span><span class="task-copy"><strong>Tournaments</strong><span>Pairings, results and standings</span></span></a>
+  {#if $toolVisibility.connections}<a class="task device-mobile" href={base+'/community'}><span class="symbol" aria-hidden="true">♙</span><span class="task-copy"><strong>Community</strong><span>Friends, family and shared games</span></span></a>{/if}
+  {#if $toolVisibility.competition}<a class="task device-desktop" href={base+'/tournaments'}><span class="symbol" aria-hidden="true">♜</span><span class="task-copy"><strong>Tournaments</strong><span>Pairings, results and standings</span></span></a>{/if}
  </div>
  {#if shortcuts.length}
  <section class="pinned-home" aria-label="Pinned tools">
@@ -110,7 +114,7 @@
  {/if}
  <details class="directory" bind:this={directory}>
   <summary>All tools</summary>
-  <p class="tools-intro">Find any feature, including advanced analysis, game libraries, tournaments, checkers and device connections.</p>
+  <p class="tools-intro">Find any feature, including advanced analysis, game libraries, tournaments, checkers and device connections. <a href={base+'/settings#navigation-preferences'}>Customize navigation</a>.</p>
   <details class="shortcut-editor">
    <summary>Customize Home shortcuts</summary>
    <p>Pin up to {maxHomeShortcuts} tools on Home. This changes your layout only, not your games or learning progress.</p>

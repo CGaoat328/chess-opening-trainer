@@ -21,3 +21,9 @@ it('accepts consolidated v2 and rejects malformed extensions and v1 extensions',
  expect(()=>decode(JSON.stringify({...b,players:[player,player]}))).toThrow();
  expect(()=>decode(JSON.stringify({...b,learning:['unknown']}))).toThrow();
 });
+
+it('round trips a timed local computer game and rejects invalid or checkers clocks',()=>{
+ const game={id:'local:bot-clock',source:'local',variant:'chess',mode:'computer',pgn:'[TimeControl "300+2"]\n\n1. e4 *',white:'Computer',black:'You',result:'*',date:'2026-12-15',opening:'',eco:'',url:'',importedAt:1,clock:{initialMs:300000,incrementMs:2000,whiteMs:299000,blackMs:300000}};
+ expect(decode(JSON.stringify({...empty,games:[game]})).games[0]).toEqual(game);
+ expect(()=>decode(JSON.stringify({...empty,games:[{...game,clock:{...game.clock,whiteMs:-1}}]}))).toThrow('Invalid local chess clock');
+});

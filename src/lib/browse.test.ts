@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
-import { positionAt } from './browse';
+import { positionAt,linearNavigationTarget,engineLineTarget } from './browse';
 import type { PlayedMove } from './game.svelte';
 
 /** Build a move list by playing SAN from a start FEN, in the trainer's shape. */
@@ -43,4 +43,23 @@ describe('positionAt', () => {
 		expect(p.fen).toBe(startFen);
 		expect(p.turn).toBe('black');
 	});
+});
+
+describe('shared move navigation',()=>{
+ it('clamps linear browsing at both ends without changing unrelated keys',()=>{
+  expect(linearNavigationTarget(0,3,'ArrowLeft')).toBe(0);
+  expect(linearNavigationTarget(3,3,'ArrowRight')).toBe(3);
+  expect(linearNavigationTarget(2,3,'Home')).toBe(0);
+  expect(linearNavigationTarget(1,3,'End')).toBe(3);
+  expect(linearNavigationTarget(1,3,'ArrowRight')).toBe(2);
+  expect(linearNavigationTarget(1,3,'s')).toBeNull();
+ });
+ it('uses identical engine-line targets for touch and keyboard',()=>{
+  expect(engineLineTarget(0,4,'ArrowLeft')).toBe('exit');
+  expect(engineLineTarget(2,4,'Escape')).toBe('exit');
+  expect(engineLineTarget(2,4,'ArrowLeft')).toBe(1);
+  expect(engineLineTarget(2,4,'End')).toBe(4);
+  expect(engineLineTarget(4,4,'ArrowRight')).toBe(4);
+  expect(engineLineTarget(2,4,'Home')).toBe(0);
+ });
 });
