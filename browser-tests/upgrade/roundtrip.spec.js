@@ -85,11 +85,22 @@ async function changeBuild(page,context,api,from,to,version){
  await page.goto('./');
  await served(page,from);
  await switchTo(api,version);
- await page.evaluate(async()=>{
-  const registration=await navigator.serviceWorker.getRegistration();
-  if(!registration)throw Error('Missing installed worker');
-  await registration.update();
- });
+ // The update promise itself can hang before waiting-state polling starts.
+ // Fail explicitly and capture proxy evidence within the existing test budget.
+ let updateDeadline;
+ try{
+  await Promise.race([
+   page.evaluate(async()=>{
+    const registration=await navigator.serviceWorker.getRegistration();
+    if(!registration)throw Error('Missing installed worker');
+    await registration.update();
+   }),
+   new Promise((_,reject)=>{updateDeadline=setTimeout(()=>reject(Error('Service worker update did not settle within 90 seconds')),90000);})
+  ]);
+ }catch(error){
+  await proxyEvidence(api,'update-call-failed-'+from+'-to-'+to);
+  throw error;
+ }finally{clearTimeout(updateDeadline);}
  try{await awaitWaitingWorker(page,'installed-'+from+'-to-'+to);}catch(error){await proxyEvidence(api,'install-failed-'+from+'-to-'+to);await workerEvidence(page,'install-failed-worker-'+from+'-to-'+to);throw error;}
  await proxyEvidence(api,'install-http-'+from+'-to-'+to);
  // Existing page remains on its original version until it is closed.

@@ -100,6 +100,10 @@ Inspected 9f6b9c0 full regression logs: 408 passed, 6 failed, 14 skipped. Both T
 
 0850857 full regression 416 passed, 14 skipped, zero failed; both upgrade/rollback tests passed, focused 8/8, preflight and storage green. 764d65d integrated worker diagnostics; exact-head units/build, storage, focused and saved-move checks passed at inspection; other workflows active. Source inspection identified an independent resilience gap: known non-navigation asset cache lookup rejection previously aborted the fetch even online. Add one bounded 250ms retry on rejected lookup only, absolute cache key, current-version cache restriction, original streaming response, normal network fallback on persistent failure/miss. No body buffering for WASM, no stale-cache fallback, no change to install/activate, no retry of browser test or network request. Three unit cases cover recovery, miss, persistent failure. This is an unvalidated repair for a concrete code path, not an established cause of the intermittent hard-navigation errors. Stage independently; preserve in-progress CI and release HOLD. No deployment, production merge or sync.
 
+## Final stabilization — repeat regression green, update stall
+
+764d65d full regression 416/0/14, preflight/storage/focused green, saved moves 5/5. Offline engine 3/5, control 4/5; all three failed worker message requests timed out (no failed route request reached proxy); seven successful runs have complete shell-ready timelines. WebKit upgrade regressed: registration.update hangs at first upgrade, before waiting poll, while old footer remains. Chromium passed. Bound the update call at 90s, capture proxy evidence and fail without retry. Integrate staged static asset cache repair and this harness guard after completed runs; exact-head checks required. No confirmed root cause, production deployment, sync or main merge. Release HOLD.
+
 ## Earlier checkpoints · 14 December 2026
 
 
