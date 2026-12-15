@@ -63,6 +63,24 @@ async function proxyEvidence(api,label){
   await test.info().attach(label,{body:JSON.stringify(await response.json()),contentType:'application/json'});
  }catch(error){await test.info().attach(label,{body:JSON.stringify({diagnosticError:String(error)}),contentType:'application/json'});}
 }
+// Collect fresh registration snapshots across the browser boundary. A single
+// in-page wait previously returned even though the next snapshot said installing.
+// Do not close the last client until the waiting state is observed consistently.
+async function awaitWaitingWorker(page,label){
+ let consecutive=0,last=null;
+ try{
+  await expect.poll(async()=>{
+   last=await page.evaluate(async()=>{
+    const r=await navigator.serviceWorker.getRegistration();
+    return {waiting:r?.waiting?.state??null,installing:r?.installing?.state??null,active:r?.active?.state??null};
+   });
+   consecutive=last.waiting==='installed'&&last.installing===null&&last.active==='activated'?consecutive+1:0;
+   return consecutive>=3;
+  },{timeout:90000,intervals:[250],message:'Stable waiting worker before closing client: '+label}).toBe(true);
+ }finally{
+  await test.info().attach('waiting-state-'+label,{body:JSON.stringify({consecutive,last}),contentType:'application/json'});
+ }
+}
 async function changeBuild(page,context,api,from,to,version){
  await page.goto('./');
  await served(page,from);
@@ -72,18 +90,12 @@ async function changeBuild(page,context,api,from,to,version){
   if(!registration)throw Error('Missing installed worker');
   await registration.update();
  });
- try{await page.waitForFunction(async()=>{
-  const r=await navigator.serviceWorker.getRegistration();
-  return r?.waiting?.state==='installed'&&!r.installing;
- },{},{timeout:90000});}catch(error){await proxyEvidence(api,'install-failed-'+from+'-to-'+to);await workerEvidence(page,'install-failed-worker-'+from+'-to-'+to);throw error;}
+ try{await awaitWaitingWorker(page,'installed-'+from+'-to-'+to);}catch(error){await proxyEvidence(api,'install-failed-'+from+'-to-'+to);await workerEvidence(page,'install-failed-worker-'+from+'-to-'+to);throw error;}
  await proxyEvidence(api,'install-http-'+from+'-to-'+to);
  // Existing page remains on its original version until it is closed.
  await served(page,from);
  await workerEvidence(page,'before-close-'+from+'-to-'+to);
- await page.waitForFunction(async()=>{
-  const r=await navigator.serviceWorker.getRegistration();
-  return r?.waiting?.state==='installed'&&!r.installing;
- },{},{timeout:90000});
+ await awaitWaitingWorker(page,'before-close-'+from+'-to-'+to);
  // Leave the root scope before closing to release the controlled document.
  await page.goto("about:blank");
  expect(await page.evaluate(()=>document.URL)).toBe("about:blank");

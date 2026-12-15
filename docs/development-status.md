@@ -80,6 +80,10 @@ Prepared [mobile acceptance walkthrough](mobile-beta-acceptance.md), five synthe
 
 Inspected 9f6b9c0 full regression logs: 408 passed, 6 failed, 14 skipped. Both Trainer failures are strict locator ambiguity (two legitimate Back to live controls); target the move-navigation group. Both restore failures correctly excluded a zero-move report for an e4 original; provide the real ply, matching before/after FEN and grading row in the synthetic report; retain exact equality for games/reports/progress/repertoire. Mobile navigation test now opens the responsive menu before asserting hidden or restored links and checks the persisted category. Mobile geometry failed a 44px requirement with actual width 38px; enforce 44px width/height on shared controls, including Analysis's more specific workspace rule, with wrapping and narrow/touch media conditions. Maintain original size checks and no-retry gates. Updated current feature inventory; 50386f8 exact-head CI still running at inspection. New repairs staged pending validation. No deployment or synchronization. Release HOLD.
 
+## Final stabilization — lifecycle observation
+
+50386f8 verified: 851 units (2 optional skips), zero errors and warnings, two mobile fixture cases passed, storage 20/20, offline saved moves 5/5. WebKit rollback again failed; artifact 16860146672 final capture has 223 successful HTTP 200 old-build requests, no pending and no recorded request errors. Waiting polls and snapshots disagree. Strengthen upgrade harness to require three fresh consistent waiting-worker observations, keep existing time limits, exact versions, rollback data and no-retry assertions. No app service-worker change. No-engine comparison and full regression remain in progress at inspection. Stage with 0ea31cb repairs; no deployment, sync or main merge. Release HOLD.
+
 ## Earlier checkpoints · 14 December 2026
 
 
