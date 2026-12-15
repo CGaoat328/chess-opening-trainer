@@ -15,16 +15,24 @@ export async function readGames():Promise<Game[]>{const db=await openDb();try{re
 export function transientGameConnectionError(error:unknown){
  return error instanceof DOMException&&(error.name==='UnknownError'||error.name==='InvalidStateError'&&/database connection is closing/i.test(error.message));
 }
-async function reconnect<T>(operation:()=>Promise<T>,delays:readonly number[]=[250]){
+const reconnectDelays=[250,500,1000,2000];
+async function reconnect<T>(operation:()=>Promise<T>,mode:'read'|'save'){
  for(let attempt=0;;attempt++){
   try{return await operation();}
   catch(error){
-   if(!transientGameConnectionError(error)||attempt>=delays.length)throw error;
+   if(!transientGameConnectionError(error))throw error;
+   // WebKit may need longer than one retry to restart its database process.
+   // Keep the shorter write budget for unspecified UnknownError failures.
+   const disconnected=error instanceof DOMException&&(
+    error.name==='InvalidStateError'||/connection to indexed database server lost/i.test(error.message)
+   );
+   const delays=mode==='read'||disconnected?reconnectDelays:[250];
+   if(attempt>=delays.length)throw error;
    await new Promise(resolve=>setTimeout(resolve,delays[attempt]));
   }
  }
 }
-export const saveLocal=coordinated((game:Game)=>reconnect(()=>saveLocalLocked(game)));
+export const saveLocal=coordinated((game:Game)=>reconnect(()=>saveLocalLocked(game),'save'));
 async function saveLocalLocked(game:Game):Promise<void>{
  if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');
  const db=await openDb();
@@ -52,7 +60,7 @@ async function saveLocalLocked(game:Game):Promise<void>{
  }finally{db.close();}
 }
 export async function readGame(id:string):Promise<Game|undefined>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').get(id);req.onsuccess=()=>resolve(req.result as Game|undefined);req.onerror=()=>reject(req.error);});}finally{db.close();}}
-export function readLocalGames(){return reconnect(readLocalOnce,[250,500,1000,2000]);}
+export function readLocalGames(){return reconnect(readLocalOnce,'read');}
 async function readLocalOnce():Promise<Game[]>{
  const db=await openDb();
  try{return await new Promise<Game[]>((resolve,reject)=>{
