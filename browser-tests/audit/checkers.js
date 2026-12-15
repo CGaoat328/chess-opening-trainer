@@ -10,7 +10,14 @@ export default async function checkers({ page, capture, press, interact, ready }
   const choose = (name, action=name, wait, essential=true) => press(action, button(name), wait, undefined, essential);
   const home = new URL(page.url());
   const playURL = new URL('play', home);
-  const open = (action, hash, wait) => interact(action, () => page.goto(playURL.href + hash), wait);
+  let navigation = 0;
+  const open = (action, hash, wait) => interact(action, () => {
+    // Force a fresh document; hash-only navigation would skip onMount setup.
+    const url = new URL(playURL.href);
+    url.searchParams.set('audit', String(++navigation));
+    url.hash = hash;
+    return page.goto(url.href);
+  }, wait);
   const square = (n, piece='') => board.getByRole('button', {name:'Square '+n+(piece?', '+piece:''),exact:true});
   const pick = (n,p,essential=false) => press('Select square '+n, square(n,p), undefined, undefined, essential);
   const land = (n,action,wait,essential=true) => press(action,square(n),wait,undefined,essential);
