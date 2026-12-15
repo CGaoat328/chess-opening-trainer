@@ -2,6 +2,8 @@
 
 Status: HOLD. See [current V1 feature inventory and acceptance](v1-feature-inventory.md) for the 15 December reconciliation, latest verified baseline and outstanding blockers. Candidate branch release/v1-consolidated begins at PR #60 9dce634, which includes the integrated Codex recovery work from PR #57 and subsequent adaptive bots, repertoire, tournament, contact and checkers features. PR #56 is retained as an independent recovery baseline; do not merge its full tree over the development lineage. Compare any remaining recovery commits before transferring them. No production changes or hosted data access.
 
+See [mobile beta acceptance kit](mobile-beta-acceptance.md) for synthetic fixtures, explicit stop conditions and device log. The added no-engine offline control is diagnostic and does not replace either mandatory offline scenario.
+
 ## Exact-head acceptance
 
 All gates must be assessed against the final candidate SHA, not an earlier feature branch. Automated checks: beta preflight (typecheck, units, cloud-disabled phone build), competitive and import journeys, four full-regression shards, real-browser integration, and both offline isolation scenarios five times without retries. No skipped or failed required scenario is a pass. Preserve existing known browser-specific exclusions and record them explicitly. Do not disable assertions or increase timeouts to hide failures.

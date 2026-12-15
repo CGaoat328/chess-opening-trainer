@@ -1,5 +1,7 @@
 # Candidate acceptance outside CI
 
+For the concrete repeatable mobile walkthrough, invented PGN/PDN fixtures and results template, see [Mobile beta acceptance kit](mobile-beta-acceptance.md). Prepared only; no physical tests performed.
+
 Full gate sign-off remains pending on the current candidate. Partial owner observations are recorded below and must not be treated as release approval. Use a disposable profile, synthetic records and a private test LAN. Keep owner-authorized source reconciliation separate and private. For each item record the PR head, actual served build ID, origin, OS and browser versions, viewport, device/input, steps, expected and observed result, date and tester. Record failures, skips and unsupported capabilities separately. Omit names, invitation codes, account data and backups from shared evidence. Stop on data loss or unintended disclosure.
 
 - [ ] **D1 · Desktop and accessibility** — AC03/04/06/25. Compare Play, Analysis, Learn, drills, Endgames, review and rooms at 100% zoom in full-screen desktop, half-screen desktop and quarter-screen desktop (400–450 CSS pixels wide), then at 360 CSS pixels on mobile. Include 1920×1080 and 1366×768 full-screen where available. Resize during a variation and during a clocked game. Check board, surrounding coordinates, rail and immediate actions, long notation, scrolling, pointer drag, keyboard-only navigation, Escape and focus restoration, screen reader labels, contrast, reduced motion and 200% zoom. Obtain owner comparison with Analysis.

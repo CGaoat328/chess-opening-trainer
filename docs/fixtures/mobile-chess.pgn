@@ -1,0 +1,49 @@
+[Event "Synthetic mobile Scotch"]
+[Site "Local test"]
+[Date "2026.01.01"]
+[White "FixtureA"]
+[Black "FixtureB"]
+[Result "1-0"]
+[Opening "Scotch Game"]
+
+1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Bc5 (4... Nf6 5. Nxc6) 5. Be3 {Synthetic note} 1-0
+
+[Event "Synthetic repetition"]
+[Site "Local test"]
+[Date "2026.01.02"]
+[White "FixtureA"]
+[Black "FixtureC"]
+[Result "1/2-1/2"]
+
+1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 1/2-1/2
+
+[Event "Synthetic black-side loss"]
+[Site "Local test"]
+[Date "2026.01.03"]
+[White "FixtureC"]
+[Black "FixtureA"]
+[Result "1-0"]
+[Opening "Caro-Kann Defense"]
+
+1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 1-0
+
+[Event "Synthetic incomplete game"]
+[Site "Local test"]
+[Date "2026.01.04"]
+[White "FixtureB"]
+[Black "FixtureA"]
+[Result "*"]
+[Opening "Queen's Gambit Declined"]
+
+1. d4 d5 2. c4 e6 *
+
+[Event "Synthetic promotion"]
+[Site "Local test"]
+[Date "2026.01.05"]
+[White "FixtureD"]
+[Black "FixtureE"]
+[Result "*"]
+[SetUp "1"]
+[FEN "7k/P7/8/8/8/8/8/K7 w - - 0 1"]
+
+1. a8=Q+ *

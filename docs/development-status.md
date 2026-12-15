@@ -72,6 +72,10 @@ Exact head 9f6b9c0: preflight job passed (849 unit passes, two benchmark skips, 
 
 Inspected latest upgrade artifact and offline logs at 9f6b9c0. Offline engine/navigation regressed to 2/5; failed routes cards, curriculum and backup. Saved moves 5/5, storage 20/20, preflight passed. Upgrade trace confirms first rollback navigation served next from worker, both version caches remained, installing worker never became the expected old footer during observation. Nested offline traces unreadable; root causes not established. Added bounded localhost proxy request diagnostics and matched no-engine offline control with five independent repetitions. Original tests/assertions and pinned legacy build retained. See [WebKit investigation](webkit-investigation.md). No production worker changes, no release gate waived. Validation pending; keep HOLD and Vercel/sync deferred.
 
+## Phase 5I — mobile acceptance kit
+
+Prepared [mobile acceptance walkthrough](mobile-beta-acceptance.md), five synthetic chess games, two English checkers records, a results CSV with NOT RUN defaults and two parser/identity/backup regression cases. No live accounts, deployment, actual device testing or production changes. Fixture validation awaits CI. Prior 9f6b9c0 full regression finished failing: ambiguous Back to live locator, repeated report restore mismatch, mobile simplified navigation count and mobile responsive geometry; prior preflight/storage green and WebKit gates failed. Track these separately for 5G/5J corrections; no assertion waived. Integrate 5G–5I on the unchanged candidate after completed runs. Release HOLD.
+
 ## Earlier checkpoints · 14 December 2026
 
 
