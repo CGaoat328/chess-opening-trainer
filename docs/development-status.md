@@ -56,6 +56,10 @@ Source audit: provider imports use canonical game URLs or normalized original-co
 
 Reviewed existing Play/Analysis/Train/Review layout, shared board geometry, PlayerStrip, touch styles and visual/workspace browser tests. Short landscape layouts now request a 280px board group floor instead of shrinking solely to the viewport height; actual board can be smaller due to rail/coordinates/available width and vertical scrolling is allowed. Shared move controls require 44px touch targets; primary green buttons use dark foreground for contrast; player strips expose color and active-turn context and clock title. Added an Analysis geometry and reachable-control test for 390×844, 844×390, 820×1180, 1180×820, 640×800 and 320×568 on desktop/mobile browser projects. No claim of physical iPhone/iPad testing, screen-reader audit or screenshot review. Changes staged with 5B/5C; validation pending. Keep existing release gates, no production, deployment or sync changes.
 
+## Batch 5E — save conflict containment and timed-game recovery acceptance
+
+Latest combined preflight and storage integration passed on 145bbda; both WebKit offline/upgrade jobs failed and full regression was still running at inspection. Stop the stale tab clock and bot on an optimistic save conflict, discard queued writes after conflict, prevent new writes/result changes, and retain existing allowed notation recovery. Add a two-tab UI regression for conflicting moves. Extend installed-origin acceptance to compare clock, result, identity and mode metadata and create a paused timed computer game only in the new build; read-only older-build rollback must preserve its record, then re-upgrade must restore paused clock values. This does not certify actively playing or importing that record on older builds (known incompatible); do not resume it on legacy code. Add merge-plan coverage for clock conflicts and explain active same-tab checkpoint exclusions on Backup. All new tests unrun; preserve original upgrade/version assertions. No schema change, main merge, deployment or sync. Continue independent work; release HOLD.
+
 ## Earlier checkpoints · 14 December 2026
 
 

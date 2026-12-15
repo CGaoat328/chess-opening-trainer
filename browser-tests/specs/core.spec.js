@@ -2496,3 +2496,26 @@ test('Train past positions do not permit live hints or takebacks',async({page})=
  await expect.poll(()=>page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)).moves.length,key)).toBe(0);
  await expect(page.getByText('Takebacks: 1',{exact:true})).toBeVisible();
 });
+
+test('a stale local game cannot overwrite another tab and retains conflict recovery',async({page,context})=>{
+ await go(page,'play');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ const other=await context.newPage();
+ try{
+  await go(other,'play');
+  await move(page,'e2','e4');
+  await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+  await move(other,'d2','d4');
+  await expect(other.getByText(/Save conflict. Reopen the saved game/)).toBeVisible();
+  await expect(other.getByText(/This tab's clock and computer replies are stopped/)).toBeVisible();
+  await expect(other.getByRole('button',{name:'Retry save',exact:true})).toHaveCount(0);
+  const rows=await page.evaluate(async()=>{
+   const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('personal-chess-history');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+   try{return await new Promise((resolve,reject)=>{const r=db.transaction('games').objectStore('games').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}finally{db.close();}
+  });
+  expect(rows).toHaveLength(1);
+  expect(rows[0].pgn).toContain('1. e4');
+  expect(rows[0].pgn).not.toContain('1. d4');
+ }finally{await other.close();}
+});

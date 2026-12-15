@@ -57,3 +57,7 @@ Record device, OS, browser, installation mode and SHA for each run. Use syntheti
 - Install separately on iPhone and iPad. Check portrait, landscape, split view, keyboard, labels, tap and drag, promotion and checkers multi-jumps.
 - Save e4, background, terminate and reopen offline. Verify one matching game and scoresheet. Exercise book, engine, review, import and repertoire without a connection.
 - Export a backup outside the origin. Compare IDs, notation, settings and repertoire through update, rollback, re-upgrade and restore in a disposable profile. Test immediate and delayed reopen. Stop on stale version, lost writes or duplicates. Leave the existing phone installation untouched.
+
+## Timed-computer rollback acceptance
+
+A newer build supports clock-bearing computer games that older builds did not support. The installed-origin test must preserve original records, clock metadata, identities and modes through upgrade, **read-only rollback**, and re-upgrade; new-build timed games must resume paused with their saved times. Do not open or play timed computer records or import a backup containing them on an older incompatible build. Full legacy editing compatibility is not claimed. Test and document this limit before approving any rollback involving user data. Keep a verified external backup; do not clear site data. Active same-tab training checkpoints are not part of portable backups.

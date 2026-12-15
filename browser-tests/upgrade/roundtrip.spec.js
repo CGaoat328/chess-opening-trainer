@@ -16,7 +16,7 @@ async function backup(page){
  return JSON.parse(await readFile(await (await pending).path(),'utf8'));
 }
 function projection(data){
- const games=data.games.map(g=>({id:g.id,pgn:g.pgn,pdn:g.pdn,paths:g.paths,result:g.result,source:g.source})).sort((a,b)=>a.id.localeCompare(b.id));
+ const games=data.games.map(g=>({id:g.id,pgn:g.pgn,pdn:g.pdn,paths:g.paths,result:g.result,source:g.source,clock:g.clock,recordedEnd:g.recordedEnd,mode:g.mode,humanColor:g.humanColor,whitePlayerId:g.whitePlayerId,blackPlayerId:g.blackPlayerId})).sort((a,b)=>a.id.localeCompare(b.id));
  const repertoire=data.repertoire.map(l=>({id:l.id,name:l.name,pgn:l.pgn,color:l.color,notes:l.notes})).sort((a,b)=>a.id.localeCompare(b.id));
  return {games,repertoire,boardPreferences:data.boardPreferences,accounts:data.accounts};
 }
@@ -125,10 +125,31 @@ test('installed origin preserves synthetic records through upgrade rollback and 
   await expect(page.getByText('Repertoire line saved.',{exact:true})).toBeVisible();
   const original=projection(await backup(page));
   expect(original.games).toHaveLength(3);expect(original.repertoire).toHaveLength(1);expect(original.boardPreferences.theme).toBe('blue');
-  for(const [from,to,version] of [[oldSha,nextSha,'next'],[nextSha,oldSha,'old'],[oldSha,nextSha,'next']]){
+  page=await changeBuild(page,context,api,oldSha,nextSha,'next');
+  expect(projection(await backup(page))).toEqual(original);
+  // Candidate-only feature: create a paused timed computer game, and keep its
+  // exact record across read-only legacy rollback. Never resume it on old code.
+  await page.goto('./');
+  await page.getByRole('link',{name:'Play computer',exact:true}).click();
+  await page.getByRole('group',{name:'Your side',exact:true}).getByRole('button',{name:'White',exact:true}).click();
+  await page.getByRole('group',{name:'Time per player',exact:true}).getByRole('button',{name:'5 min',exact:true}).click();
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeVisible();
+  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+  const candidate=projection(await backup(page));
+  expect(candidate.games).toHaveLength(4);
+  const timed=candidate.games.find(g=>g.mode==='computer'&&g.clock);
+  expect(timed?.clock).toMatchObject({initialMs:300000,whiteMs:300000,blackMs:300000});
+  expect(candidate.games.filter(g=>g.id!==timed.id)).toEqual(original.games);
+  expect(candidate.repertoire).toEqual(original.repertoire);
+  for(const [from,to,version] of [[nextSha,oldSha,'old'],[oldSha,nextSha,'next']]){
    page=await changeBuild(page,context,api,from,to,version);
-   expect(projection(await backup(page))).toEqual(original);
+   expect(projection(await backup(page))).toEqual(candidate);
    await served(page,to);
   }
+  await page.goto('./play#resume='+encodeURIComponent(timed.id));
+  await expect(page.getByRole('button',{name:'Start / resume clock',exact:true})).toBeVisible();
+  await expect(page.locator('.workspace-player .clock-readout')).toHaveText(['5:00','5:00']);
+  expect(projection(await backup(page))).toEqual(candidate);
  }finally{await switchTo(api,'old');await api.dispose();}
 });
