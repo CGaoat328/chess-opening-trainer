@@ -6,6 +6,7 @@ on:
       - feature/verified-report-reconciliation
       - feature/private-library-read-and-analysis-workspace
       - feature/tactical-performance-and-coaching
+      - feature/adaptive-opponents-opening-gaps
   workflow_dispatch:
 permissions:
   contents: read

@@ -19,3 +19,13 @@ it('lowers after losses and excludes imports, unfinished games and custom starts
  expect(adaptiveBot(ignored,1000,'auto',true).samples).toBe(0);
  expect(adaptiveBot(losses,1000,'auto',true).style).not.toBe('balanced');
 });
+
+it('does not reuse results from an earlier visit to the same strength level',()=>{
+ const rated=(i:number,rating:number)=>game(i,'1-0',{pgn:'[BotTarget "'+rating+'"]\n[BotStyle "balanced"]\n\n1. e4 e5 1-0'});
+ const history=[rated(1,1000),rated(2,1000),rated(3,1000),rated(4,1096),rated(5,1000)];
+ expect(adaptiveBot(history,1000,'balanced',true)).toMatchObject({rating:1000,samples:5});
+});
+it('deduplicates saved IDs before using adaptive evidence',()=>{
+ const one=game(1);
+ expect(adaptiveBot([one,{...one},{...one}],1000,'balanced',true)).toMatchObject({rating:1000,samples:1});
+});

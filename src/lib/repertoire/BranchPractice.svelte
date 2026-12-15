@@ -12,6 +12,8 @@
  import {legalDestinations} from '$lib/board/interaction';
  import type {Key} from 'chessground/types';
  import type {DrawShape} from 'chessground/draw';
+ import {scopedGames,readOpponents} from '$lib/personal-history/population';
+ import {addOpeningGaps,rankedOpeningGaps,type OpeningGap} from './opening-gaps';
  import {readGames} from '$lib/personal-history/storage';
  import {parseAccounts,readAccounts} from '$lib/personal-history/accounts';
  import {owner,selectPersonalGames} from '$lib/personal-explorer/index';
@@ -21,6 +23,7 @@
  let {lines,side,root=DEFAULT_POSITION,prefix=[]}:{lines:Line[];side:Color;root?:string;prefix?:string[]}=$props();
  let book=$state.raw<BranchBook|null>(null),frequencies=$state.raw<Frequencies>(new Map()),path=$state<string[]>([]),floor=$state(0),mode=$state<'common'|'varied'>('common'),wrong=$state(0),hints=$state(0),backtracks=$state(0),hint=$state(false),revision=$state(0),loading=$state(false),notice=$state(''),error=$state(''),promotion=$state<{from:Key;to:Key}|null>(null);
  let generation=0;
+ let gaps=$state.raw<ReturnType<typeof rankedOpeningGaps>>([]),indexedGames=$state<number|null>(null);
  let viewedPly=$state<number|null>(null),cardSource=$state<CardSource|null>(null);
  let viewedPath=$derived(viewedPly===null?path:path.slice(0,viewedPly));
  let atLive=$derived(viewedPly===null);
@@ -52,11 +55,11 @@
   if(!book||loading)return;const b=book,token=++generation;loading=true;error='';let db:IDBDatabase|null=null;
   try{const accounts=parseAccounts(readAccounts());if(!accounts.length)throw Error('Save account identities before using personal reply frequency.');
    if(root!==DEFAULT_POSITION)throw Error('Personal opening frequency requires a standard starting position.');
-   const games=selectPersonalGames(await readGames(),accounts).eligible.filter(g=>owner(g,accounts)===side);
+   const games=scopedGames(selectPersonalGames(await readGames(),accounts).eligible,accounts,readOpponents()).filter(g=>owner(g,accounts)===side);
    if(token!==generation)return;
-   const counts=frequencySlots(b);let indexed=0;db=await openHistoryCache();
-   for(let i=0;i<games.length;i+=25){if(token!==generation)return;const batch=await openingBatch(db,games.slice(i,i+25));if(token!==generation)return;for(const m of batch.moves.values())if(m?.length){addFrequencies(b,counts,m);indexed++;}notice='Checking personal replies: '+Math.min(i+25,games.length)+' / '+games.length;await new Promise<void>(resolve=>setTimeout(resolve,0));}
-   if(token!==generation)return;frequencies=counts;notice='Loaded reply frequency from '+indexed+' indexed games (first 40 plies). Used for subsequent opponent moves; unobserved replies use stable order.';
+   const counts=frequencySlots(b),uncovered=new Map<string,OpeningGap>();let indexed=0;db=await openHistoryCache();
+   for(let i=0;i<games.length;i+=25){if(token!==generation)return;const batch=await openingBatch(db,games.slice(i,i+25));if(token!==generation)return;for(const [id,m] of batch.moves)if(m?.length){addFrequencies(b,counts,m);addOpeningGaps(b,uncovered,m,id);indexed++;}notice='Checking personal replies: '+Math.min(i+25,games.length)+' / '+games.length;await new Promise<void>(resolve=>setTimeout(resolve,0));}
+   if(token!==generation)return;frequencies=counts;gaps=rankedOpeningGaps(b,uncovered);indexedGames=indexed;notice='Loaded reply frequency from '+indexed+' indexed games (first 40 plies). Used for subsequent opponent moves; unobserved replies use stable order.';
   }catch(e){if(token===generation)error=String(e);}finally{db?.close();if(token===generation)loading=false;}
  }
  function cancel(){generation++;loading=false;notice='Frequency scan cancelled; previous counts retained.';}
@@ -72,6 +75,7 @@
  {#if book&&current&&book.lineCount}
   <div class="controls"><label>Opponent replies <select aria-label="Opponent replies" bind:value={mode} disabled={loading}><option value="common">Most frequent prepared reply</option><option value="varied">Vary prepared replies</option></select></label><button onclick={loadFrequency} disabled={loading||root!==DEFAULT_POSITION}>Load personal reply frequency</button>{#if loading}<button onclick={cancel}>Cancel scan</button>{/if}<button onclick={reset} disabled={loading}>Restart branch</button></div>
   <p class="muted">{book.lineCount} saved lines share this root. Common mode uses observed counts when loaded, stable order otherwise. Varied mode samples prepared choices uniformly.</p>
+  {#if indexedGames!==null}<details><summary>Unprepared opponent replies ({gaps.length}{gaps.length===20?'+':''})</summary><p class="muted">First uncovered opponent reply along an exact saved sequence, within the first 40 plies of {indexedGames} personal games. Excludes marked bots, friends and casual games. Transpositions and departures by your own side are not counted. Up to 20 replies, ranked by frequency.</p>{#each gaps as gap (gap.key)}<p><strong>{gap.context||'Starting position'} · {gap.san}</strong> · {gap.count} {gap.count===1?'game':'games'} · <a href={base+'/analysis?'+new URLSearchParams({game:gap.gameId,ply:String(gap.ply),fen:gap.fen,side})}>Prepare reply from game</a></p>{:else}<p>No uncovered opponent replies found in this sample.</p>{/each}</details>{/if}
   <div class="board">{#key revision}<Board {fen} orientation={side} turnColor={turn} {dests} movableColor={atLive&&!done&&!loading&&!promotion&&ownTurn(current,side)?side:undefined} {shapes} check={position.isCheck()} allowDrawing onUserMove={move}/>{/key}</div>
   <Explore {root} moves={viewedPath} {fen} {side}/><button aria-pressed={distance} onclick={()=>distance=!distance}>{distance?'Exit distance mode':'Distance branch mode'}</button>{#if distance}<DistanceControls {fen} orientation={side} contextKey={root+':'+revision} enabled={atLive&&!cardSource&&!done&&!loading&&!promotion&&ownTurn(current,side)} message={notice} onMove={submit} actions={[{id:'hint',label:'Hint prepared continuations',enabled:atLive&&!cardSource&&!done&&!loading&&!hint,run:()=>{if(!hint){hints++;hint=true;}}},{id:'previous',label:'Back in branch',enabled:atLive&&!cardSource&&!loading&&path.length>floor,run:back},{id:'start',label:'Restart branch',enabled:!cardSource&&!loading,run:reset}]}/>{/if}
   <div class="controls">
