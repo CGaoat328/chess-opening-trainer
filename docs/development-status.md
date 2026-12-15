@@ -1,5 +1,11 @@
 # OpenChessTrainer · resume here · 14 December 2026
 
+## Device-priority Home checkpoint · development branch
+
+Owner clarified mobile is primarily recreational/social and desktop is primary for serious chess, tournament practice/administration and detailed analysis. See [workspace usability](workspace-usability.md). Home now promotes Community on smaller viewports and Tournaments on desktop-width viewports, while retaining all routes on both devices. Existing quick play, training, analysis, recovery and custom shortcuts stay intact. The expanded browse directory removes repeated library/analysis/statistics destinations and the redundant local chess start; search replaces browse results while a query is present. Intentional quick-start variants, search and user pins remain distinct. Added browser evidence for device-specific visibility, full cross-device discoverability, no duplicate browse hrefs, and search mode. CSS breakpoint follows the existing 1200px desktop-navigation threshold; this is a layout default, not a device detection or rules restriction.
+
+Parent PR #42 regression corrections are still under validation on app-equivalent head `afe2e3bfb95466b52493d4b8bab50da409a970f9`. Do not advance release until those checks, this branch's checks, screenshot review and physical device acceptance pass. No production or sync changes.
+
 ## Current checkpoint · active game context · 14 December 2026
 
 - PR #41 (head `232fe8f9ed70a5a8e29023f9a5553ed8f58842c4`): Beta preflight [49425219088](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49425219088) completed successfully; 741 unit tests passed/2 skipped, 140 selected browser tests passed/2 skipped, zero type errors, 10 existing warnings, phone preview build passed. Physical-device acceptance remains open. This is selected browser coverage, not a new full regression result.
