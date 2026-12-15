@@ -94,22 +94,24 @@
 	});
 
 	// Arriving from the trainer with a "review this game" request: open it immediately.
-	let reviewToken=$state(browser?new URLSearchParams(location.search).get('handoff')??'':'');
- const transferredReview=reviewToken?readReview(reviewToken):null;
- const reviewRequest=reviewToken?transferredReview:takeReviewRequest();
+	// Capture the entry request once; closing the viewer may clear its live token.
+ const initialReviewToken=browser?new URLSearchParams(location.search).get('handoff')??'':'';
+ let reviewToken=$state(initialReviewToken);
+ const transferredReview=initialReviewToken?readReview(initialReviewToken):null;
+ const reviewRequest=initialReviewToken?transferredReview:takeReviewRequest();
 	if (reviewRequest) {
 		current = reviewRequest.game;
 		moves = reviewRequest.moves;
 		flipped = reviewRequest.orientation === 'black';
 		viewPly = Math.max(0, Math.min(reviewRequest.ply ?? 0, reviewRequest.moves.length));
-	} else if (!reviewToken && browser && location.hash.length > 1) {
+	} else if (!initialReviewToken && browser && location.hash.length > 1) {
 		// Shared link: the whole game state lives in the URL fragment.
 		void openShared(location.hash);
 	}
 
  let localReview=false;
  let sourceGameId=$state('');
- let localReviewError=$state(reviewToken&&!transferredReview?'This review transfer is unavailable in this tab. Open the original game again.':'');
+ let localReviewError=$state(initialReviewToken&&!transferredReview?'This review transfer is unavailable in this tab. Open the original game again.':'');
  let restoredPosition:{ply:number;flipped:boolean}|undefined;
  snapshot({
   id:'review-history-v1',

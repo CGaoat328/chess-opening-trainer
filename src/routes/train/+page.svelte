@@ -53,19 +53,22 @@
 	let sharedElo = false;
 
 	// Arriving from review with a "practice from here" request: start immediately.
-	let practiceToken=$state(browser?new URLSearchParams(location.search).get('handoff')??'':'');
- const transferredPractice=practiceToken?readPractice(practiceToken):null;
- const practiceRequest=practiceToken?transferredPractice:getPractice();
+	// Read the entry token once per mounted workspace. The mutable token only
+ // tracks whether the user subsequently leaves this transferred practice.
+ const initialPracticeToken=browser?new URLSearchParams(location.search).get('handoff')??'':'';
+ let practiceToken=$state(initialPracticeToken);
+ const transferredPractice=initialPracticeToken?readPractice(initialPracticeToken):null;
+ const practiceRequest=initialPracticeToken?transferredPractice:getPractice();
  // Keep an exploratory practice checkpoint separate from the ordinary drill.
  const transferCheckpointKey=trainCheckpointKey+':handoff';
  const checkpointKey=()=>practiceToken?transferCheckpointKey:trainCheckpointKey;
  const sharedEntry=browser&&location.hash.length>1;
  let checkpointReady=$state(false),recoveryError=$state(''),restoredSession=$state(false);
  let alive=true;
-	if (practiceRequest&&!practiceToken) {
+	if (practiceRequest&&!initialPracticeToken) {
 		trainer.practice = practiceRequest;
 		void trainer.start();
-	} else if (sharedEntry&&!practiceToken) {
+	} else if (sharedEntry&&!initialPracticeToken) {
 		// Shared link: the whole practice state lives in the URL fragment.
 		void startShared(location.hash);
 	}

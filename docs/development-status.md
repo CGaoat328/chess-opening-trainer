@@ -64,6 +64,10 @@ Latest combined preflight and storage integration passed on 145bbda; both WebKit
 
 Added [V1 feature inventory](v1-feature-inventory.md) with current-scope product crosswalk, exact-head evidence, all batch dispositions and mandatory next gates. 145bbda preflight passed 845 units (2 skips), 0 errors/10 warnings, 156 competitive browser passes (2 skips), 14 import passes; storage passed. Offline engine/navigation 4/5 and WebKit upgrade failed; full regression shards 2 and 4 failed a stale End-button click in the repeating-line Review test, shard 1 passed and shard 3 remained running at inspection. Corrected that journey to verify the restored final ply, navigate Start then End and retain original popup repetition/8-ply assertions. Latest staged changes remain unvalidated. No physical testing, real imports or deployment. Release HOLD. Return to failed gates; do not block independent safe work or declare implementation equivalent to acceptance.
 
+## Batch 5G — handoff initialization diagnostic cleanup
+
+Exact head 9f6b9c0: preflight job passed (849 unit passes, two benchmark skips, zero errors/10 Svelte warnings); storage integration 20/20; offline saved moves 5/5. Installed upgrade Chromium passed and mobile WebKit again failed to show expected old version 7d7f4e5. Other browser jobs still running at inspection. All ten Svelte warnings concern intentional initial capture of mutable Review/Train handoff tokens. Split immutable entry tokens from mutable session tokens instead of suppressing warnings or adding reactive rereads that could consume another request. No runtime handoff behavior change intended; exact-head rerun required. Do not claim same-route token changes are supported. Stage independently while current acceptance runs finish. Release HOLD; no deployment, sync or production changes.
+
 ## Earlier checkpoints · 14 December 2026
 
 
