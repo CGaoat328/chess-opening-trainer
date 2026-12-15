@@ -58,15 +58,27 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
   await page.getByRole('button',{name:'Engine',exact:true}).click();
   await page.getByLabel('Live evaluation').check();
   await expect(page.locator('.pv strong').first()).toBeVisible({timeout:30000});
-  // Record cache state before navigation. Keep the original failure and trace.
-  const evidence=await page.evaluate(async()=>({
-   controlled:!!navigator.serviceWorker.controller,
-   playRoutes:(await Promise.all((await caches.keys()).map(async name=>
-    (await (await caches.open(name)).keys()).map(r=>new URL(r.url).pathname)
-   ))).flat().filter(path=>/\/play(\/index.html|\/)?$/.test(path))
-  }));
+  // Cache enumeration is diagnostic, not the offline acceptance criterion.
+  // WebKit has thrown an internal error here before reaching Play. Keep that
+  // evidence, but still exercise actual disconnected navigation and persistence.
+  const controlled=await page.evaluate(()=>!!navigator.serviceWorker.controller);
+  expect(controlled).toBe(true);
+  let evidence={controlled};
+  try{
+   const diagnostic=await page.evaluate(async()=>{
+    let timer;
+    try{
+     return await Promise.race([
+      (async()=>({playRoutes:(await Promise.all((await caches.keys()).map(async name=>
+       (await (await caches.open(name)).keys()).map(r=>new URL(r.url).pathname)
+      ))).flat().filter(path=>/\/play(\/index.html|\/)?$/.test(path))}))(),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve({diagnosticError:'Cache enumeration timed out'}),5000);})
+     ]);
+    }finally{clearTimeout(timer);}
+   });
+   evidence={...evidence,...diagnostic};
+  }catch(e){evidence={...evidence,diagnosticError:String(e)};}
   await test.info().attach('offline navigation',{body:JSON.stringify(evidence),contentType:'application/json'});
-  expect(evidence.controlled).toBe(true);
   await page.goto('./play#confirm=checkers',{waitUntil:'domcontentloaded'});
  await expect(page.getByRole('heading',{name:'Confirm game',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Start game',exact:true}).click();

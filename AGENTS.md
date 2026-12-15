@@ -8,6 +8,10 @@ For a material new feature or substantial redesign, consult the applicable secti
 
 For material UX work, compare current rendered behavior and references before editing. Use a reversible prototype or integration branch, capture representative desktop/mobile screenshots, test the whole journey and record what remains unverified. Do not mark a milestone complete just because CI passes. Distinguish owner-stated needs, proposed priorities and owner acceptance; obtain owner review for material scope decisions. Do not add speculative features or new dependencies merely to continue a numbered phase. Release and sync remain separately gated.
 
+## Continuous delivery and UX refinement
+
+Follow the owner's standing methodology: inspect the actual latest state, prioritize usable core workflows, and complete related implementation, validation and documentation checkpoints rather than stopping at recommendations. Prefer small reversible changes, established solutions, useful defaults and automation. If one task is blocked, advance independent work without changing security, costs, user data or production permissions. Keep the [workspace usability standard](docs/workspace-usability.md) current; remove redundant choices before adding new ones. Use one logical destination per task, activity-specific presentation, meaningful visual hierarchy and progressive disclosure. Preserve accessibility, independent modules, original records and release boundaries. Report evidence and remaining blockers accurately.
+
 ## Development
 
 - Use Node 24 and npm with the committed lockfile. Run `npm ci` in a fresh checkout. The postinstall script copies the local Stockfish worker and WASM. Run `npm run dev` for interactive work.

@@ -22,6 +22,14 @@ Profile/More: identity, preferences, backup, optional connections. Do not repeat
 
 Common journeys target: resume 1 action; start using remembered options 2; bot start 2–3; review from result 1; resume practice 1; hint 1; find game 2 + search. Safety confirmations are deliberate. One prominent primary action, smaller secondary visuals with adequate touch targets (aim 44 CSS px on phones), contextual overflow for rare actions, no duplicated clocks or opening assistance during competitive play. Preserve keyboard access and critical notices. Avoid background import/analysis competing with an active clock or engine opponent.
 
+## Device-specific product priorities (owner requirement)
+
+Mobile is primarily for recreational/social play, community, quick games, casual training and lightweight review. Prioritize fast resume, large touch targets, board-first layouts, simple challenges and contacts, clear feedback, offline reliability and minimal configuration.
+
+Desktop is the primary workspace for serious chess, FIDE-oriented tournament practice/administration, deep analysis, repertoire preparation, bulk game importing and analysis, and detailed statistics. Prioritize keyboard/mouse workflows, board and clock visibility, scoresheets, precise time controls, tournament administration and appropriate separation of competitive play from assistance. Use extra screen space for relevant information, not unrelated controls. Actual sanctioned-event use depends on organizer authorization and applicable rules; no claim of FIDE approval or certification.
+
+These are device defaults, not mutually exclusive feature restrictions. Retain access to appropriate advanced mobile tools and recreational desktop play. Game rules and competitive safeguards depend on activity/ruleset, never on device type. Share records, identities and progress through the planned private sync while keeping layout preferences device-specific. Measure mobile casual journeys and desktop competitive/administrative journeys separately. Do not force desktop-density interfaces into mobile or make mobile limitations dictate desktop capabilities.
+
 ## Usability evidence to collect
 Extend existing visual-audit.spec.js rather than duplicate it. Compare actual board edge, controls above fold, total and manual scrolling, layout shifts, duplicate route links in default and expanded states, action count, touch targets, keyboard focus and meaningful contrasts. Test 320x568, iPhone WebKit, desktop and actual iPhone. Track results by exact commit and separate automated results from observed device results. Use synthetic games, never personal data in artifacts.
 

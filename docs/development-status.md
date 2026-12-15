@@ -1,5 +1,17 @@
 # OpenChessTrainer · resume here · 14 December 2026
 
+## Current checkpoint · active game context · 14 December 2026
+
+- PR #41 (head `232fe8f9ed70a5a8e29023f9a5553ed8f58842c4`): Beta preflight [49425219088](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49425219088) completed successfully; 741 unit tests passed/2 skipped, 140 selected browser tests passed/2 skipped, zero type errors, 10 existing warnings, phone preview build passed. Physical-device acceptance remains open. This is selected browser coverage, not a new full regression result.
+- New branch `feature/active-game-context`, based on PR #41: default fit-layout live games use compact global navigation and a closed Game tools disclosure (new game, player names, saved games). Expanded management panels follow disclosure visibility; reset on game changes. Existing clock, save, resume, draw and promotion behavior is not intentionally altered. Legacy layouts and explicit Focus/private-board remain distinct. Added browser assertions and adapted relevant existing journeys. Exact-head tests and visual inspection pending.
+- Next: inspect both preflight and full regression, correct failures, compare desktop/mobile visual artifacts; then consolidate Home navigation and account refresh/sync workflows without introducing duplicate pages. No main/production changes or live cloud writes. Existing stable origin stays intact.
+
+### Active-game regression follow-up
+
+Exact head `a8b3968aa049c2bbf15a0e536c70eee98b30d7f5`: [preflight 49427011954](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49427011954) passed type/unit/build job, but selected browser job failed the same bot-resignation reload journey on both browsers. [Full regression 49427011958](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49427011958) shard 2 passed; shards 1 and 3 reproduced that failure, and shard 4 hit a WebKit internal error while collecting cache diagnostics after disconnected Stockfish startup. The latter never reached the actual offline Play navigation. Neither issue is verified resolved.
+
+Shared browser helper now waits for the restored Play controls or confirmation before deciding whether to open Game tools. All original saved-result, no-resign and no-undo assertions remain. Offline test separately asserts service-worker control, records a bounded best-effort cache listing or diagnostic error, and still requires disconnected navigation, legal checkers moves, reload persistence and subsequent offline routes. No application-source changes in this follow-up. Rerun both full gates on the new head; retain the previous failing evidence and repeat the offline scenario separately if needed. Do not promote until the new checks and physical device acceptance are complete.
+
 ## Quick-play follow-up · staged on separate draft
 
 Added direct Home computer starts for chess (White) and English checkers (Black), both medium and untimed, preserving the existing four quick shortcuts and explicit resume/custom/series/pairing handling. Added standalone clock as a Home destination; omit chess clock from explicitly requested checkers setup. Existing full setup remains available; complete variant-specific setup redesign, screenshot and physical verification remain pending. Tests authored, exact-head results pending. Based on 76d7723; do not merge independently or deploy.

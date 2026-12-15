@@ -1,3 +1,4 @@
+import {openGameManagement} from '../helpers/game-management.js';
 import {test,expect} from '@playwright/test';
 import {writeFile,mkdir} from 'node:fs/promises';
 import {dirname} from 'node:path';
@@ -26,7 +27,7 @@ for(const route of routes){
 test('visual audit: opponent selection and focus mode',async({page},info)=>{
  await startLocalGame(page);
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'New game',exact:true}).click();
+ await openGameManagement(page);await page.getByRole('button',{name:'New game',exact:true}).click();
  await expect(page.getByRole('group',{name:'Choose opponent'})).toBeVisible();
  if(info.project.name==='mobile-webkit')await expect(page.getByRole('group',{name:'Choose opponent'})).toBeInViewport({ratio:0.5});
  await capture(page,info,'game-setup',{top:false});
@@ -37,7 +38,7 @@ test('visual audit: opponent selection and focus mode',async({page},info)=>{
  await capture(page,info,'bot-strength',{top:false});
  await page.getByRole('group',{name:'Chess playing style'}).getByText('Adaptive variety',{exact:true}).scrollIntoViewIfNeeded();
  await capture(page,info,'bot-style',{top:false});
- await page.getByRole('button',{name:'New game',exact:true}).click();
+ await openGameManagement(page);await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByRole('button',{name:'Focus',exact:true}).click();
  await expect(page.getByRole('button',{name:'Exit focus'})).toBeVisible();
  await capture(page,info,'focus-mode');
@@ -53,7 +54,7 @@ test('visual audit: narrow phone board',async({page},info)=>{
  await startLocalGame(page);
  await expect(page.locator('cg-board')).toBeVisible();
  await capture(page,info,'narrow-phone-play');
- await page.getByRole('button',{name:'New game',exact:true}).click();
+ await openGameManagement(page);await page.getByRole('button',{name:'New game',exact:true}).click();
  await expect(page.getByRole('group',{name:'Choose opponent'})).toBeInViewport({ratio:0.5});
  await capture(page,info,'narrow-phone-setup',{top:false});
 });
@@ -182,4 +183,26 @@ test('visual audit: personalized Home shortcuts',async({page},info)=>{
  const target=pinned.getByRole('link',{name:'My repertoire',exact:true});
  await target.click();
  await expect(page).toHaveURL(/\/repertoire\/?$/);
+});
+
+
+
+test('visual audit: active game keeps unrelated controls collapsed and accessible',async({page},info)=>{
+ await startLocalGame(page);
+ const menu=page.locator('details.game-management');
+ await expect(menu).toBeVisible();await expect(menu).not.toHaveAttribute('open','');
+ await expect(page.getByRole('button',{name:'New game',exact:true})).toBeHidden();
+ await expect(page.getByRole('button',{name:'Player names',exact:true})).toBeHidden();
+ await expect(page.getByRole('button',{name:'Saved games',exact:true})).toBeHidden();
+ await expect(page.getByRole('navigation',{name:'Main navigation'})).toBeHidden();
+ await expect(page.getByRole('button',{name:'Main menu'})).toBeVisible();
+ await capture(page,info,'active-game-clean');
+ await page.getByRole('button',{name:'Main menu'}).click();
+ await expect(page.getByRole('navigation',{name:'Main navigation'})).toBeVisible();
+ await page.getByRole('button',{name:'Main menu'}).click();
+ await menu.locator('summary').click();await expect(page.getByRole('button',{name:'New game',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'New game',exact:true}).click();await expect(page.getByRole('group',{name:'Choose opponent'})).toBeVisible();
+ await menu.locator('summary').click();await expect(page.getByRole('group',{name:'Choose opponent'})).toBeHidden();
+ await page.reload();await expect(page.locator('cg-board')).toBeVisible();await expect(menu).not.toHaveAttribute('open','');
+ await expect(page.getByRole('button',{name:'New game',exact:true})).toBeHidden();
 });
