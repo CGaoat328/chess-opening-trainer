@@ -30,6 +30,8 @@ export default defineConfig({
 				runes: ({ filename }) => filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter(),
+			// Reduce simultaneous worker fetches on each offline document load.
+			output: { bundleStrategy: 'single' },
 			alias: { '$lib': 'src/lib' },
 			paths: {
 				base

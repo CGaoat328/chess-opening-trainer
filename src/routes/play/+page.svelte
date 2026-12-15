@@ -280,13 +280,19 @@
   if(clockStarted!==null){if(rules==='tournament')persist();else pauseClock();}
  });
  onDestroy(()=>{cancelBot();if(clockInterval)clearInterval(clockInterval);void engine.releaseWhenIdle();});
+ // Wait for the saved variant before starting the chess index worker.
+ $effect(()=>{
+  if(!ready||catalogue||variant!=='chess'||(!id&&requestedKind==='checkers'))return;
+  let active=true;
+  void loadCatalogue().then(c=>{if(active)catalogue=c;}).catch(()=>{});
+  return()=>{active=false;};
+ });
  onMount(()=>{
   const request=new URLSearchParams(location.search),requestedWhite=request.get('whitePlayer'),requestedBlack=request.get('blackPlayer'),requestedSeries=request.get('series'),requestedPairing=request.get('pairing');
   const fragment=new URLSearchParams(location.hash.slice(1)),requestedFen=fragment.get('fen'),requestedCheckers=fragment.get('checkers');
   window.addEventListener('focus',refreshProfiles);
   const visibility=()=>{if(rules==='tournament'){if(document.hidden&&clockStarted!==null)persist();else if(!document.hidden){clockTick++;expireClock();}}else if(document.hidden)pauseClock();};document.addEventListener('visibilitychange',visibility);
   clockInterval=setInterval(()=>{if(clockStarted!==null){clockTick++;expireClock();const now=clockNow();if(clockStarted!==null&&!busy&&!saveFailed&&now-lastCheckpoint>=5000){lastCheckpoint=now;persist();}}},200);
-  void loadCatalogue().then(c=>catalogue=c).catch(()=>{});
   const autoResume=!requestedFen&&!requestedCheckers&&!requestedWhite&&!requestedBlack
    &&!request.has('pairing')&&!request.has('series')&&!fragment.has('start')&&!fragment.has('resume')&&!fragment.has('setup')&&!fragment.has('confirm');
   let alive=true;
