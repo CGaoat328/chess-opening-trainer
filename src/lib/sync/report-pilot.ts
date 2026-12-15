@@ -3,9 +3,9 @@
 // the repertoire or game transport. No hosted report transport is enabled.
 import type {Game} from '$lib/personal-history/history';
 import {reportId,VERSION,type SavedReport,type Quality} from '$lib/bulk-analysis/model';
-import {encodeReport,planReportDownload} from './report-record';
-import {stage,listAcknowledged,indexedOutbox} from './outbox';
-import type {Snapshot} from './protocol';
+import {encodeReport,decodeReport,planReportDownload} from './report-record';
+import {stage,acknowledgedPage,projectionSelection} from './outbox';
+import {keyOf,sameValue,type Snapshot} from './protocol';
 export function reportScope(ownerScope:string){
  if(!ownerScope||ownerScope.length>480)throw Error('Invalid authenticated owner scope');
  return 'reports-v1|'+ownerScope;
@@ -24,19 +24,44 @@ export async function queueReport(ownerScope:string,report:SavedReport,original:
 export async function previewReportPage(ownerScope:string,after:string|null,
  readGame:(id:string)=>Promise<Game|undefined>,readReport:(id:string)=>Promise<SavedReport|undefined>){
  const scope=reportScope(ownerScope);
- const remote=await listAcknowledged(scope);
- const pending=await indexedOutbox.list(scope);
- const blocked=new Set(pending.map(row=>row.mutation.id));
- if(pending.some(row=>row.mutation.kind!=='report'))throw Error('Unexpected report mutation kind');
- // Bound validation work; a paginated IndexedDB cursor is still needed for
- // very large projection stores. This scan does not imply a consistent server snapshot.
- const page=remote.filter(row=>after===null||row.id>after).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).slice(0,10);
+ const page=await acknowledgedPage(scope,after,10);
+ const selection=await projectionSelection(scope,page.rows.map(keyOf));
  const plans=[];
- for(const row of page){
+ for(const entry of selection){
+  const row=entry.snapshot;
+  if(!row)continue;
   const id=originalId(row);
-  if(blocked.has(row.id)){plans.push({status:'pending' as const,id:row.id});continue;}
+  if(entry.pending){plans.push({status:'pending' as const,id:row.id});continue;}
   if(row.value.deleted){plans.push(await planReportDownload(row,undefined));continue;}
   plans.push(await planReportDownload(row,await readGame(id),await readReport(row.id)));
  }
- return {plans,cursor:page.length===10?page[9].id:null};
+ return {plans,cursor:page.cursor};
+}
+
+// An authenticated UI must provide explicit selection and a current session
+// guard. The insert adapter revalidates originals under the restore lock.
+export async function applySelectedReportDownloads(
+ ownerScope:string,selected:readonly Snapshot[],authorized:()=>boolean,
+ readGame:(id:string)=>Promise<Game|undefined>,
+ insert:(items:SavedReport[],authorized:()=>boolean)=>Promise<{added:string[];existing:string[]}>
+){
+ const scope=reportScope(ownerScope);
+ if(!authorized()||!navigator.locks)throw Error('Coordinated authorized report download required');
+ if(!selected.length||selected.length>10||new Set(selected.map(keyOf)).size!==selected.length)throw Error('Select 1–10 distinct reports');
+ return navigator.locks.request('oct-report-download:'+scope,{ifAvailable:true},async lock=>{
+  if(!lock||!authorized())throw Error('Report download unavailable');
+  const current=await projectionSelection(scope,selected.map(keyOf));
+  const reports:SavedReport[]=[];
+  for(const [i,expected] of selected.entries()){
+   const entry=current[i],row=entry?.snapshot;
+   if(!row||entry.pending||keyOf(row)!==keyOf(expected)||row.revision!==expected.revision||!sameValue(row.value,expected.value)||row.value.deleted)throw Error('Report projection changed. Review downloads again.');
+   const game=await readGame(originalId(row));
+   if(!game)throw Error('Matching original game required');
+   const item=await decodeReport(row.id,row.value,game);
+   if(!item)throw Error('Deleted report cannot be downloaded');
+   reports.push(item);
+  }
+  if(!authorized())throw Error('Report download authorization expired');
+  return insert(reports,authorized);
+ });
 }

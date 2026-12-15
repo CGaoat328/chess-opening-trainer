@@ -137,3 +137,29 @@ export async function inspectPending(scope:string,m:Mutation,remote:Snapshot){
   };
  });
 }
+
+
+// Bounded primary-key scan over a single owner/kind namespace. The opaque
+// cursor is the stored composite-key suffix, not a remote server cursor.
+export async function acknowledgedPage(scope:string,after:string|null,limit=10){
+ if(!scope||scope.length>512||!Number.isInteger(limit)||limit<1||limit>25||after!==null&&(!after||after.length>2048||after>='\uffff'))throw Error('Invalid projection page');
+ return tx<{rows:Snapshot[];cursor:string|null}>('readonly',(_s,set,a)=>{
+  const q=a.getAll(IDBKeyRange.bound([scope,after??''],[scope,'\uffff'],after!==null,false),limit+1);
+  q.onsuccess=()=>{
+   const rows=q.result as Acknowledged[],page=rows.slice(0,limit);
+   set({rows:page.map(r=>r.snapshot),cursor:rows.length>limit?page[page.length-1].key:null});
+  };
+ });
+}
+export async function projectionSelection(scope:string,keys:string[]){
+ if(!scope||scope.length>512||keys.length>25||new Set(keys).size!==keys.length||keys.some(k=>!k||k.length>2048))throw Error('Invalid projection selection');
+ return tx<{key:string;snapshot?:Snapshot;pending:boolean}[]>('readonly',(s,set,a)=>{
+  const rows=keys.map(key=>({key,pending:false} as {key:string;snapshot?:Snapshot;pending:boolean}));
+  set(rows);
+  for(const row of rows){
+   const q=a.get([scope,row.key]),p=s.getKey([scope,row.key]);
+   q.onsuccess=()=>{row.snapshot=(q.result as Acknowledged|undefined)?.snapshot;};
+   p.onsuccess=()=>{row.pending=p.result!==undefined;};
+  }
+ });
+}
