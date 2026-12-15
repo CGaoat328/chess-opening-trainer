@@ -2314,3 +2314,52 @@ test('automatic history refresh requires opt-in and only updates previously impo
  await page.getByText('Automatic history updates',{exact:true}).click();
  await expect(page.getByRole('checkbox',{name:'Automatically refresh previously imported accounts'})).not.toBeChecked();
 });
+
+
+test('analytics outcome evidence follows verified reports and current filters',async({page})=>{
+ const {createHash}=await import('node:crypto');
+ const {Chess}=await import('chess.js');
+ const games=[],reports=[];
+ for(const [id,result,cp,quality,date] of [
+  ['synthetic-comeback','1-0',-250,'best','2026.12.01'],
+  ['synthetic-lost','0-1',250,'blunder','2026.12.02'],
+  ['synthetic-saved-draw','1/2-1/2',-300,'good','2025.12.03']
+ ]){
+  const chess=new Chess();chess.setHeader('White','AnalyticsWhite');chess.setHeader('Black','AnalyticsBlack');chess.setHeader('Date',date);chess.setHeader('Event',id);
+  const move=chess.move('e4');chess.setHeader('Result',result);const pgn=chess.pgn();
+  games.push({id,source:'pgn',pgn,white:'AnalyticsWhite',black:'AnalyticsBlack',result,date,opening:'',eco:'',url:'',importedAt:1});
+  const accuracy=quality==='blunder'?10:100;
+  reports.push({id:JSON.stringify([id,100,1]),gameId:id,signature:createHash('sha256').update(pgn).digest('hex'),quality:100,version:1,completedAt:1,
+   moves:[{san:move.san,uci:'e2e4',fenBefore:move.before,fenAfter:move.after}],
+   report:{evals:[{cp,bestUci:'e2e4',pv:['e2e4']},{cp:0,bestUci:'e7e5',pv:['e7e5']}],moves:[{ply:0,san:'e4',quality,accuracy,winPctAfter:50}],accuracy:{white:accuracy,black:0},counts:{white:{[quality]:1},black:{}}}});
+ }
+ await go(page,'backup');
+ await page.locator('input[type=file]').setInputFiles({name:'analytics.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'personal-chess-backup',version:1,createdAt:new Date().toISOString(),accounts:'pgn:AnalyticsWhite',games,reports,progress:[],repertoire:[]}))});
+ await page.getByRole('button',{name:'Preview merge',exact:true}).click();
+ await page.getByRole('button',{name:'Merge into this device',exact:true}).click();
+ await expect(page.getByText(/Restored 3 games/)).toBeVisible();
+ await go(page,'statistics');
+ await page.getByRole('button',{name:'Load saved analysis',exact:true}).click();
+ await expect(page.getByText('Saved analysis verified against original game records.',{exact:true})).toBeVisible();
+ await page.getByText('Move quality · 1 serious errors',{exact:true}).click();
+ for(const grade of ['Best','Good','Blunders'])await expect(page.getByRole('progressbar',{name:grade,exact:true})).toHaveAttribute('value','1');
+ for(const [label,id] of [['Wins from disadvantage','synthetic-comeback'],['Losses from advantage','synthetic-lost'],['Draws from disadvantage','synthetic-saved-draw']]){
+  const button=page.getByRole('button',{name:new RegExp(label)});
+  await expect(button.locator('strong')).toHaveText('1');
+  await button.click();
+  const evidence=page.getByRole('region',{name:'Outcome game evidence'});
+  const link=evidence.getByRole('link',{name:/Review position/});
+  await expect(link).toHaveCount(1);
+  const url=new URL(await link.getAttribute('href'),page.url());
+  expect(url.searchParams.get('game')).toBe(id);
+  expect(url.searchParams.get('ply')).toBe('0');
+  expect(url.searchParams.get('fen')).toBe(reports.find(r=>r.gameId===id).moves[0].fenBefore);
+  expect(url.searchParams.get('side')).toBe('white');
+ }
+ await page.getByLabel('Year',{exact:true}).selectOption('2026');
+ await expect(page.getByRole('button',{name:/Draws from disadvantage/}).locator('strong')).toHaveText('0');
+ await expect(page.getByRole('region',{name:'Outcome game evidence'}).getByText('No matching games in the current results.')).toBeVisible();
+ await page.getByRole('button',{name:/Wins from disadvantage/}).click();
+ await page.getByRole('region',{name:'Outcome game evidence'}).getByRole('link',{name:/Review position/}).click();
+ await expect(page.getByText('0 plies',{exact:true})).toBeVisible();
+});
