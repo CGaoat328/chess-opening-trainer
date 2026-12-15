@@ -14,23 +14,41 @@ export async function connectLibraryReader(config:CloudConfig,token:string,owner
  const url=origin(config);
  if(!uuid.test(owner)||!token||!authorized())throw Error('Current authenticated session required');
  const headers={apikey:config.publishableKey,Authorization:'Bearer '+token};
- async function get(path:string){
+ async function get(path:string,maxBytes:number){
   if(!authorized())throw Error('Library session expired');
   const response=await request(url+path,{method:'GET',headers,cache:'no-store',redirect:'error'});
-  if(!authorized())throw Error('Library session expired');
-  if(!response.ok)throw Error('Private library read failed ('+response.status+')');
-  const data:unknown=await response.json();
-  if(!authorized())throw Error('Library session expired');
-  return data;
+  // Bound decoded bytes before JSON parsing, including chunked responses.
+  const reader=response.body?.getReader();
+  try{
+   if(!authorized())throw Error('Library session expired');
+   if(!response.ok)throw Error('Private library read failed ('+response.status+')');
+   if(!reader)throw Error('Missing library response');
+   const decoder=new TextDecoder('utf-8',{fatal:true});
+   let bytes=0,text='';
+   for(;;){
+    const chunk=await reader.read();
+    if(!authorized())throw Error('Library session expired');
+    if(chunk.done)break;
+    bytes+=chunk.value.byteLength;
+    if(bytes>maxBytes)throw Error('Library response exceeds size limit');
+    text+=decoder.decode(chunk.value,{stream:true});
+   }
+   return JSON.parse(text+decoder.decode()) as unknown;
+  }finally{
+   if(reader){
+    void reader.cancel().catch(()=>{});
+    reader.releaseLock();
+   }
+  }
  }
- const identity=await get('/auth/v1/user');
+ const identity=await get('/auth/v1/user',256*1024);
  if(!identity||typeof identity!=='object'||!('id' in identity)||identity.id!==owner||('is_anonymous' in identity&&identity.is_anonymous===true))throw Error('Wrong or anonymous cloud account');
  const scope=url+'|'+owner;
  return {scope,async pull(kind:LibraryKind,after:string|null,limit=10){
   if(kind!=='game'&&kind!=='report'||!Number.isInteger(limit)||limit<1||limit>10||after!==null&&(!after||after.length>512))throw Error('Invalid library page');
   const params=new URLSearchParams({select:'owner_id,kind,record_id,revision,deleted,payload',owner_id:'eq.'+owner,kind:'eq.'+kind,order:'record_id.asc',limit:String(limit)});
   if(after!==null)params.set('record_id','gt.'+JSON.stringify(after));
-  const data=await get('/rest/v1/chess_sync_records?'+params);
+  const data=await get('/rest/v1/chess_sync_records?'+params,limit*(2*MAX_BYTES+8192));
   if(!Array.isArray(data)||data.length>limit)throw Error('Invalid library response');
   const seen=new Set<string>();
   const rows:Snapshot[]=[];
