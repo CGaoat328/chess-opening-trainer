@@ -1,0 +1,36 @@
+name: Gameplay workspace A1
+on:
+  push:
+    branches: [feature/gameplay-workspace-a1]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BASE_PATH: /chess-opening-trainer
+      VITE_CHESS_SYNC_PILOT: '0'
+      VITE_CHESS_CLOUD_URL: ''
+      VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npm install --prefix browser-tests --no-package-lock --ignore-scripts
+      - run: npm --prefix browser-tests exec -- playwright install --with-deps chromium webkit
+      - run: npm --prefix browser-tests test -- gameplay-workspace-a1.spec.js checkers.spec.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gameplay-workspace-a1-browser-report
+          path: browser-tests/playwright-report/
+          if-no-files-found: ignore

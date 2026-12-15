@@ -1,0 +1,3 @@
+# Batch A1 — shared workspace foundation
+
+This draft is intentionally narrow: reuse the existing PlayerStrip for checkers, track actual Black/White turn and orientation independently, preserve privacy labels and board styling. Align strips with the existing checkers board dimensions. Do not change rules, persistence, clocks, themes, or settings. The default fit layout is retained. The persistent setup/active/results workspace and further responsive refinements remain later A slices after baseline review. This branch is based on the QA snapshot, not a production release. The added browser regression checks local turn, flip, resize and reload. Validation is pending; no merge or deployment.
