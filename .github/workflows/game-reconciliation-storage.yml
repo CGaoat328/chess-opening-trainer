@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/verified-report-reconciliation
+      - feature/private-library-read-and-analysis-workspace
   workflow_dispatch:
 permissions:
   contents: read
