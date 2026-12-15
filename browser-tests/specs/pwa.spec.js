@@ -362,15 +362,19 @@ test('an opaque worker script error recovers automatically with a real evaluatio
   window.Worker=class extends NativeWorker{
    constructor(url,options){
     super(url,options);
-    if(String(url).includes('stockfish')&&++window.stockfishStarts===1){
+    if(String(url).startsWith('blob:')&&String(url).includes('#blob'))window.usedInstalledEngine=true;
+    if((String(url).includes('stockfish')||window.usedInstalledEngine)&&++window.stockfishStarts===1){
      queueMicrotask(()=>this.dispatchEvent(new Event('error')));
     }
    }
   };
  });
  await page.goto('./analysis');
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  await page.getByRole('button',{name:'Engine',exact:true}).click();
  await page.getByLabel('Live evaluation').check();
  await expect(page.locator('.pv strong').first()).toBeVisible({timeout:45000});
  expect(await page.evaluate(()=>window.stockfishStarts)).toBe(2);
+ expect(await page.evaluate(()=>window.usedInstalledEngine)).toBe(true);
 });
