@@ -127,6 +127,11 @@ test('temporary database disconnect retries once and a lasting outage remains vi
  await click('Square 17');
  await expect(page.getByText(/Save failed. Keep this tab/)).toBeVisible();
  expect(await page.evaluate(()=>window.failures)).toBe(1);
+ let warning='';
+ page.once('dialog',async dialog=>{warning=dialog.message();await dialog.dismiss();});
+ await page.getByRole('link',{name:'OpenChessTrainer home'}).click();
+ await expect.poll(()=>warning).toContain('unsaved changes');
+ await expect(page.getByRole('button',{name:'Retry save'})).toBeVisible();
  const pendingDownload=page.waitForEvent('download');
  await page.getByRole('button',{name:'Download unsaved PDN'}).click();
  const file=await pendingDownload;
@@ -400,4 +405,22 @@ test('disconnected app recovers from an opaque worker script error with a real e
  await expect(page.locator('.pv strong').first()).toBeVisible({timeout:45000});
  expect(await page.evaluate(()=>window.stockfishStarts)).toBe(2);
  expect(await page.evaluate(()=>window.usedInstalledEngine)).toBe(true);
+});
+
+test('rapid document revisits share the automatic update cooldown but allow manual checks',async({page})=>{
+ await page.addInitScript(()=>{
+  const update=ServiceWorkerRegistration.prototype.update;
+  ServiceWorkerRegistration.prototype.update=function(){
+   window.explicitUpdates=(window.explicitUpdates||0)+1;
+   return update.call(this);
+  };
+ });
+ await page.goto('./');
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
+ await expect.poll(()=>page.evaluate(()=>window.explicitUpdates)).toBe(1);
+ await page.reload();
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible();
+ await page.getByText('App updates',{exact:true}).click();
+ await page.getByRole('button',{name:'Check for updates',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>window.explicitUpdates)).toBe(1);
 });

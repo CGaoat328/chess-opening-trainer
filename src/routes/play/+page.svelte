@@ -257,7 +257,13 @@
  if(clock&&rules==='tournament'&&g.result==='*'&&!finished){const stamp=next.getHeaders().ClockRunningAt;if(stamp&&stamp!=='-'){const now=Date.now(),elapsed=restoreElapsed(stamp,now);if(elapsed===null){message='Clock checkpoint is invalid or the device time changed. Arbiter review required; clock paused.';}else{clockStarted=now-elapsed;lastCheckpoint=now;clockTick++;syncChess();expireClock();}}}
  if(runBot)scheduleBot();else if(computerTurn())botError='Computer move paused while setting up a new game.';}catch(e){message=String(e);}}
  function undo(){if(variant==='chess'&&!permissions.undo)return;if(clock||recordedEnd||(series||tournament)&&finished)return;if(variant==='chess'&&(resigned||!chess.history().length)||variant==='checkers'&&!paths.length)return;cancelBot();if(variant==='chess'){chessOffer=undefined;claimMove='';claimNotice='';chess.undo();if(mode==='computer'&&computerTurn()&&chess.history().length)chess.undo();promotion=null;syncChess();}else{prefix=[];drawOffer=undefined;drawReason='';paths=paths.slice(0,-1);checkers=replay(paths,checkersRoot).at(-1)!;if(mode==='computer'&&computerTurn()&&paths.length){paths=paths.slice(0,-1);checkers=replay(paths,checkersRoot).at(-1)!;}}persist();scheduleBot();}
- beforeNavigate(()=>{if(clockStarted!==null){if(rules==='tournament')persist();else pauseClock();}});
+ beforeNavigate(({willUnload,cancel})=>{
+  if(willUnload&&(pendingSaves||saveFailed)){cancel();return;}
+  if(saveFailed&&!window.confirm('This game has unsaved changes. Leave without saving them?')){
+   cancel();return;
+  }
+  if(clockStarted!==null){if(rules==='tournament')persist();else pauseClock();}
+ });
  onDestroy(()=>{cancelBot();if(clockInterval)clearInterval(clockInterval);});
  onMount(()=>{
   const request=new URLSearchParams(location.search),requestedWhite=request.get('whitePlayer'),requestedBlack=request.get('blackPlayer'),requestedSeries=request.get('series'),requestedPairing=request.get('pairing');

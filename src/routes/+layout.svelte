@@ -47,13 +47,21 @@
 		const refresh = () => { online = navigator.onLine; offlineReady = !!navigator.serviceWorker?.controller; };
   let alive=true,registration:ServiceWorkerRegistration|undefined,installing:ServiceWorker|null=null;
   try{autoCheck=localStorage.getItem(updatePreferenceKey)!=='0';}catch{/* storage unavailable */}
+  // Navigation already checks the worker. Avoid redundant explicit checks
+  // on each document load, especially while a disconnected tab is recovering.
+  const attemptKey='oct.worker-check:'+base;
   let lastAttempt=0;
+  try{
+   const stamp=Number(sessionStorage.getItem(attemptKey));
+   if(stamp>0&&stamp<=Date.now())lastAttempt=stamp;
+  }catch{/* Private browsing may deny tab storage. */}
   const inspectUpdate=()=>{if(alive){updateWaiting=!!registration?.waiting;updateInstalling=!!registration?.installing;}};
   checkUpdates=async()=>{
    if(!alive||checking)return;
    if(!navigator.onLine){updateMessage='Offline — reconnect to check for updates.';return;}
    if(!registration){updateMessage='Offline installation is still being prepared. Try again shortly.';return;}
    checking=true;updateMessage='Checking for updates…';lastAttempt=Date.now();
+   try{sessionStorage.setItem(attemptKey,String(lastAttempt));}catch{/* Use the in-memory timer. */}
    try{
     await registration.update();
     if(!alive)return;
