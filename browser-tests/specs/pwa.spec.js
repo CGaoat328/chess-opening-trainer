@@ -275,7 +275,7 @@ test('new move clears the previous saved receipt until its own transaction commi
  try{
   await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
   await page.getByRole('button',{name:'Square 13',exact:true}).click();
-  await expect(page.getByText('Saving on this device…',{exact:true})).toBeVisible();
+  await expect(page.getByText('Saving…',{exact:true})).toBeVisible();
   await expect(page.getByText('Saved on this device.',{exact:true})).toHaveCount(0);
  }finally{await page.evaluate(()=>window.testReleaseSave?.());}
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
