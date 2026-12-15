@@ -24,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          path: upgrade-harness
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -39,6 +40,9 @@ jobs:
         with:
           node-version: '26'
           cache: npm
+          cache-dependency-path: |
+            upgrade-old/package-lock.json
+            upgrade-next/package-lock.json
       - name: Build both pinned versions with preview-only configuration
         run: |
           for dir in upgrade-old upgrade-next; do
@@ -48,9 +52,9 @@ jobs:
           test "$(git -C upgrade-old rev-parse HEAD)" = "$UPGRADE_OLD_SHA"
           test "$(git -C upgrade-next rev-parse HEAD)" = "$UPGRADE_NEXT_SHA"
       - run: npm install --no-package-lock --ignore-scripts
-        working-directory: browser-tests
+        working-directory: upgrade-harness/browser-tests
       - name: Upgrade, rollback and re-upgrade disposable browser origins
-        working-directory: browser-tests
+        working-directory: upgrade-harness/browser-tests
         run: |
           export UPGRADE_OLD_DIR="$GITHUB_WORKSPACE/upgrade-old"
           export UPGRADE_NEXT_DIR="$GITHUB_WORKSPACE/upgrade-next"
@@ -60,7 +64,7 @@ jobs:
         with:
           name: v1-upgrade-acceptance-${{ github.run_id }}
           path: |
-            browser-tests/playwright-report/
-            browser-tests/test-results/
+            upgrade-harness/browser-tests/playwright-report/
+            upgrade-harness/browser-tests/test-results/
           if-no-files-found: warn
           retention-days: 7
