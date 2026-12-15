@@ -50,3 +50,19 @@ describe('verified engine performance',()=>{
   expect(m.lostAdvantageGames).toHaveLength(0);
  });
 });
+
+describe('saved draws',()=>{
+ it('lists a drawn game from the first observed own-turn disadvantage once, not as a comeback win',()=>{
+  const rows=indexLibrary([game('draw',{result:'1/2-1/2'}),game('draw',{result:'1/2-1/2'}),game('unknown',{result:'*'})],accounts);
+  const m=engineMetrics(rows,[sample('draw'),sample('unknown')],100);
+  expect(m.savedDrawGames).toEqual([expect.objectContaining({gameId:'draw',ply:2,fen:moves[2].fenBefore,side:'white',result:'draw'})]);
+  expect(m.comebackGames).toHaveLength(0);
+  expect(m.disadvantage.draws).toBe(1);
+  expect(m.recovery).toBe(1);
+ });
+ it('identifies a Black disadvantage from White-normalized engine scores',()=>{
+  const rows=indexLibrary([game('draw',{white:'Other',black:'Me',result:'1/2-1/2'})],accounts);
+  const r=sample('draw');r.report.evals[1]={cp:250,bestUci:'e7e5',pv:[]};
+  expect(engineMetrics(rows,[r],100).savedDrawGames).toEqual([expect.objectContaining({gameId:'draw',side:'black',ply:1,result:'draw'})]);
+ });
+});
