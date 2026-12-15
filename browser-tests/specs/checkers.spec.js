@@ -9,7 +9,7 @@ test('local checkers exports dated PDN for another library and scoped result fil
  await page.getByRole('button',{name:'Square 13',exact:true}).click();
  await expect(page.getByText('1 recorded turns')).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'New game',exact:true}).click();
+ await openGameManagement(page);await page.getByRole('button',{name:'New game',exact:true}).click();
  await page.getByRole('link',{name:'Game library',exact:true}).click();
  await expect(page.getByRole('button',{name:'Update history',exact:true})).toBeHidden();
  const pending=page.waitForEvent('download');
@@ -65,7 +65,7 @@ test('a pending offer survives reload and an agreed draw can be undone',async({p
  await page.getByRole('button',{name:'Accept draw'}).click();
  await expect(page.getByLabel('Game result').getByText('Draw agreed',{exact:true})).toBeVisible();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Saved games',exact:true}).click();
+ await openGameManagement(page);await page.getByRole('button',{name:'Saved games',exact:true}).click();
  await page.locator('.saved').filter({hasText:'1/2-1/2'}).click();
  await expect(page.getByText('Game ended: 1/2-1/2')).toBeVisible();
  await page.getByRole('button',{name:'Undo turn'}).click();
@@ -92,3 +92,5 @@ test('White-to-move PDN numbering follows the setup side',async({page})=>{
  await page.locator('.game').click();
  await expect(page.locator('.notation button')).toHaveText(['1... 32-28','2. 1-5']);
 });
+
+async function openGameManagement(page){const menu=page.locator('details.game-management');if(await menu.count()&&!(await menu.getAttribute('open')!==null))await menu.locator('summary').click();}
