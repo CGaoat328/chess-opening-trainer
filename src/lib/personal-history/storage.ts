@@ -12,11 +12,14 @@ async function saveGamesLocked(games:Game[]):Promise<number>{if(!games.length)re
 export async function readGames():Promise<Game[]>{const db=await openDb();try{return await new Promise<Game[]>((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').getAll();req.onsuccess=()=>resolve((req.result as Game[]).sort((a,b)=>b.date.replaceAll('.','-').localeCompare(a.date.replaceAll('.','-'))||b.importedAt-a.importedAt));req.onerror=()=>reject(req.error);});}finally{db.close();}}
 // Retry only idempotent local-game operations. A transient WebKit server
 // disconnect can happen before or after commit. Reopen under the same lock.
+export function transientGameConnectionError(error:unknown){
+ return error instanceof DOMException&&(error.name==='UnknownError'||error.name==='InvalidStateError'&&/database connection is closing/i.test(error.message));
+}
 async function reconnect<T>(operation:()=>Promise<T>,delays:readonly number[]=[250]){
  for(let attempt=0;;attempt++){
   try{return await operation();}
   catch(error){
-   if(!(error instanceof DOMException)||error.name!=='UnknownError'||attempt>=delays.length)throw error;
+   if(!transientGameConnectionError(error)||attempt>=delays.length)throw error;
    await new Promise(resolve=>setTimeout(resolve,delays[attempt]));
   }
  }
