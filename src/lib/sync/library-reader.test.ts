@@ -57,3 +57,28 @@ describe('private library read transport',()=>{
   await expect(verifyLibraryReportPage([row],async()=>game)).rejects.toThrow();
  });
 });
+
+it('stops an oversized chunked identity before parsing or reading private records',async()=>{
+ const cancel=vi.fn();
+ const body=new ReadableStream<Uint8Array>({
+  start(controller){controller.enqueue(new Uint8Array(256*1024));controller.enqueue(new Uint8Array(1));},
+  cancel
+ });
+ const request=vi.fn<typeof fetch>().mockResolvedValue(new Response(body));
+ await expect(connectLibraryReader(config,'token',owner,()=>true,request)).rejects.toThrow('size limit');
+ expect(cancel).toHaveBeenCalledOnce();
+ expect(request).toHaveBeenCalledOnce();
+});
+
+it('drops a pending page when the synthetic account changes mid-stream',async()=>{
+ let active=owner;
+ const cancel=vi.fn();
+ const body=new ReadableStream<Uint8Array>({
+  pull(controller){active=other;controller.enqueue(new TextEncoder().encode('[]'));},
+  cancel
+ },{highWaterMark:0});
+ const request=vi.fn<typeof fetch>().mockResolvedValueOnce(response({id:owner})).mockResolvedValueOnce(new Response(body));
+ const reader=await connectLibraryReader(config,'token',owner,()=>active===owner,request);
+ await expect(reader.pull('game',null)).rejects.toThrow('session expired');
+ expect(cancel).toHaveBeenCalledOnce();
+});

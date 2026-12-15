@@ -127,6 +127,13 @@ test('temporary database disconnect retries once and a lasting outage remains vi
  await click('Square 17');
  await expect(page.getByText(/Save failed. Keep this tab/)).toBeVisible();
  expect(await page.evaluate(()=>window.failures)).toBe(1);
+ const pendingDownload=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download unsaved PDN'}).click();
+ const file=await pendingDownload;
+ expect(file.suggestedFilename()).toBe('unsaved-game.pdn');
+ const notation=await (await import('node:fs/promises')).readFile(await file.path(),'utf8');
+ expect(notation).toContain('9-13 21-17');
+ await expect(page.getByText(/Save failed. Keep this tab/)).toBeVisible();
  await page.evaluate(()=>window.failures=0);
  await click('Retry save');
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
@@ -233,4 +240,158 @@ test('transient database server disconnect during startup recovers the original 
  expect(await page.evaluate(()=>sessionStorage.getItem('test.startup-disconnect'))).toBe('0');
  await page.goto('./my-games');
  await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+});
+
+
+test('closing database connection during startup is retried without replacing the saved game',async({page})=>{
+ await page.goto('./play#confirm=checkers');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+ await page.getByRole('button',{name:'Square 13',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.addInitScript(()=>{
+  const transaction=IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction=function(...args){
+   const remaining=Number(sessionStorage.getItem('test.closing-connection'));
+   if(this.name==='personal-chess-history'&&remaining>0){
+    sessionStorage.setItem('test.closing-connection',String(remaining-1));
+    throw new DOMException('The database connection is closing.','InvalidStateError');
+   }
+   return transaction.apply(this,args);
+  };
+ });
+ await page.evaluate(()=>sessionStorage.setItem('test.closing-connection','2'));
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>sessionStorage.getItem('test.closing-connection'))).toBe('0');
+ await page.goto('./my-games');
+ await expect(page.getByText('1 games saved',{exact:true})).toBeVisible();
+});
+
+test('new move clears the previous saved receipt until its own transaction commits',async({page})=>{
+ await page.goto('./play#confirm=checkers');
+ test.skip(!await page.evaluate(()=>!!navigator.locks),'Test uses the same lock as the game save transaction.');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.evaluate(()=>new Promise(resolve=>{
+  void navigator.locks.request('oct-restore-v1',()=>new Promise(release=>{
+   window.testReleaseSave=release;resolve(true);
+  }));
+ }));
+ try{
+  await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+  await page.getByRole('button',{name:'Square 13',exact:true}).click();
+  await expect(page.getByText('Saving…',{exact:true})).toBeVisible();
+  await expect(page.getByText('Saved on this device.',{exact:true})).toHaveCount(0);
+ }finally{await page.evaluate(()=>window.testReleaseSave?.());}
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+});
+
+
+test('analysis retries a failed Stockfish startup at the same position',async({page})=>{
+ await page.addInitScript(()=>{
+  const NativeWorker=window.Worker;
+  let remaining=1;
+  window.Worker=class extends NativeWorker{
+   constructor(url,options){
+    if(String(url).includes('stockfish')&&remaining-->0)throw new DOMException('Synthetic worker startup failure','NetworkError');
+    super(url,options);
+   }
+  };
+ });
+ await page.goto('./analysis');
+ await page.getByRole('button',{name:'Engine',exact:true}).click();
+ await page.getByLabel('Live evaluation').check();
+ await expect(page.getByText(/Synthetic worker startup failure/)).toBeVisible();
+ await page.getByRole('button',{name:'Retry evaluation',exact:true}).click();
+ await expect(page.locator('.pv strong').first()).toBeVisible({timeout:45000});
+ await expect(page.getByRole('button',{name:'Retry evaluation',exact:true})).toHaveCount(0);
+});
+
+test('an aborted local write after put success is never acknowledged and can be retried',async({page})=>{
+ await page.goto('./play#confirm=checkers');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ const receipt=page.getByText('Saved on this device.',{exact:true});
+ await expect(receipt).toBeVisible();
+ await page.evaluate(()=>{
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(...args){
+   const request=put.apply(this,args);
+   if(this.name==='games'&&this.transaction.db.name==='personal-chess-history'){
+    IDBObjectStore.prototype.put=put;
+    request.addEventListener('success',()=>this.transaction.abort());
+   }
+   return request;
+  };
+ });
+ await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+ await page.getByRole('button',{name:'Square 13',exact:true}).click();
+ await expect(page.getByText(/Save failed. Keep this tab/)).toBeVisible();
+ await expect(receipt).toHaveCount(0);
+ await page.getByRole('button',{name:'Retry save'}).click();
+ await expect(receipt).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+});
+
+test('a WebKit database server restart spanning three write attempts preserves the move',async({page})=>{
+ await page.goto('./play#confirm=checkers');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ const saved=page.getByText('Saved on this device.',{exact:true});
+ await expect(saved).toBeVisible();
+ await page.evaluate(()=>{
+  const transaction=IDBDatabase.prototype.transaction;
+  window.failedGameWrites=0;
+  IDBDatabase.prototype.transaction=function(...args){
+   if(this.name==='personal-chess-history'&&args[1]==='readwrite'&&window.failedGameWrites<3){
+    window.failedGameWrites++;
+    throw new DOMException('Connection to Indexed Database server lost. Refresh the page to try again','UnknownError');
+   }
+   return transaction.apply(this,args);
+  };
+ });
+ await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+ await page.getByRole('button',{name:'Square 13',exact:true}).click();
+ await expect(page.getByText('Saving…',{exact:true})).toBeVisible();
+ await expect(saved).toBeVisible();
+ expect(await page.evaluate(()=>window.failedGameWrites)).toBe(3);
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+});
+
+test('disconnected app recovers from an opaque worker script error with a real evaluation',async({page,request,baseURL})=>{
+ await page.addInitScript(()=>{
+  const NativeWorker=window.Worker;
+  window.stockfishStarts=0;
+  const nativeFetch=window.fetch;
+  window.fetch=(input,options)=>{
+   if(String(input instanceof Request?input.url:input).includes('/stockfish/')){
+    return Promise.reject(new TypeError('Simulated worker and page network loss'));
+   }
+   return nativeFetch(input,options);
+  };
+  window.Worker=class extends NativeWorker{
+   constructor(url,options){
+    super(url,options);
+    if(String(url).startsWith('blob:')&&String(url).includes('#blob'))window.usedInstalledEngine=true;
+    if((String(url).includes('stockfish')||window.usedInstalledEngine)&&++window.stockfishStarts===1){
+     queueMicrotask(()=>this.dispatchEvent(new Event('error')));
+    }
+   }
+  };
+ });
+ await page.goto('./analysis');
+ await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ const control=new URL('/__test_network',baseURL).href;
+ expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
+ await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
+ await page.getByRole('button',{name:'Engine',exact:true}).click();
+ await page.getByLabel('Live evaluation').check();
+ await expect(page.locator('.pv strong').first()).toBeVisible({timeout:45000});
+ expect(await page.evaluate(()=>window.stockfishStarts)).toBe(2);
+ expect(await page.evaluate(()=>window.usedInstalledEngine)).toBe(true);
 });

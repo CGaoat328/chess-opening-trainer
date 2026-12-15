@@ -6,25 +6,61 @@ import {assertTournamentSave} from '$lib/players/tournament';
 import {assertSeriesSave} from '$lib/players/series';
 import {linkHistorical,type PlayerRefs} from '$lib/players/model';
 import {listProfiles} from '$lib/players/storage';
-function openDb():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const req=indexedDB.open('personal-chess-history',2);req.onupgradeneeded=()=>{const store=req.result.objectStoreNames.contains('games')?req.transaction!.objectStore('games'):req.result.createObjectStore('games',{keyPath:'id'});if(!store.indexNames.contains('source'))store.createIndex('source','source');};req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db);};req.onblocked=()=>reject(Error('Game database upgrade blocked: close other app tabs.'));req.onerror=()=>reject(req.error);});}
+function openDb():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{let blocked=false;const req=indexedDB.open('personal-chess-history',2);req.onupgradeneeded=()=>{const store=req.result.objectStoreNames.contains('games')?req.transaction!.objectStore('games'):req.result.createObjectStore('games',{keyPath:'id'});if(!store.indexNames.contains('source'))store.createIndex('source','source');};req.onsuccess=()=>{const db=req.result;if(blocked){db.close();return;}db.onversionchange=()=>db.close();resolve(db);};req.onblocked=()=>{blocked=true;reject(Error('Game database upgrade blocked: close other app tabs.'));};req.onerror=()=>reject(req.error);});}
 export const saveGames=coordinated(saveGamesLocked);
 async function saveGamesLocked(games:Game[]):Promise<number>{if(!games.length)return 0;const db=await openDb();try{return await new Promise<number>((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');let added=0;for(const game of new Map(games.map(g=>[g.id,g])).values()){if(game.providerFacts){const req=store.get(game.id);req.onsuccess=()=>{const existing:Game|undefined=req.result;if(!existing){store.add(game);added++;}else{const enriched=enrichProviderFacts(existing,game);if(enriched!==existing)store.put(enriched);}};}else{const req=store.getKey(game.id);req.onsuccess=()=>{if(req.result===undefined){store.add(game);added++;}};}}tx.oncomplete=()=>resolve(added);tx.onabort=()=>reject(tx.error||Error('Save aborted'));tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
 export async function readGames():Promise<Game[]>{const db=await openDb();try{return await new Promise<Game[]>((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').getAll();req.onsuccess=()=>resolve((req.result as Game[]).sort((a,b)=>b.date.replaceAll('.','-').localeCompare(a.date.replaceAll('.','-'))||b.importedAt-a.importedAt));req.onerror=()=>reject(req.error);});}finally{db.close();}}
 // Retry only idempotent local-game operations. A transient WebKit server
 // disconnect can happen before or after commit. Reopen under the same lock.
-async function reconnect<T>(operation:()=>Promise<T>,delays:readonly number[]=[250]){
+export function transientGameConnectionError(error:unknown){
+ return error instanceof DOMException&&(error.name==='UnknownError'||error.name==='InvalidStateError'&&/database connection is closing/i.test(error.message));
+}
+const reconnectDelays=[250,500,1000,2000];
+async function reconnect<T>(operation:()=>Promise<T>,mode:'read'|'save'){
  for(let attempt=0;;attempt++){
   try{return await operation();}
   catch(error){
-   if(!(error instanceof DOMException)||error.name!=='UnknownError'||attempt>=delays.length)throw error;
+   if(!transientGameConnectionError(error))throw error;
+   // WebKit may need longer than one retry to restart its database process.
+   // Keep the shorter write budget for unspecified UnknownError failures.
+   const disconnected=error instanceof DOMException&&(
+    error.name==='InvalidStateError'||/connection to indexed database server lost/i.test(error.message)
+   );
+   const delays=mode==='read'||disconnected?reconnectDelays:[250];
+   if(attempt>=delays.length)throw error;
    await new Promise(resolve=>setTimeout(resolve,delays[attempt]));
   }
  }
 }
-export const saveLocal=coordinated((game:Game)=>reconnect(()=>saveLocalLocked(game)));
-async function saveLocalLocked(game:Game):Promise<void>{if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');const db=await openDb();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');let reason:unknown;const request=(game.series||game.tournament)?store.index('source').getAll('local'):store.get(game.id);request.onsuccess=()=>{try{const existing:Game[]=(game.series||game.tournament)?request.result:request.result?[request.result]:[];assertSeriesSave(game,existing);assertTournamentSave(game,existing);store.put(game);}catch(e){reason=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(reason??tx.error??Error('Save aborted'));tx.onerror=()=>reject(reason??tx.error);});}finally{db.close();}}
+export const saveLocal=coordinated((game:Game)=>reconnect(()=>saveLocalLocked(game),'save'));
+async function saveLocalLocked(game:Game):Promise<void>{
+ if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');
+ const db=await openDb();
+ try{
+  await new Promise<void>((resolve,reject)=>{
+   const tx=db.transaction('games','readwrite',{durability:'strict'});
+   const store=tx.objectStore('games');
+   let reason:unknown;
+   // Request errors bubble before tx.error is populated. Keep the lock until
+   // rollback finishes and preserve the actual error for retry classification.
+   tx.onerror=event=>{reason??=(event.target as IDBRequest).error;};
+   tx.onabort=()=>reject(reason??tx.error??Error('Save aborted'));
+   tx.oncomplete=()=>resolve();
+   const grouped=game.series||game.tournament;
+   const request=grouped?store.index('source').getAll('local'):store.get(game.id);
+   request.onsuccess=()=>{
+    try{
+     const existing:Game[]=grouped?request.result:request.result?[request.result]:[];
+     assertSeriesSave(game,existing);
+     assertTournamentSave(game,existing);
+     store.put(game);
+    }catch(e){reason=e;tx.abort();}
+   };
+  });
+ }finally{db.close();}
+}
 export async function readGame(id:string):Promise<Game|undefined>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').get(id);req.onsuccess=()=>resolve(req.result as Game|undefined);req.onerror=()=>reject(req.error);});}finally{db.close();}}
-export function readLocalGames(){return reconnect(readLocalOnce,[250,500,1000,2000]);}
+export function readLocalGames(){return reconnect(readLocalOnce,'read');}
 async function readLocalOnce():Promise<Game[]>{
  const db=await openDb();
  try{return await new Promise<Game[]>((resolve,reject)=>{

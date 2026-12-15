@@ -2083,7 +2083,9 @@ test('tournament clock continues across reload and rejected claim plays intended
  const opponents=page.getByRole('group',{name:'Choose opponent',exact:true});
  await opponents.getByText('Computer',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Computer/})).toBeChecked();
  const sides=page.getByRole('group',{name:'Play as',exact:true});await sides.getByText('Black',{exact:true}).click();await expect(sides.getByRole('radio',{name:'Black',exact:true})).toBeChecked();await sides.getByRole('radio',{name:'White',exact:true}).check();await expect(sides.getByRole('radio',{name:'White',exact:true})).toBeChecked();
- const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
+ const styles=page.getByRole('group',{name:'Chess playing style',exact:true});await styles.getByText('Tactical',{exact:true}).click();
+ await expect(styles.getByRole('radio',{name:'Tactical',exact:true})).toBeChecked();
+ await styles.getByText('Adaptive variety',{exact:true}).click();await expect(styles.getByRole('radio',{name:/^Adaptive variety/})).toBeChecked();
  await opponents.getByText('Two players',{exact:true}).click();await expect(opponents.getByRole('radio',{name:/^Two players/})).toBeChecked();
  });
 
@@ -2355,6 +2357,13 @@ test('analytics outcome evidence follows verified reports and current filters',a
   expect(url.searchParams.get('ply')).toBe('0');
   expect(url.searchParams.get('fen')).toBe(reports.find(r=>r.gameId===id).moves[0].fenBefore);
   expect(url.searchParams.get('side')).toBe('white');
+  if(id==='synthetic-saved-draw'){
+   const pending=page.waitForEvent('download');
+   await evidence.getByRole('button',{name:'Export matching positions (CSV)'}).click();
+   const csv=await (await import('node:fs/promises')).readFile(await (await pending).path(),'utf8');
+   expect(csv).toContain(url.href);
+   expect(csv).not.toContain('synthetic-comeback');
+  }
  }
  await page.getByLabel('Year',{exact:true}).selectOption('2026');
  await expect(page.getByRole('button',{name:/Draws from disadvantage/}).locator('strong')).toHaveText('0');

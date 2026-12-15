@@ -45,6 +45,7 @@
 
  let tree=$state<Tree>(createTree()),orientation=$state<'white'|'black'>('white'),input=$state(''),notice=$state('');
  let showEvalRail=$state(true);
+ let evaluationRetry=$state(0);
  let enabled=$state(false),arrows=$state(true),multiPv=$state(3),moveTime=$state(600),pending=$state(false),result=$state<EvalResult|null>(null),evalError=$state('');
  let promotion=$state<{from:Key;to:Key}|null>(null),boardRevision=$state(0),loaded=$state(false);
  let current=$derived(tree.nodes[tree.current]),fen=$derived(current.fen),path=$derived(pathTo(tree)),position=$derived(historyPosition(tree));
@@ -137,7 +138,12 @@
  function recoverDraft(w:Workspace){if(workspaceBusy||draftBusy)return;try{validateWorkspace(w);if(meaningful()&&!confirm('Replace current board with a copy of this recovery draft?'))return;beforeReplacement();tree=structuredClone(w.tree);comments=structuredClone(w.comments??{});annotations=structuredClone(w.annotations??{});orientation=w.orientation;workspaceName=w.name;workspaceNotes=w.notes;activeWorkspace=null;promotion=null;boardRevision++;draftMessage='Recovered draft as a new editing session; original draft retained.';}catch(e){draftMessage=String(e);}}
  async function removeDraft(w:Workspace){if(draftBusy||w.id===draftId||!confirm('Delete this recovery draft? Named workspaces are unchanged.'))return;draftBusy=true;try{await deleteDraft(w.id,w.updatedAt);await refreshDrafts();draftMessage='Recovery draft deleted.';}catch(e){draftMessage=String(e);}finally{draftBusy=false;}}
  $effect(()=>{if(!draftReady||!draftEnabled||!meaningful())return;const id=draftId,data=draftData();const timer=setTimeout(()=>queueDraft(data,id),400);return()=>clearTimeout(timer);});
- onDestroy(()=>{checkpoint();alive=false;loadGeneration++;});
+ function releaseEngine(){void engine.releaseWhenIdle();}
+ onMount(()=>{
+  window.addEventListener('pagehide',releaseEngine);
+  return ()=>window.removeEventListener('pagehide',releaseEngine);
+ });
+ onDestroy(()=>{checkpoint();alive=false;loadGeneration++;releaseEngine();});
  async function refreshWorkspaces(){try{workspaces=await listWorkspaces();}catch(e){workspaceMessage=String(e);}}
  async function storeWorkspace(update:boolean){if(workspaceBusy)return;workspaceBusy=true;try{
   const old=update?activeWorkspace:null;if(update&&!old)throw Error('Open a saved workspace first.');
@@ -186,13 +192,15 @@
   else if(!notice)notice='Saved game loaded. Exploring variations does not modify the original.';}).catch(e=>notice=String(e));}});
  $effect(()=>{
   const token=++generation,boardFen=fen,count=multiPv,duration=moveTime,on=enabled;
+  void evaluationRetry;
   const history={start:path[0].fen,moves:path.slice(1).map(n=>n.uci)};
   result=null;evalError='';pending=false;
-  if(!on||!loaded||terminalEval(boardFen))return;
+  if(!on){releaseEngine();return;}
+  if(!loaded||terminalEval(boardFen))return;
   pending=true;
   const controller=new AbortController();
   const timer=setTimeout(async()=>{
-   try{const r=await engine.evaluate(boardFen,{movetimeMs:duration,multiPv:count,signal:controller.signal,history});if(token===generation){result=r;pending=false;}}
+   try{const r=await engine.evaluate(boardFen,{movetimeMs:duration,multiPv:count,signal:controller.signal,history});if(token===generation){if(!r.lines.length)throw Error('Stockfish returned no evaluation. Retry the engine.');result=r;pending=false;}}
    catch(e){if(token===generation){evalError=String(e);pending=false;}}
   },220);
   return ()=>{controller.abort();clearTimeout(timer);generation++;};
@@ -315,7 +323,7 @@
     <div class="controls"><label>Lines <select bind:value={multiPv}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={5}>5</option></select></label><label>Search time <select bind:value={moveTime}><option value={300}>Quick</option><option value={600}>Normal</option><option value={1500}>Deep</option></select></label><label><input type="checkbox" bind:checked={arrows}/> Best move arrow</label></div>
     {#if score}<p class="score">{formatEval(score)} <span>White perspective</span></p>{/if}
     {#if pending}<p aria-live="polite">Analyzing position…</p>{/if}
-    {#if evalError}<p role="alert">{evalError}</p>{/if}
+    {#if evalError}<p role="alert">{evalError}</p><button onclick={()=>evaluationRetry++} disabled={pending||!enabled}>Retry evaluation</button>{/if}
     {#each lines as line}<div class="pv"><strong>{formatEval(line.score)}</strong><span>{line.san.join(' ')}</span><button disabled={!line.pv.length||!!promotion} onclick={()=>playUci(line.pv[0])}>Play</button></div>{/each}
     {#if !enabled}<p class="muted">Enable evaluation to compare candidate moves.</p>{/if}
     <label><input type="checkbox" bind:checked={showEvalRail}/> Show evaluation bar</label>

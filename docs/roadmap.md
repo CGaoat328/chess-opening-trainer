@@ -325,3 +325,8 @@ Physical iPhone/Windows LAN pairing succeeded after switching the test server fr
 ### Optional Lichess study transfer — isolated follow-up
 
 Owner requested a complementary Lichess study workflow. Add local bounded original-PGN packs and explicitly authorized private-study creation; preserve the master library, original evaluations and statistical scope. See [study transfer](lichess-study-transfer.md) for limits, receipt and remaining reconciliation/analysis tasks. Synthetic tests authored; live API and device acceptance pending. Keep release candidate c123b05 unchanged until review.
+
+
+### 15 December 2026 · Daily release split
+
+Prioritize committed local saves, WebKit origin loss, Stockfish startup and upgrade recovery on release/daily-recovery. Keep tactical play, filtered statistics exports and private library validation on development/reliability. See [evidence and next gates](reliability-handoff.md).
