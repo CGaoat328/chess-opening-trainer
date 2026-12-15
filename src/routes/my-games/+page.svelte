@@ -7,7 +7,7 @@
  import {checkersBookmarkPosition} from '$lib/game-organization/model';
  import {blocksNavigation} from '$lib/browse';
  import {canLoadSavedAnalysis} from '$lib/local-play/play-policy';
- import {readAccounts,saveAccounts,safeAccounts} from '$lib/personal-history/accounts';
+ import {readAccounts,addAccount,safeAccounts,watchAccountHistory,importSelection} from '$lib/personal-history/accounts';
  import Board from '$lib/board/Board.svelte';
  import PositionCard from '$lib/board/PositionCard.svelte';
  import {cardPosition,type CardSource} from '$lib/board/position-card';
@@ -55,7 +55,7 @@
  let selected=$state<Game|null>(null),positions=$state<string[]>([]),moves=$state<string[]>([]),lastMoves=$state<[Key,Key][]>([]),ply=$state(0),orientation=$state<'white'|'black'>('white'),replayError=$state('');
  let checkPositions=$state<Position[]>([]),knownAccounts=$state(readAccounts());
  let platformAccounts=$derived(safeAccounts(knownAccounts).filter(a=>a.source===source||a.source==='any'));
- function remember(){if(source==='pgn'||!validUsername())return;try{knownAccounts=saveAccounts(readAccounts()+'\n'+source+':'+username);message='Account saved for personal analysis.';}catch(e){message=String(e);}}
+ function remember(){if(source==='pgn'||!validUsername())return;try{knownAccounts=addAccount({source:source==='lichess'?'lichess':'chess.com',username:username.trim()});message='Account saved for personal analysis.';}catch(e){message=String(e);}}
  let controller:AbortController|undefined;
  let offline=$state(false),importOpen=$state(true),usernameError=$state(''),replayMessage=$state('');
  let usernameInput:HTMLInputElement;
@@ -187,6 +187,12 @@
  }
  onMount(()=>{
   const stopOrganization=watchOrganization();
+  function refreshAccounts(){knownAccounts=readAccounts();checkpointRevision++;if(identity&&!safeAccounts(knownAccounts).some(a=>a.source+':'+a.username===identity)){identity='';page=0;}}
+  refreshAccounts();
+  const stopAccounts=watchAccountHistory(refreshAccounts);
+  const params=new URLSearchParams(location.search),requestedImport=importSelection(params,safeAccounts(knownAccounts));
+  const showImport=params.get('import')==='all'||!!requestedImport;
+  if(requestedImport){source=requestedImport.source;username=requestedImport.username;}
   refreshConnection();
   function followBookmark(){
    const target=new URLSearchParams(location.hash.slice(1));
@@ -204,10 +210,10 @@
   if(id)void openRecord(id,view);
   void loadProfiles();readLibraryIndex().then(g=>{
    games=g;
-   if(g.length&&!busy)importOpen=false;
+   if(g.length&&!busy&&!showImport)importOpen=false;
    const resumePage=restoredPage??saved?.page;
    if(resumePage!==undefined)page=Math.min(resumePage,Math.max(0,Math.ceil(filtered.length/50)-1));
-  }).catch(e=>message=String(e));return ()=>{window.removeEventListener('hashchange',followBookmark);stopOrganization();controller?.abort();};});
+  }).catch(e=>message=String(e));return ()=>{window.removeEventListener('hashchange',followBookmark);stopOrganization();stopAccounts();controller?.abort();};});
  async function run(task:(signal:AbortSignal,sink:(g:Game[],p:string)=>Promise<void>)=>Promise<void>){if(busy)return;importOpen=true;busy=true;message='Starting import…';const c=new AbortController();controller=c;let added=0,received=0;
  try{await task(c.signal,async(batch,progress)=>{added+=await saveGames(batch);received+=batch.length;message=progress+' · '+added+' new · '+(received-added)+' already stored';});message='Finished: '+added+' new games, '+(received-added)+' duplicates skipped.';}catch(e){message=(c.signal.aborted?'Cancelled':String(e))+' · '+added+' new games saved. Retry with Update history or select the same file again.';}finally{try{games=await readLibraryIndex();page=0;}catch(e){message+=' Storage read failed: '+String(e);}busy=false;controller=undefined;checkpointRevision++;}}
  function start(full:boolean){if(!validUsername())return;const user=username.trim();void run((signal,sink)=>source==='lichess'?importLichess(user,sink,signal,full):importChessCom(user,sink,signal,full));}
