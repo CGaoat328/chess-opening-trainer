@@ -1,5 +1,11 @@
 # OpenChessTrainer · resume here · 14 December 2026
 
+## Release gate correction
+
+Head `42399d21970c4d5096b92a9326525c8580749941`: [Beta preflight 49433571421](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49433571421) unit/type/build job passed (750 unit passed/2 skipped; zero type errors/10 existing warnings). Targeted browser job and [full regression 49433571385](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49433571385) were still running when inspected; full shard 2 passed. [Offline isolation 49433569090](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49433569090) did not start any jobs because the push branch flow sequence was missing its closing bracket. This is an invalid CI definition, not a new offline application failure.
+
+Correct the branch list using block YAML, run the two offline scenarios in independent matrix jobs (five repeats each, no retries, fail-fast disabled), retain separate traces and reports. All checks still require actual offline moves and reload persistence. No runtime source or test assertion change in this gate correction. Rerun on the corrected head; older in-progress jobs may be superseded by branch concurrency. No claim of physical-device acceptance or resolved WebKit cause.
+
 ## Offline stabilization follow-up (same PR #45)
 
 Evidence before changes: PR #44 head 188fcdb [preflight 49430647324](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49430647324) passed (743 unit, 146 selected browser, 2 skipped in each). Its repeated [WebKit isolation 49430647401](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49430647401) passed 4 of 5; one internal error at disconnected navigation after Stockfish. PR #45 head 2fb23c2 [preflight 49431025973](https://github.com/CGaoat328/chess-opening-trainer/actions/runs/49431025973): 747 unit passed/2 skipped, zero type errors/10 existing warnings, preview build passed; selected browsers 145 passed/2 skipped/1 failed. Failure was a missing e4 scoresheet after the second disconnected reload, not a demonstrated engine cancellation defect.
