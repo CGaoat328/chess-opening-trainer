@@ -82,7 +82,16 @@
   // deferred. Recheck only once the active worker controls this document.
   const afterActivation=()=>{if(!registration||updateInProgress(registration))return;automaticCheck();};
   const trackInstall=()=>{installing?.removeEventListener('statechange',inspectUpdate);installing=registration?.installing??null;installing?.addEventListener('statechange',inspectUpdate);inspectUpdate();};
-  if(navigator.serviceWorker)void navigator.serviceWorker.getRegistration().then(r=>{if(!alive||!r)return;registration=r;registration.addEventListener('updatefound',trackInstall);trackInstall();automaticCheck();}).catch(()=>{});
+  // A controlled navigation already triggers the browser's update algorithm.
+  // Avoid scheduling another registration job as each document loads.
+  async function appRegistration(){
+   const scope=new URL(base+'/',location.origin).href;
+   const script=scope+'service-worker.js';
+   const current=await navigator.serviceWorker.getRegistration(scope);
+   if(!import.meta.env.PROD||current?.scope===scope&&current.active?.scriptURL===script)return current;
+   return navigator.serviceWorker.register(script,{scope,type:'module'});
+  }
+  if(navigator.serviceWorker)void appRegistration().then(r=>{if(!alive||!r)return;registration=r;registration.addEventListener('updatefound',trackInstall);trackInstall();automaticCheck();}).catch(()=>{});
   // Registration can finish after the layout mounts on a first visit.
   if(navigator.serviceWorker)void navigator.serviceWorker.ready.then(r=>{
    if(!alive||registration===r)return;
