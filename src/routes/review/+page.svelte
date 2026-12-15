@@ -30,6 +30,7 @@
 	import { takeReviewRequest } from '$lib/review/handoff';
 	import { analyseGame, type GameReport } from '$lib/review/analyse';
 	import { engine } from '$lib/engine/engine';
+ import {scheduleEvaluation} from '$lib/engine/scheduled-evaluation';
 	import type { EvalScore } from '$lib/engine/uci';
 	import { terminalEval } from '$lib/terminal';
 	import type { FeedbackItem } from '$lib/trainer/trainer.svelte';
@@ -227,26 +228,20 @@
 	// has no precomputed score. Evaluate the browsed line position live (like the
 	// trainer does) so the eval bar keeps tracking as you step through the line.
 	let excursionEval = $state<EvalScore | null>(null);
-	let excEvalToken = 0;
-	$effect(() => {
-		const fen = shownFen;
-		if (!excursion) {
-			excursionEval = null;
-			return;
-		}
-		const token = ++excEvalToken;
-		const terminal = terminalEval(fen);
-		if (terminal) {
-			excursionEval = terminal;
-			return;
-		}
-		// Debounce so fast arrow-stepping through the line doesn't flood the queue.
-		const timer = setTimeout(async () => {
-			const result = await engine.evaluate(fen, { movetimeMs: 400 });
-			if (token === excEvalToken) excursionEval = result;
-		}, 150);
-		return () => clearTimeout(timer);
-	});
+ let excursionEvalError=$state(''),excursionEvalRetry=$state(0);
+ $effect(()=>{
+  const fen=shownFen;
+  void excursionEvalRetry;
+  excursionEval=null;excursionEvalError='';
+  if(!excursion||!showRail)return;
+  const terminal=terminalEval(fen);
+  if(terminal){excursionEval=terminal;return;}
+  return scheduleEvaluation(
+   signal=>engine.evaluate(fen,{movetimeMs:400,signal}),
+   result=>{excursionEval=result;},
+   error=>{excursionEvalError=String(error);}
+  );
+ });
 
 	const barEval = $derived(excursion ? excursionEval : shownEval);
 
@@ -758,6 +753,7 @@
 				<div class="browse-note excursion-note">
 					Engine line — move {excursion.step} of {excursion.steps.length} (← → to step, Esc to leave)
 					<button class="link" onclick={exitExcursion}>Back to game</button>
+     {#if showRail&&excursionEvalError}<p role="alert">Engine evaluation unavailable. {excursionEvalError} <button class="link" onclick={()=>excursionEvalRetry++}>Retry evaluation</button></p>{/if}
 				</div>
 			{/if}
 			{#if report}

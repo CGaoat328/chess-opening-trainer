@@ -17,6 +17,7 @@
 	import EvalBar from '$lib/board/EvalBar.svelte';
 	import GameOverOverlay from '$lib/board/GameOverOverlay.svelte';
 	import { engine } from '$lib/engine/engine';
+ import {scheduleEvaluation} from '$lib/engine/scheduled-evaluation';
 	import { terminalEval } from '$lib/terminal';
 	import type { EvalScore } from '$lib/engine/uci';
 	import { Trainer, type FeedbackBadge, type FeedbackItem } from '$lib/trainer/trainer.svelte';
@@ -355,29 +356,21 @@
 	// --- Live engine eval of the shown position (toggleable, like review) ---
 	let showEval = $state(false);
 	let liveEval = $state<EvalScore | null>(null);
-	/** Incremented per eval request; stale responses check it and bail. */
-	let evalToken = 0;
+ let liveEvalError=$state(''),liveEvalRetry=$state(0);
 
-	$effect(() => {
-		const fen = shownFen;
-		const token = ++evalToken;
-		if (!showEval) {
-			liveEval = null;
-			return;
-		}
-		// Mate/stalemate: grade without the engine (it can't eval terminal positions).
-		const terminal = terminalEval(fen);
-		if (terminal) {
-			liveEval = terminal;
-			return;
-		}
-		// Debounce so rapid move-list browsing doesn't flood the engine queue.
-		const timer = setTimeout(async () => {
-			const result = await engine.evaluate(fen, { movetimeMs: 400 });
-			if (token === evalToken) liveEval = result;
-		}, 150);
-		return () => clearTimeout(timer);
-	});
+ $effect(()=>{
+  const fen=shownFen;
+  void liveEvalRetry;
+  liveEval=null;liveEvalError='';
+  if(!showEval)return;
+  const terminal=terminalEval(fen);
+  if(terminal){liveEval=terminal;return;}
+  return scheduleEvaluation(
+   signal=>engine.evaluate(fen,{movetimeMs:400,signal}),
+   result=>{liveEval=result;},
+   error=>{liveEvalError=String(error);}
+  );
+ });
 
 	function navTo(ply: number) {
 		excursion = null;
@@ -972,6 +965,7 @@
 				<input type="checkbox" bind:checked={showEval} />
 				<span>Show engine eval</span>
 			</label>
+   {#if showEval&&liveEvalError}<p role="alert">Engine evaluation unavailable. {liveEvalError} <button class="link" onclick={()=>liveEvalRetry++}>Retry evaluation</button></p>{/if}
 		{/snippet}
 
 		{#snippet navButtons()}

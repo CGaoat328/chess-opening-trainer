@@ -37,7 +37,7 @@ server=http.createServer((req,res)=>{
   active=version;res.writeHead(204);res.end();return;
  }
  const port=ports[active],next=http.request({hostname:'127.0.0.1',port,path:req.url,method:req.method,headers:{...req.headers,host:'127.0.0.1:'+port}},reply=>{
-  res.writeHead(reply.statusCode??502,{...reply.headers,'cache-control':'no-store'});reply.pipe(res);
+  res.writeHead(reply.statusCode??502,{...reply.headers,'cache-control':'no-store','x-test-build':active});reply.pipe(res);
  });
  next.on('error',()=>{if(!res.headersSent)res.writeHead(503);res.end();});req.pipe(next);
 });

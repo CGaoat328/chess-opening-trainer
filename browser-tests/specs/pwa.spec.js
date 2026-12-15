@@ -90,7 +90,11 @@ test('disconnected app loads a book, starts Stockfish and persists checkers',asy
   await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
   // Newly added local-first tools must be available from the same installed cache.
   for(const [route,title] of [['cards','My cards'],['guided-learning','Guided games & notation'],['checkers-editor','Checkers editor'],['curriculum','Opening curriculum'],['backup','Backup & restore']]){
-   await page.goto('./'+route,{waitUntil:'domcontentloaded'});
+   try{await page.goto('./'+route,{waitUntil:'domcontentloaded'});}
+   catch(error){
+    await test.info().attach('offline-route-failure',{body:JSON.stringify({route,previousURL:page.url(),error:String(error)}),contentType:'application/json'});
+    throw error;
+   }
    await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
   }
  }finally{

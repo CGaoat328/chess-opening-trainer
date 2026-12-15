@@ -40,6 +40,24 @@ async function move(page,from,to){
   if(sq===from)await expect(board.locator('square.selected')).toHaveCount(1);
  }
 }
+async function workerEvidence(page,label){
+ let evidence;
+ try {
+  evidence=await page.evaluate(async()=>{
+   const state=worker=>worker?{state:worker.state,scriptURL:worker.scriptURL}:null;
+   const collect=async()=>{
+    const reg=await navigator.serviceWorker.getRegistration();
+    return {url:location.href,controller:state(navigator.serviceWorker.controller),
+     active:state(reg?.active),waiting:state(reg?.waiting),installing:state(reg?.installing),
+     caches:await caches.keys(),footer:document.querySelector('footer')?.innerText??''};
+   };
+   let timer;
+   try{return await Promise.race([collect(),new Promise(resolve=>{timer=setTimeout(()=>resolve({diagnosticError:'Worker evidence timed out'}),2000);})]);}
+   finally{clearTimeout(timer);}
+  });
+ } catch(error){evidence={diagnosticError:String(error)};}
+ await test.info().attach(label,{body:JSON.stringify(evidence),contentType:'application/json'});
+}
 async function changeBuild(page,context,api,from,to,version){
  await page.goto('./');
  await served(page,from);
@@ -52,6 +70,7 @@ async function changeBuild(page,context,api,from,to,version){
  await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,{},{timeout:90000});
  // Existing page remains on its original version until it is closed.
  await served(page,from);
+ await workerEvidence(page,'before-close-'+from+'-to-'+to);
  // Leave the root scope before closing to release the controlled document.
  await page.goto("about:blank");
  expect(await page.evaluate(()=>document.URL)).toBe("about:blank");
@@ -60,8 +79,15 @@ async function changeBuild(page,context,api,from,to,version){
  // Allow the browser to retire the old client before the next cold launch.
  await new Promise(resolve=>setTimeout(resolve,5000));
  const next=await context.newPage();
- await next.goto(origin);
- await served(next,to);
+ try{
+  const response=await next.goto(origin);
+  await test.info().attach('first-navigation-'+from+'-to-'+to,{body:JSON.stringify({status:response?.status(),url:response?.url(),fromServiceWorker:response?.fromServiceWorker(),build:response?.headers()['x-test-build']}),contentType:'application/json'});
+  await workerEvidence(next,'first-open-'+from+'-to-'+to);
+  await served(next,to);
+ }catch(error){
+  await workerEvidence(next,'failed-open-'+from+'-to-'+to);
+  throw error;
+ }
  return next;
 }
 test('installed origin preserves synthetic records through upgrade rollback and re-upgrade',async({context})=>{

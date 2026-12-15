@@ -2,6 +2,10 @@
 
 Current consolidated candidate: `release/v1-consolidated`. See [V1 release gate](v1-release-gate.md). Historical Codex baseline: `development/reliability`. Start with the [release and development handoff](reliability-handoff.md) for PR ancestry, fixes, test evidence and remaining device gates. No production change.
 
+## Batch 3 reliability: cancellable live evaluations and failure evidence
+
+Base: 8efee02ecb024e91e705d688be093122870fd674, PR #61. Exact-head preflight, full browser regression and integration passed; repeated WebKit offline navigation 4/5 and WebKit rollback failed. The service-worker root causes are not established. This pass adds a shared cancellable debounced evaluation to Train and Review, clears stale scores, exposes genuine errors with manual retry, and tests cancellation, late completion and rejection. It does not change live-game rules, game writes or worker cache policy. The upgrade rehearsal now attaches worker state before close and on reopen, first-navigation build headers and failure evidence. Offline navigation attaches the failed route. Existing version, timing, repetition and storage assertions are unchanged. These edits require exact-head validation; no physical tests or local build claimed. Keep release HOLD, Vercel deferred, sync off and production untouched.
+
 ## Earlier checkpoints · 14 December 2026
 
 
