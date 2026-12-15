@@ -2225,3 +2225,32 @@ test('personal Home shortcuts remain optional, persist and reset safely',async({
 });
 
 
+
+test('standard chess hides library study handoffs until the local game ends',async({page})=>{
+ await go(page,'play');await move(page,'e2','e4');
+ await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
+ await go(page,'my-games');
+ await page.locator('.game').first().click();
+ const replay=page.locator('.replay');
+ await expect(replay.getByText('Finish the unassisted game before opening its review.',{exact:true})).toBeVisible();
+ await expect(replay.locator('cg-board')).toHaveCount(0);
+ for(const name of ['Analyze game with Stockfish','Create position card','Export shared game review','Copy FEN'])await expect(replay.getByRole('button',{name,exact:true})).toHaveCount(0);
+ await expect(replay.getByRole('link',{name:'Explore variations',exact:true})).toHaveCount(0);
+ const resume=await replay.getByRole('link',{name:'Resume game',exact:true}).getAttribute('href');
+ const id=new URLSearchParams(resume.split('#')[1]).get('resume');
+ expect(id).toBeTruthy();
+ await go(page,'review?game='+encodeURIComponent(id));
+ await expect(page.getByRole('alert').filter({hasText:'Finish the unassisted game before opening its review.'})).toBeVisible();
+ await go(page,'analysis?game='+encodeURIComponent(id));
+ await expect(page.getByText('Finish the unassisted game before opening its analysis.',{exact:true})).toBeVisible();
+ await page.goto(resume);
+ await expect(page.getByRole('cell',{name:'e4',exact:true})).toBeVisible();
+ await page.getByText('Finish game',{exact:true}).click();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'White resigns',exact:true}).click();
+ await expect(page.getByText('Final position saved on this device.',{exact:true})).toBeVisible();
+ await go(page,'my-games');await page.locator('.game').first().click();
+ await expect(replay.getByRole('button',{name:'Analyze game with Stockfish',exact:true})).toBeEnabled();
+ await replay.getByRole('button',{name:'Analyze game with Stockfish',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Game review',exact:true})).toBeVisible();
+});

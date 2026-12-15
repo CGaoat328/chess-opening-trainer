@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {parseStudy} from '$lib/analysis/study';
+import {canLoadSavedAnalysis} from '$lib/local-play/play-policy';
 import {tags,splitPgn,type Game} from './history';
 export const studyGameLimit=50,studyByteLimit=1_000_000;
 const origin='https://lichess.org';
@@ -13,6 +14,7 @@ export async function prepareStudy(ids:readonly string[],read:(id:string)=>Promi
  for(const id of unique){
   const game=await read(id);
   if(!game||game.id!==id||game.variant==='checkers'||!game.pgn.trim())throw Error('A selected record is missing or is not chess. Adjust the selection.');
+  if(!canLoadSavedAnalysis(game))throw Error('Finish the unassisted game before preparing its study.');
   const original=game.pgn;
   bytes+=new TextEncoder().encode(original).length+(parts.length?2:0);
   if(bytes>studyByteLimit)throw Error('Study exceeds 1 MB. Select fewer games.');

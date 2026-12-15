@@ -23,6 +23,12 @@ describe('shared opening recall',()=>{
  });
 });
 describe('portable shared review',()=>{
+ it('blocks unfinished unassisted local chess but retains imported studies and casual review',()=>{
+  const local={...game,source:'local' as const};
+  expect(()=>shareHistoricalGame(local,1,'white')).toThrow('Finish the unassisted game');
+  expect(()=>shareHistoricalGame({...local,pgn:'[PlayRules "casual"]\n'+game.pgn},1,'white')).not.toThrow();
+  expect(()=>shareHistoricalGame({...local,result:'1-0'},1,'white')).not.toThrow();
+ });
  it('preserves the selected historical ply, complete legal line and orientation, without personal metadata',()=>{
   const review=shareHistoricalGame(game,2,'black'),raw=JSON.stringify(review);
   expect(raw).not.toMatch(/private|Private|example\.test/);

@@ -1,4 +1,5 @@
 import {Chess} from 'chess.js';
+import {canLoadSavedAnalysis} from '../local-play/play-policy';
 import {createTree,addMove,selectNode} from '../analysis/tree';
 import {parseStudy} from '../analysis/study';
 import {prepareStudyRecovery,type StudyRecovery} from './study-recovery';
@@ -17,6 +18,7 @@ export function makeSharedReview(workspace:Workspace):SharedReview{
 // account IDs, site links, clocks, comments, or other PGN metadata.
 export function shareHistoricalGame(game:Game,ply:number,orientation:'white'|'black'):SharedReview{
  if(game.variant==='checkers')throw Error('Shared game review currently supports chess only.');
+ if(!canLoadSavedAnalysis(game))throw Error('Finish the unassisted game before sharing its review.');
  const c=new Chess();c.loadPgn(game.pgn);
  const moves=c.history({verbose:true});
  if(!Number.isSafeInteger(ply)||ply<0||ply>moves.length||moves.length>512)throw Error('Invalid review selection or game length.');

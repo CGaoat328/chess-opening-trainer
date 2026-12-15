@@ -227,7 +227,10 @@ test('visual audit: device-specific Home priorities and unique tool directory',a
  await directory.getByLabel('Find a tool',{exact:true}).fill('statistics');
  await expect(directory.locator('.directory-priority')).toHaveCount(0);
  await expect(directory.locator('.groups')).toHaveCount(0);
- await expect(directory.getByRole('link',{name:/Statistics Results/})).toBeVisible();
+ const statistics=directory.getByRole('region',{name:'Find tools'}).locator('a[href$="/statistics"]');
+ await expect(statistics).toBeVisible();
+ await expect(statistics.locator('strong')).toHaveText('Statistics');
+ await expect(statistics).toContainText('Results, rating history');
  await directory.getByLabel('Find a tool',{exact:true}).fill('');
  await expect(directory.locator('.directory-priority')).toBeVisible();
 });

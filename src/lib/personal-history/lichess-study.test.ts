@@ -6,6 +6,12 @@ const game:Game={id:'a',source:'pgn',pgn,white:'A',black:'B',result:'*',date:'',
 const read=async(id:string)=>({...game,id});
 const json=(v:unknown)=>new Response(JSON.stringify(v),{status:200});
 describe('private study handoff',()=>{
+ it('blocks active unassisted local chess before preparing a study',async()=>{
+  const local={...game,source:'local' as const};
+  await expect(prepareStudy(['a'],async()=>local)).rejects.toThrow('Finish the unassisted game');
+  await expect(prepareStudy(['a'],async()=>({...local,pgn:'[PlayRules "casual"]\n'+pgn}))).resolves.toMatchObject({ids:['a']});
+  await expect(prepareStudy(['a'],read)).resolves.toMatchObject({ids:['a']});
+ });
  it('deduplicates selection and preserves exact original PGN and evaluations',async()=>{
   const pack=await prepareStudy(['a','a','b'],read);
   expect(pack.ids).toEqual(['a','b']);expect(pack.pgn).toBe(pgn+'\n\n'+pgn);
