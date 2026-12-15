@@ -303,3 +303,29 @@ test('analysis retries a failed Stockfish startup at the same position',async({p
  await expect(page.locator('.pv strong').first()).toBeVisible({timeout:45000});
  await expect(page.getByRole('button',{name:'Retry evaluation',exact:true})).toHaveCount(0);
 });
+
+test('an aborted local write after put success is never acknowledged and can be retried',async({page})=>{
+ await page.goto('./play#confirm=checkers');
+ await page.getByRole('button',{name:'Start game',exact:true}).click();
+ const receipt=page.getByText('Saved on this device.',{exact:true});
+ await expect(receipt).toBeVisible();
+ await page.evaluate(()=>{
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(...args){
+   const request=put.apply(this,args);
+   if(this.name==='games'&&this.transaction.db.name==='personal-chess-history'){
+    IDBObjectStore.prototype.put=put;
+    request.addEventListener('success',()=>this.transaction.abort());
+   }
+   return request;
+  };
+ });
+ await page.getByRole('button',{name:'Square 9, Black man',exact:true}).click();
+ await page.getByRole('button',{name:'Square 13',exact:true}).click();
+ await expect(page.getByText(/Save failed. Keep this tab/)).toBeVisible();
+ await expect(receipt).toHaveCount(0);
+ await page.getByRole('button',{name:'Retry save'}).click();
+ await expect(receipt).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
+});
