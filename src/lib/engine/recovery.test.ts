@@ -24,3 +24,52 @@ it('sends the legal starting position and path for repetition-sensitive analysis
  await engine.evaluate(DEFAULT_POSITION.replace('0 1','4 3'),{history:{start:DEFAULT_POSITION,moves}});
  expect(worker.commands).toContain('position fen '+DEFAULT_POSITION+' moves '+moves.join(' '));
 });
+
+it('drains analysis before releasing the worker and starts a fresh engine on demand',async()=>{
+ const first=new FakeWorker(),second=new FakeWorker();
+ let calls=0;
+ const engine=new Engine(()=>(++calls===1?first:second).asWorker(),100);
+ const search=engine.evaluate(DEFAULT_POSITION);
+ const release=engine.releaseWhenIdle();
+ await expect(search).resolves.toMatchObject({cp:20});
+ await release;
+ expect(first.terminated).toBe(true);
+ await expect(engine.evaluate(DEFAULT_POSITION)).resolves.toMatchObject({cp:20});
+ expect(calls).toBe(2);
+});
+it('a newly queued game supersedes an old workspace release',async()=>{
+ const worker=new FakeWorker();
+ const engine=new Engine(()=>worker.asWorker(),100);
+ await engine.init();
+ const release=engine.releaseWhenIdle();
+ const game=engine.bestMove(DEFAULT_POSITION);
+ await release;
+ await expect(game).resolves.toEqual({uci:'e2e4'});
+ expect(worker.terminated).toBe(false);
+});
+
+it('retries an opaque script load failure once under the same handshake',async()=>{
+ const first=new FakeWorker('silent'),second=new FakeWorker();
+ let calls=0;
+ const engine=new Engine(()=>(++calls===1?first:second).asWorker(),3000);
+ const ready=engine.init();
+ first.onerror?.({} as ErrorEvent);
+ expect(engine.init()).toBe(ready);
+ await ready;
+ expect(first.terminated).toBe(true);
+ expect(second.commands).toEqual(['uci']);
+ second.onerror?.({} as ErrorEvent);
+ expect(second.terminated).toBe(true);
+ expect(calls).toBe(2);
+});
+it('surfaces persistent script load failures after one replacement',async()=>{
+ let calls=0;
+ const engine=new Engine(()=>{
+  calls++;
+  const worker=new FakeWorker('silent');
+  queueMicrotask(()=>worker.onerror?.({} as ErrorEvent));
+  return worker.asWorker();
+ },3000);
+ await expect(engine.init()).rejects.toThrow('could not load');
+ expect(calls).toBe(2);
+});
