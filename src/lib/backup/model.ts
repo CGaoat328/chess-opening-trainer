@@ -9,7 +9,8 @@ import {validPlayerRefs,type PlayerRefs} from '$lib/players/model';
 import {validClock,validEnd} from '$lib/local-play/clock';
 import {validTournamentGame} from '$lib/players/tournament';
 import {validSeriesGame} from '$lib/players/series';
-import {VERSION,reportId,validReport,signature,type SavedReport} from '$lib/bulk-analysis/model';
+import {VERSION,reportId,validReport,type SavedReport} from '$lib/bulk-analysis/model';
+import {verifiedReports} from '$lib/bulk-analysis/verified';
 import type {Progress} from '$lib/personal-puzzles/schedule';
 import {decode as decodeTrainingLog,type TrainingLog} from '$lib/training-dashboard/training-log';
 import {decodeEvents,type DrillEvent} from '$lib/repertoire/mastery';
@@ -89,4 +90,4 @@ export function decode(raw:string):Backup{
  const backup=b as unknown as Backup;unique(backup.games,'game');unique(backup.repertoire,'repertoire');unique(backup.reports,'report');unique(backup.progress,'progress');return backup;
 }
 export function missing<T extends {id:string}>(incoming:T[],existing:T[]){const ids=new Set(existing.map(r=>r.id));return incoming.filter(r=>!ids.has(r.id));}
-export async function matchingReports(incoming:SavedReport[],games:Game[]){const map=new Map(games.map(g=>[g.id,g])),hashes=new Map<string,string>(),out:SavedReport[]=[];for(const r of incoming){const g=map.get(r.gameId);if(!g||g.variant==='checkers')continue;let hash=hashes.get(g.id);if(!hash){hash=await signature(g);hashes.set(g.id,hash);}if(validReport(r,hash,r.quality))out.push(r);}return out;}
+export async function matchingReports(incoming:SavedReport[],games:Game[]){return verifiedReports(games,incoming);}
