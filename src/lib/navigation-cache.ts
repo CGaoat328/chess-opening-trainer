@@ -1,7 +1,8 @@
 // The lookup and body read can fail independently if CacheStorage disconnects.
 // Only retry reads of this build's known, static route shells.
 export async function navigationShell(path:string, known:ReadonlySet<string>,
- match:(key:string)=>Promise<Response|undefined>):Promise<Response|undefined>{
+ match:(key:string)=>Promise<Response|undefined>,
+ wait:(ms:number)=>Promise<void>=ms=>new Promise(resolve=>setTimeout(resolve,ms))):Promise<Response|undefined>{
  const stem=path.replace(/\/$/,'');
  const keys=[path,path.endsWith('/')?stem:path+'/',stem+'/index.html'].filter(key=>known.has(key));
  for(let attempt=0;attempt<2;attempt++){
@@ -19,6 +20,8 @@ export async function navigationShell(path:string, known:ReadonlySet<string>,
    return;
   }catch(error){
    if(attempt)throw error;
+   // Give a disconnected CacheStorage process a bounded opportunity to recover.
+   await wait(250);
   }
  }
 }

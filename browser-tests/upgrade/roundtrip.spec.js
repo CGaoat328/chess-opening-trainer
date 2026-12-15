@@ -67,10 +67,17 @@ async function changeBuild(page,context,api,from,to,version){
   if(!registration)throw Error('Missing installed worker');
   await registration.update();
  });
- await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting,{},{timeout:90000});
+ await page.waitForFunction(async()=>{
+  const r=await navigator.serviceWorker.getRegistration();
+  return r?.waiting?.state==='installed'&&!r.installing;
+ },{},{timeout:90000});
  // Existing page remains on its original version until it is closed.
  await served(page,from);
  await workerEvidence(page,'before-close-'+from+'-to-'+to);
+ await page.waitForFunction(async()=>{
+  const r=await navigator.serviceWorker.getRegistration();
+  return r?.waiting?.state==='installed'&&!r.installing;
+ },{},{timeout:90000});
  // Leave the root scope before closing to release the controlled document.
  await page.goto("about:blank");
  expect(await page.evaluate(()=>document.URL)).toBe("about:blank");

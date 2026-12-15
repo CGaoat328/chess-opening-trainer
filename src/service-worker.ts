@@ -43,7 +43,7 @@ sw.addEventListener('fetch', event => {
  event.respondWith((async () => {
   if (request.mode === 'navigate') {
    try {
-    const shell=await navigationShell(path,known,key=>caches.match(key,{cacheName:name}));
+    const shell=await navigationShell(path,known,key=>caches.match(new URL(key,sw.location.origin).href,{cacheName:name}));
     if(shell)return shell;
    } catch(error) {
     console.warn('Offline route read failed after retry',error);

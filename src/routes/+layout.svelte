@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
  import {beforeNavigate,afterNavigate} from '$app/navigation';
+ import {updateInProgress} from '$lib/update-check';
  import {needsRecovery,recoverRestore,recoveryBlocked,watchRestore} from '$lib/backup/journal';
  let externalRestore=$state(false);
  let recovering=$state(needsRecovery());
@@ -60,6 +61,8 @@
    if(!alive||checking)return;
    if(!navigator.onLine){updateMessage='Offline — reconnect to check for updates.';return;}
    if(!registration){updateMessage='Offline installation is still being prepared. Try again shortly.';return;}
+   const pending=updateInProgress(registration);
+   if(pending){inspectUpdate();updateMessage=pending==='waiting'?'Update downloaded and ready.':'Downloading an update…';return;}
    checking=true;updateMessage='Checking for updates…';lastAttempt=Date.now();
    try{sessionStorage.setItem(attemptKey,String(lastAttempt));}catch{/* Use the in-memory timer. */}
    try{
@@ -72,6 +75,9 @@
    finally{if(alive)checking=false;}
   };
   const automaticCheck=()=>{if(autoCheck&&document.visibilityState==='visible'&&Date.now()-lastAttempt>=60000)void checkUpdates();};
+  // An initial installation may complete after the first automatic check was
+  // deferred. Recheck only once the active worker controls this document.
+  const afterActivation=()=>{if(!registration||updateInProgress(registration))return;automaticCheck();};
   const trackInstall=()=>{installing?.removeEventListener('statechange',inspectUpdate);installing=registration?.installing??null;installing?.addEventListener('statechange',inspectUpdate);inspectUpdate();};
   if(navigator.serviceWorker)void navigator.serviceWorker.getRegistration().then(r=>{if(!alive||!r)return;registration=r;registration.addEventListener('updatefound',trackInstall);trackInstall();automaticCheck();}).catch(()=>{});
   // Registration can finish after the layout mounts on a first visit.
@@ -84,7 +90,7 @@
   window.addEventListener('online',automaticCheck);
   document.addEventListener('visibilitychange',automaticCheck);
   const updateTimer=window.setInterval(automaticCheck,15*60*1000);
-  const controllerChanged=()=>{refresh();inspectUpdate();};
+  const controllerChanged=()=>{refresh();inspectUpdate();afterActivation();};
 		refresh();
 		window.addEventListener('online', refresh);
 		window.addEventListener('offline', refresh);
