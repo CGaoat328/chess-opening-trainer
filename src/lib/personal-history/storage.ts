@@ -24,7 +24,19 @@ export const saveLocal=coordinated((game:Game)=>reconnect(()=>saveLocalLocked(ga
 async function saveLocalLocked(game:Game):Promise<void>{if(game.source!=='local'||!game.id.startsWith('local:'))throw Error('Not a local game');const db=await openDb();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('games','readwrite'),store=tx.objectStore('games');let reason:unknown;const request=(game.series||game.tournament)?store.index('source').getAll('local'):store.get(game.id);request.onsuccess=()=>{try{const existing:Game[]=(game.series||game.tournament)?request.result:request.result?[request.result]:[];assertSeriesSave(game,existing);assertTournamentSave(game,existing);store.put(game);}catch(e){reason=e;tx.abort();}};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(reason??tx.error??Error('Save aborted'));tx.onerror=()=>reject(reason??tx.error);});}finally{db.close();}}
 export async function readGame(id:string):Promise<Game|undefined>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').get(id);req.onsuccess=()=>resolve(req.result as Game|undefined);req.onerror=()=>reject(req.error);});}finally{db.close();}}
 export function readLocalGames(){return reconnect(readLocalOnce);}
-async function readLocalOnce():Promise<Game[]>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction('games','readonly').objectStore('games').index('source').getAll('local');req.onsuccess=()=>resolve((req.result as Game[]).sort((a,b)=>b.importedAt-a.importedAt));req.onerror=()=>reject(req.error);});}finally{db.close();}}
+async function readLocalOnce():Promise<Game[]>{
+ const db=await openDb();
+ try{return await new Promise<Game[]>((resolve,reject)=>{
+  const tx=db.transaction('games','readonly');
+  let rows:Game[]=[];
+  const req=tx.objectStore('games').index('source').getAll('local');
+  req.onsuccess=()=>{rows=(req.result as Game[]).sort((a,b)=>b.importedAt-a.importedAt);};
+  req.onerror=()=>reject(req.error);
+  tx.onabort=()=>reject(tx.error??Error('Saved-game read aborted.'));
+  tx.onerror=()=>reject(tx.error??Error('Saved-game read failed.'));
+  tx.oncomplete=()=>resolve(rows);
+ });}finally{db.close();}
+}
 
 // Browse a consistent snapshot in bounded chunks. Never persist these projections.
 // Keep only searchable headers. Replay and export read originals by primary key.
