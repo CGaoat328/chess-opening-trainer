@@ -15,6 +15,24 @@ export interface EvalResult extends EvalScore {
 }
 
 const ENGINE_JS = 'stockfish-18-lite-single.js';
+const enginePath = `${base}/stockfish/${ENGINE_JS}`;
+const scriptWorker = () => new Worker(enginePath);
+
+// Worker script requests can miss WebKit's offline interception even when
+// fetch from the controlled document still works. Use only our fixed assets.
+async function installedEngine(signal: AbortSignal) {
+	const read = async (path: string, mime: RegExp) => {
+		const response = await fetch(path, {signal, mode:'same-origin', redirect:'error'});
+		if (!response.ok || !mime.test(response.headers.get('content-type') ?? '')) {
+			throw Error('Stockfish offline files unavailable. Reconnect and retry.');
+		}
+		return response.blob();
+	};
+	return Promise.all([
+		read(enginePath, /^(text|application)\/javascript(?:;|$)/i),
+		read(enginePath.replace(/\.js$/, '.wasm'), /^application\/wasm(?:;|$)/i)
+	]);
+}
 /** UCI_Elo floor for stockfish; below this we fall back to Skill Level 0–5. */
 export const UCI_ELO_FLOOR = 1320;
 export const MIN_ELO = 400;
@@ -32,9 +50,18 @@ export class Engine {
 	private listeners = new Set<(line: string) => void>();
 	private playStrength: Strength = { full: true };
 	private failures = new Set<(error: Error) => void>();
-	constructor(private readonly createWorker: () => Worker = () => new Worker(`${base}/stockfish/${ENGINE_JS}`), private readonly deadlineMs = 30000) {}
+	private recovery: AbortController | null = null;
+	private objectURLs: string[] = [];
+	constructor(private readonly createWorker: () => Worker = scriptWorker, private readonly deadlineMs = 30000) {}
+
+	private clearRecovery() {
+		this.recovery?.abort();
+		this.recovery = null;
+		for (const url of this.objectURLs.splice(0)) URL.revokeObjectURL(url);
+	}
 
 	private reset(error: Error): void {
+		this.clearRecovery();
 		const worker = this.worker;
 		this.worker = null;
 		this.initPromise = null;
@@ -71,13 +98,24 @@ export class Engine {
 				if (starting && retry && !e.message) {
 					worker.terminate();
 					this.worker = null;
-					setTimeout(() => {
+					setTimeout(async () => {
 						if (!starting || this.initPromise !== ready) return;
 						try {
-							attach(this.createWorker(), false);
+							if (this.createWorker === scriptWorker && navigator.serviceWorker?.controller) {
+								this.recovery = new AbortController();
+								const [js, wasm] = await installedEngine(this.recovery.signal);
+								if (this.initPromise !== ready) return;
+								const url = (blob: Blob) => {
+									const value = URL.createObjectURL(blob);
+									this.objectURLs.push(value);
+									return value;
+								};
+								// Stockfish 18 accepts the encoded WASM URL in the fragment.
+								attach(new Worker(url(js)+'#'+encodeURIComponent(url(wasm))), false);
+							} else attach(this.createWorker(), false);
 							this.send('uci');
 						} catch (err) {
-							this.reset(err instanceof Error ? err : new Error(String(err)));
+							if (this.initPromise === ready) this.reset(err instanceof Error ? err : new Error(String(err)));
 						}
 					}, 250);
 					return;
@@ -91,6 +129,7 @@ export class Engine {
 		const ready = this.expect(line => {
 			if (line !== 'uciok') return;
 			starting = false;
+			this.clearRecovery();
 			return true;
 		}).then(() => undefined);
 		this.initPromise = ready;
