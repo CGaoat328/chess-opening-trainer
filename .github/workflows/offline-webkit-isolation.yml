@@ -1,0 +1,47 @@
+name: Offline WebKit isolation
+on:
+  push:
+    branches: ['feature/competitive-handoff-guard']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: offline-isolation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  disconnected-engine-navigation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '26'
+          cache: npm
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: npm ci
+      - run: npm run build
+        env:
+          BASE_PATH: /chess-opening-trainer
+          VITE_CHESS_SYNC_PILOT: '0'
+          VITE_CHESS_CLOUD_URL: ''
+          VITE_CHESS_CLOUD_PUBLISHABLE_KEY: ''
+      - run: npm install --no-package-lock --ignore-scripts
+        working-directory: browser-tests
+      - name: Repeat original failing scenario without retries
+        run: npm test -- --project=mobile-webkit --grep "disconnected app loads a book, starts Stockfish and persists checkers" --repeat-each=5 --retries=0
+        working-directory: browser-tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-isolation-${{ github.run_id }}
+          path: |
+            browser-tests/playwright-report/
+            browser-tests/test-results/
+          if-no-files-found: warn
+          retention-days: 7
