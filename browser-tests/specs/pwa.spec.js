@@ -127,6 +127,13 @@ test('temporary database disconnect retries once and a lasting outage remains vi
  await click('Square 17');
  await expect(page.getByText(/Save failed. Keep this tab/)).toBeVisible();
  expect(await page.evaluate(()=>window.failures)).toBe(1);
+ const pendingDownload=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download unsaved PDN'}).click();
+ const file=await pendingDownload;
+ expect(file.suggestedFilename()).toBe('unsaved-game.pdn');
+ const notation=await (await import('node:fs/promises')).readFile(await file.path(),'utf8');
+ expect(notation).toContain('9-13 21-17');
+ await expect(page.getByText(/Save failed. Keep this tab/)).toBeVisible();
  await page.evaluate(()=>window.failures=0);
  await click('Retry save');
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
