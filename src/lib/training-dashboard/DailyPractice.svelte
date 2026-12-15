@@ -1,12 +1,15 @@
 <script lang="ts">
  import {onMount} from 'svelte';
  import {base} from '$lib/base';
+ import {coachingFocus} from './coaching-focus';
+ import type {PhaseRow} from './performance';
  import {coordinated} from '$lib/backup/journal';
  import {DURATIONS,FOCUSES,dailySession,type Duration,type SessionFocus,type SessionTask} from './daily-session';
  import {sessionKey,decodeActive,startSession,sessionStates,markTask,taskPath,changeActive,type ActiveSession,type Evidence,type TaskState} from './active-session';
- let {candidates,evidence,refresh,refreshing}: {candidates:SessionTask[];evidence:Evidence;refresh:()=>Promise<void>;refreshing:boolean}=$props();
+ let {candidates,evidence,refresh,refreshing,phases=[]}: {candidates:SessionTask[];evidence:Evidence;refresh:()=>Promise<void>;refreshing:boolean;phases?:PhaseRow[]}=$props();
  let duration=$state<Duration>(15),focus=$state<SessionFocus>('balanced'),saved=$state.raw<ActiveSession|null>(null),raw:string|null=null,ready=$state(false),busy=$state(false),error=$state('');
  let plan=$derived(dailySession(candidates,duration,focus));
+ let coach=$derived(coachingFocus(phases,candidates));
  let states=$derived(saved?sessionStates(saved,evidence):[]);
  const labels:Record<TaskState,string>={pending:'Not attempted',unavailable:'No longer available',clean:'Clean completion',assisted:'Completed with assistance',unsolved:'Reviewed, not solved',manual:'Self-reported completion',skipped:'Skipped'};
  let completed=$derived(states.filter(r=>!['pending','unavailable','skipped'].includes(r.state)).length);
@@ -37,6 +40,7 @@
   <button onclick={clear} disabled={busy||!ready}>{closed?'Clear finished plan':'Discard plan'}</button>
  {:else}
   <p class="muted">A suggested queue from verified positions and due repertoire drills. Minutes are planning estimates, not a timer.</p>
+  <p><strong>Suggested focus: {coach.focus==='tactics'?'Tactics / decisions':coach.focus==='endgames'?'Endgames':coach.focus==='openings'?'Openings':'Balanced'}</strong> · {coach.reason}</p>{#if focus!==coach.focus}<button onclick={()=>focus=coach.focus}>Use suggested focus</button>{/if}
   <div class="fields"><label>Available time <select aria-label="Available time" bind:value={duration}>{#each DURATIONS as d}<option value={d}>{d} minutes</option>{/each}</select></label><label>Training focus <select aria-label="Training focus" bind:value={focus}>{#each FOCUSES as f}<option value={f}>{f==='balanced'?'Balanced':f==='openings'?'Openings':f==='tactics'?'Tactics / decisions':'Endgames'}</option>{/each}</select></label></div>
   <p>{plan.tasks.length} suggested activities · approximately {plan.used} of {duration} minutes · {plan.personal} from your own training data</p>
   {#each plan.tasks as task (task.id)}<div class="task"><strong>{task.title}</strong><span>{task.category} · about {task.minutes} min · {task.reason}</span>{#if task.evidence}<a href={base+task.evidence}>Inspect source game (may reveal solution)</a>{/if}</div>{:else}<p>No due exercises in this focus. Try another focus or add more games and analysis.</p>{/each}

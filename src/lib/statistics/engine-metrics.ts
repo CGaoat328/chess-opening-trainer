@@ -26,7 +26,7 @@ export function engineMetrics(rows:LibraryRow[],verified:SavedReport[],quality:Q
 
  function group(map:Map<string,Group>,key:string){let g=map.get(key);if(!g){g={key,...empty()};map.set(key,g);}return g;}
  for(const row of rows){
-  if(seen.has(row.game.id)||row.side!=='white'&&row.side!=='black')continue;
+  if(row.game.variant==='checkers'||seen.has(row.game.id)||row.side!=='white'&&row.side!=='black')continue;
   seen.add(row.game.id);const saved=byId.get(row.game.id);if(!saved)continue;covered++;
   const side=row.side;let ahead:number|null=null,behind:number|null=null;
   for(const [i,m] of saved.moves.entries()){

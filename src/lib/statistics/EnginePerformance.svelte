@@ -8,6 +8,7 @@
  import type {LibraryRow} from '$lib/personal-history/library';
  import {prepareReview,applyReview,type ReviewPack} from './targeted-review';
  import {editOrganization} from '$lib/game-organization/storage';
+ import {tacticalEvidence} from './tactical-evidence';
  import {engineMetrics,MOVE_GRADES,type MoveMetrics,type ErrorExample,type Group} from './engine-metrics';
  const gradeLabels={great:'Great',best:'Best',excellent:'Excellent',good:'Good',inaccuracy:'Inaccuracies',miss:'Misses',mistake:'Mistakes',blunder:'Blunders'};
  let outcomeView=$state<'comebacks'|'lost'|'draws'|null>(null),outcomePage=$state(0);
@@ -19,7 +20,14 @@
  let selected=$state(''),alive=true,token=0;
  let summary=$derived(engineMetrics(rows,loadedRevision===revision&&loadedQuality===quality?saved:[],quality));
  $effect(()=>{const max=Math.max(0,Math.ceil(outcomeGames.length/20)-1);if(outcomePage>max)outcomePage=max;});
- let invalid=$derived(rows.filter(row=>reported.has(row.game.id)).length-summary.covered);
+ let ownedRows=$derived([...new Map(rows.filter(row=>row.game.variant!=='checkers'&&(row.side==='white'||row.side==='black')).map(row=>[row.game.id,row])).values()]);
+ let invalid=$derived(Math.max(0,ownedRows.filter(row=>reported.has(row.game.id)).length-summary.covered));
+ let tacticalOpen=$state(false);
+ let tactics=$derived.by(()=>{
+  if(!tacticalOpen||loadedRevision!==revision||loadedQuality!==quality)return null;
+  const byId=new Map(saved.map(r=>[r.gameId,r]));
+  return tacticalEvidence(ownedRows.flatMap(row=>{const report=byId.get(row.game.id);return report&&(row.side==='white'||row.side==='black')?[{saved:report,color:row.side}]:[];}));
+ });
  function evidence(e:ErrorExample,after=false){
   return base+'/analysis?'+new URLSearchParams({
    game:e.gameId,ply:String(e.ply+(after?1:0)),fen:after?e.after:e.before,side:e.side
@@ -85,7 +93,16 @@
   {#if summary.total.moves}
    <details class="analytics-detail"><summary>Move quality · {summary.total.errors} serious errors</summary>
     <div class="grade-list">{#each MOVE_GRADES as grade}<div><span>{gradeLabels[grade]}</span><progress max={summary.total.moves} value={summary.qualityCounts[grade]} aria-label={gradeLabels[grade]}></progress><strong>{summary.qualityCounts[grade]}</strong></div>{/each}<div><span>Book moves</span><span></span><strong>{summary.book}</strong></div></div>
-    <p class="muted">App-defined classifications from verified engine reports. Great moves identify a critical best move; brilliant moves are not graded by the current engine model.</p>
+    <p class="muted">App-defined classifications from verified engine reports. Great moves identify a critical best move. Possible sacrifices are separately identified as review candidates, not counted as confirmed brilliant moves.</p>
+   </details>
+   <details class="analytics-detail" bind:open={tacticalOpen}><summary>Tactics and notable moves</summary>
+    {#if tactics}<p class="muted">{tactics.occurrences} observed serious-error occurrences across {tactics.positions} distinct practice positions. One primary theme per position; occurrences are not tactical opportunity rates.</p>
+    {#each tactics.themes as theme (theme.theme)}<div class="tactic-group"><strong>{theme.label}</strong> · {theme.occurrences} occurrences · {theme.positions} positions
+     {#each theme.examples as p (p.id)}<p><a href={base+'/analysis?'+new URLSearchParams({game:p.gameId,ply:String(p.ply),fen:p.fen,side:p.color})}>{p.played} → review original</a> · <a href={base+'/personal-puzzles?'+new URLSearchParams({theme:p.theme})}>Practise theme</a></p>{/each}
+    </div>{:else}<p>No classified mistake positions at this search budget.</p>{/each}
+    <h4>Possible brilliant-move candidates ({tactics.sacrifices.length})</h4><p class="muted">Conservative best-move material-sacrifice heuristic, using the saved opponent reply and runner-up evaluation. A candidate may be temporary or forced material loss; not an official Chess.com grade or proof of a sound sacrifice. Review deeper before celebrating it.</p>
+    {#each tactics.sacrifices.slice(0,20) as c (c.gameId+'|'+c.ply)}<p><a href={base+'/analysis?'+new URLSearchParams({game:c.gameId,ply:String(c.ply),fen:c.fen,side:c.side})}>{c.san} · {c.reply}</a> · {c.concession} net material points conceded after reply</p>{:else}<p>No candidates meet this rule in the selected analysis.</p>{/each}
+    {#if tactics.sacrifices.length>20}<p class="muted">Showing first 20 of {tactics.sacrifices.length} candidates.</p>{/if}{/if}
    </details>
    <h3>Comebacks and conversion</h3>
    <div class="metrics outcome-metrics"><button aria-pressed={outcomeView==='comebacks'} onclick={()=>selectOutcome('comebacks')}><span>Wins from disadvantage</span><strong>{summary.disadvantage.wins}</strong><small>View games</small></button><button aria-pressed={outcomeView==='lost'} onclick={()=>selectOutcome('lost')}><span>Losses from advantage</span><strong>{summary.advantage.losses}</strong><small>View games</small></button><button aria-pressed={outcomeView==='draws'} onclick={()=>selectOutcome('draws')}><span>Draws from disadvantage</span><strong>{summary.savedDrawGames.length}</strong><small>View games</small></button></div>

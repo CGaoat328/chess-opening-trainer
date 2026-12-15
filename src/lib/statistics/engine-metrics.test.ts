@@ -66,3 +66,8 @@ describe('saved draws',()=>{
   expect(engineMetrics(rows,[r],100).savedDrawGames).toEqual([expect.objectContaining({gameId:'draw',side:'black',ply:1,result:'draw'})]);
  });
 });
+
+it('excludes owned checkers and unassigned rows from chess report coverage',()=>{
+ const rows=indexLibrary([game('a'),game('checkers',{variant:'checkers'}),game('unowned',{white:'Other',black:'Someone'})],accounts);
+ expect(engineMetrics(rows,[sample('a'),sample('checkers'),sample('unowned')],100)).toMatchObject({eligible:1,covered:1});
+});
