@@ -355,7 +355,7 @@ test('a WebKit database server restart spanning three write attempts preserves t
  await expect(page.getByRole('button',{name:'Square 13, Black man',exact:true})).toBeVisible();
 });
 
-test('an opaque worker script error recovers automatically with a real evaluation',async({page})=>{
+test('disconnected app recovers from an opaque worker script error with a real evaluation',async({page,request,baseURL})=>{
  await page.addInitScript(()=>{
   const NativeWorker=window.Worker;
   window.stockfishStarts=0;
@@ -372,6 +372,9 @@ test('an opaque worker script error recovers automatically with a real evaluatio
  await page.goto('./analysis');
  await expect(page.getByText('Offline files ready',{exact:true})).toBeVisible({timeout:60000});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ const control=new URL('/__test_network',baseURL).href;
+ expect((await request.post(control,{headers:{'x-test-offline':'true'}})).status()).toBe(204);
+ await expect(request.get(new URL('/__offline_probe',baseURL).href,{timeout:5000,maxRetries:0})).rejects.toThrow();
  await page.getByRole('button',{name:'Engine',exact:true}).click();
  await page.getByLabel('Live evaluation').check();
  await expect(page.locator('.pv strong').first()).toBeVisible({timeout:45000});
