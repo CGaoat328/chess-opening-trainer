@@ -32,6 +32,10 @@ Adaptation now filters completed bot evidence by the explicit human-side stable 
 
 Batch 4C exact-head run 49496071128: focused browser job passed; type checking failed with five test-helper typing errors (inferred UUID template literal and incomplete Storage mock). Explicit string token parameter and narrow storage interface resolve the reported source errors; rerun required. Updated setup-radio regression to verify Guest cannot enable adaptive variety, and new named-profile browser journey to verify both adaptation controls are available. Release reliability remains gated on offline/rollback failures; continue independent work without weakening acceptance.
 
+## Batch 4E — focused navigation and feature management
+
+Add device-local visibility preferences with Simplified and Show all categories presets and independent checkers, competition, connection and advanced-study categories. Existing full navigation remains the default for compatibility; simplified navigation affects only main-menu and featured Home shortcuts. Full searchable directory, pins, deep links, active game recovery and backup remain available. Existing voice/controller runtime switches remain separate. Home now offers a direct resume link when an ordinary Train checkpoint exists; destination validates it. Added three unit cases and a browser navigation/preferences roundtrip. Corrected the 4D identity scenario's stale player-strip selector to match the actual workspace-player component. No change to game rules, schema, storage records, sync or deployment. Validation pending. Continue independent work and retain unresolved release blockers rather than waive them.
+
 ## Earlier checkpoints · 14 December 2026
 
 

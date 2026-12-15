@@ -2448,8 +2448,27 @@ test('player-specific computer setup keeps selected identity through a saved gam
  await expect(page.getByRole('radio',{name:'Adaptive variety',exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'New chess game',exact:true}).click();
  await expect(page.getByText('Saved on this device.',{exact:true})).toBeVisible();
- await expect(page.locator('.player-strip.own')).toContainText('Alex');
+ await expect(page.locator('.workspace-player').filter({hasText:'Alex'})).toBeVisible();
  await page.reload();
- await expect(page.locator('.player-strip.own')).toContainText('Alex');
- await expect(page.locator('.player-strip.opponent')).toContainText('Computer');
+ await expect(page.locator('.workspace-player').filter({hasText:'Alex'})).toBeVisible();
+ await expect(page.locator('.workspace-player').filter({hasText:'Computer'})).toBeVisible();
+});
+
+test('simplified navigation hides secondary shortcuts without removing tools or data',async({page})=>{
+ await go(page,'settings');
+ const preferences=page.getByRole('region',{name:'Navigation preferences'});
+ await preferences.getByRole('button',{name:'Simplified',exact:true}).click();
+ await expect(preferences.getByRole('checkbox',{name:/Community and TV rooms/})).not.toBeChecked();
+ await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Connect',exact:true})).toHaveCount(0);
+ await go(page);
+ await expect(page.getByRole('link',{name:'Play computer',exact:true})).toBeVisible();
+ await expect(page.locator('.tasks').getByRole('link',{name:/Tournaments/})).toHaveCount(0);
+ await page.locator('details.directory > summary').click();
+ await expect(page.locator('details.directory').getByRole('link',{name:/Shared TV rooms/})).toBeVisible();
+ await page.getByLabel('Find a tool',{exact:true}).fill('checkers editor');
+ await expect(page.getByRole('region',{name:'Find tools'}).getByRole('link',{name:/Checkers editor/})).toBeVisible();
+ await go(page,'settings');
+ await expect(preferences.getByRole('checkbox',{name:/Community and TV rooms/})).not.toBeChecked();
+ await preferences.getByRole('button',{name:'Show all categories',exact:true}).click();
+ await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Connect',exact:true})).toHaveCount(1);
 });

@@ -8,7 +8,7 @@
 </script>
 <section class="features" aria-label="Optional features">
  <h2>Optional features</h2>
- <p>These switches control the existing distance controls on this device. They do not delete games or change the rules. You can still use the board, keyboard accessibility and typed commands.</p>
+ <p>These switches enable or disable optional voice and controller input on this device. They do not delete games or change the rules. The board, keyboard accessibility and typed commands remain available. Use Navigation preferences to hide tool shortcuts instead.</p>
  {#each featureDefinitions as feature}
   <label><input type="checkbox" checked={$featurePreferences[feature.id]} onchange={e=>{const input=e.currentTarget;change(feature.id,input.checked);input.checked=$featurePreferences[feature.id];}}/> <strong>{feature.label}</strong><span>{feature.description}</span></label>
  {/each}
