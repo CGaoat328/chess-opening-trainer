@@ -10,3 +10,8 @@ describe('tool directory',()=>{
   expect(findTools('not-a-tool-123')).toEqual([]);
  });
 });
+it('finds existing workspaces by common alternative terminology',()=>{
+ expect(findTools('draughts practice').map(x=>x.path)).toEqual(['/checkers-review']);
+ expect(findTools('family progression').map(x=>x.path)).toEqual(['/players']);
+ expect(findTools('stockfish queue').map(x=>x.path)).toEqual(['/bulk-analysis']);
+});
